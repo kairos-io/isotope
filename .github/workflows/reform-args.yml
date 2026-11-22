@@ -4,7 +4,7 @@ name: reform kernel arguments
 # the arm64 trial published. Remove this file before the change goes upstream.
 on:
   push:
-    branches: [feat/arm64-build]
+    branches: [feat/arm64-build, feat/arm64-v0.1.0]
     paths: ['.github/reform-args/**']
 
 permissions:
@@ -37,5 +37,5 @@ jobs:
           docker build --build-arg FROM_IMAGE="${IMAGE_REPO}:${from}" \
             -t "${IMAGE_REPO}:${to}" .github/reform-args
           docker run --rm --entrypoint /bin/sh "${IMAGE_REPO}:${to}" -c \
-            'grep -n "ttymxc0" /etc/cos/bootargs.cfg; ls /boot/dtb/freescale; find /usr/lib/modules -name "reform2_lpc*"'
+            'grep -n "ttymxc0" /etc/cos/bootargs.cfg; ls /boot/dtb/freescale; find /usr/lib/modules -name "reform2_lpc*"; ls -l /usr/libexec/isotope/reform-post-install /system/oem/91_reform_post_install.yaml /usr/share/isotope/reform/'
           docker push "${IMAGE_REPO}:${to}"

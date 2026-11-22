@@ -1,0 +1,76 @@
+#!/bin/sh
+# MNT Reform 2 (i.MX8MQ) steps that run once after the Kairos install:
+#   1. copy the board device tree to the new EFI partition (U-Boot loads it from there),
+#   2. write U-Boot to the eMMC boot area, so that the board starts without the SD card.
+# The stage in /system/oem runs this only on the Reform. A failure is logged and
+# never stops the install. The old eMMC boot area is saved first and written back
+# when the new one does not read back identical.
+set -u
+
+FLASH=/usr/share/isotope/reform/flash.bin
+DTB=/boot/dtb/freescale/imx8mq-mnt-reform2.dtb
+WORK=/run/reform-post-install
+
+log() {
+    echo "reform-post-install: $*"
+    echo "reform-post-install: $*" > /dev/kmsg 2>/dev/null || true
+}
+
+# 1. Device tree to the EFI partition. On the live medium the label COS_GRUB
+# belongs to the freshly installed disk only (the medium is labelled COS_LIVE).
+copy_dtb() {
+    efi=$(blkid -L COS_GRUB 2>/dev/null) || { log "no COS_GRUB partition found, device tree not copied"; return 1; }
+    mkdir -p "$WORK/efi" || return 1
+    mount "$efi" "$WORK/efi" || { log "cannot mount $efi"; return 1; }
+    cp "$DTB" "$WORK/efi/imx8mq-mnt-reform2.dtb" && sync
+    rc=$?
+    umount "$WORK/efi"
+    [ $rc -eq 0 ] && log "device tree copied to $efi" || log "device tree copy failed"
+    return $rc
+}
+
+# 2. U-Boot to the eMMC boot area.
+write_boot0() {
+    sys=$(ls -d /sys/block/mmcblk*boot0 2>/dev/null | head -n 1)
+    [ -n "$sys" ] || { log "no eMMC boot area found, U-Boot not written"; return 1; }
+    dev=/dev/$(basename "$sys")
+    size=$(stat -c %s "$FLASH")
+    count=$(( (size + 511) / 512 ))
+    want=$(sha256sum "$FLASH" | cut -d' ' -f1)
+
+    readback() {
+        echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+        dd if="$dev" bs=512 skip=64 count="$count" 2>/dev/null | head -c "$size" | sha256sum | cut -d' ' -f1
+    }
+
+    if [ "$(readback)" = "$want" ]; then
+        log "U-Boot already in $dev"
+        return 0
+    fi
+
+    mkdir -p "$WORK"
+    bak="$WORK/boot0.bak"
+    dd if="$dev" of="$bak" bs=1M count=4 2>/dev/null || { log "cannot read $dev, nothing written"; return 1; }
+    # keep the backup on the new system too, next to the persistent data
+    if [ -d /run/cos/persistent ]; then
+        cp "$bak" /run/cos/persistent/reform-boot0.bak 2>/dev/null && log "old eMMC boot area saved in /usr/local/reform-boot0.bak"
+    fi
+
+    echo 0 > "$sys/force_ro"
+    dd if="$FLASH" of="$dev" bs=512 seek=64 conv=fsync 2>/dev/null
+    if [ "$(readback)" = "$want" ]; then
+        log "U-Boot written to $dev and verified"
+        rc=0
+    else
+        log "readback differs, writing the old boot area back"
+        dd if="$bak" of="$dev" bs=1M count=4 conv=fsync 2>/dev/null
+        rc=1
+    fi
+    echo 1 > "$sys/force_ro"
+    return $rc
+}
+
+mkdir -p "$WORK"
+copy_dtb
+write_boot0
+exit 0

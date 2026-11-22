@@ -1,0 +1,7 @@
+name: "MNT Reform 2 post-install"
+stages:
+  after-install:
+    - name: "Copy the device tree and write U-Boot to the eMMC"
+      if: 'tr "\0" "\n" < /proc/device-tree/compatible | grep -qx "mntre,reform2" && tr "\0" "\n" < /proc/device-tree/compatible | grep -qx "fsl,imx8mq"'
+      commands:
+        - /usr/libexec/isotope/reform-post-install
