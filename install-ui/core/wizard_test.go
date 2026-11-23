@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -346,5 +347,24 @@ func noAsk(t *testing.T) func(Wizard) (Choice, error) {
 	return func(Wizard) (Choice, error) {
 		t.Fatal("the interactive wizard was asked for")
 		return Choice{}, nil
+	}
+}
+
+func init() {
+	// No test reaches GitHub: with no keys, the config keeps `github:NAME`.
+	fetchGithubKeys = func(string) ([]string, error) { return nil, errors.New("offline") }
+}
+
+func TestWriteChoiceWritesFetchedGithubKeys(t *testing.T) {
+	old := fetchGithubKeys
+	fetchGithubKeys = func(string) ([]string, error) { return []string{"ssh-ed25519 AAAA ada@x"}, nil }
+	t.Cleanup(func() { fetchGithubKeys = old })
+	out := filepath.Join(t.TempDir(), "99_isotope-user.yaml")
+	if err := writeChoice(out, Choice{Hostname: "box", Username: "ada", Github: "ada", Disk: "/dev/vda"}, "$6$fake"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(out)
+	if strings.Contains(string(data), "github:ada") || !strings.Contains(string(data), "'ssh-ed25519 AAAA ada@x'") {
+		t.Errorf("fetched key not written as text:\n%s", data)
 	}
 }

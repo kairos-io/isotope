@@ -16,7 +16,11 @@ type Choice struct {
 	Username string
 	Password string
 	Github   string
-	Disk     string
+	// GithubKeys are Github's public keys, one per line (a string, so Choice
+	// stays comparable), fetched by the installer. When set,
+	// RenderCloudConfig writes them as key text instead of `github:NAME`.
+	GithubKeys string
+	Disk       string
 
 	// KeyboardLayout and KeyboardVariant are XKB names ("de", "nodeadkeys").
 	// ConsoleKeymap is the matching kbd keymap for the text console, or ""
@@ -98,7 +102,16 @@ func RenderCloudConfig(c Choice, hash string) string {
 	fmt.Fprintf(&b, "    groups: %s\n", desktopGroups)
 	if c.Github != "" {
 		b.WriteString("    ssh_authorized_keys:\n")
-		fmt.Fprintf(&b, "      - github:%s\n", c.Github)
+		if c.GithubKeys == "" {
+			// Fetched at boot; see FetchGithubKeys for why this can fail.
+			fmt.Fprintf(&b, "      - github:%s\n", c.Github)
+		}
+		for _, k := range strings.Split(c.GithubKeys, "\n") {
+			if k == "" {
+				continue
+			}
+			fmt.Fprintf(&b, "      - '%s'\n", strings.ReplaceAll(k, "'", "''"))
+		}
 	}
 	b.WriteString("stages:\n")
 	b.WriteString("  initramfs:\n")

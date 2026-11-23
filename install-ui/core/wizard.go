@@ -1,9 +1,11 @@
 package core
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"regexp"
 	"strings"
@@ -155,11 +157,23 @@ func choiceFromEnv() (Choice, bool, error) {
 	return c, true, nil
 }
 
+// fetchGithubKeys asks GitHub for the keys writeChoice writes; the tests
+// replace it so that none of them reaches the network.
+var fetchGithubKeys = func(name string) ([]string, error) {
+	return FetchGithubKeys(context.Background(), http.DefaultClient, name)
+}
+
 // writeChoice hashes the password and writes the cloud-config with owner-only
 // permissions — the file carries a password hash.
 func writeChoice(path string, c Choice, hash string) error {
 	if err := os.MkdirAll(dirOf(path), 0o755); err != nil {
 		return err
+	}
+	if c.Github != "" && c.GithubKeys == "" {
+		// Best effort: with no keys the config keeps `github:NAME`.
+		if keys, err := fetchGithubKeys(c.Github); err == nil {
+			c.GithubKeys = strings.Join(keys, "\n")
+		}
 	}
 	return os.WriteFile(path, []byte(RenderCloudConfig(c, hash)), 0o600)
 }

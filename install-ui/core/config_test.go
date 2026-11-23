@@ -299,3 +299,15 @@ func opensslPasswd(t *testing.T, plain string, extra ...string) string {
 	}
 	return strings.TrimSpace(string(out))
 }
+
+func TestRenderCloudConfigWritesGithubKeysAsText(t *testing.T) {
+	c := Choice{Hostname: "h", Username: "ada", Github: "ada", Disk: "/dev/x",
+		GithubKeys: "ssh-ed25519 AAAA ada@x\nssh-rsa BBBB it's"}
+	out := RenderCloudConfig(c, "$6$hash")
+	if strings.Contains(out, "github:ada") {
+		t.Errorf("github: left in the config when keys are known:\n%s", out)
+	}
+	if !strings.Contains(out, "      - 'ssh-ed25519 AAAA ada@x'\n") || !strings.Contains(out, "'ssh-rsa BBBB it''s'") {
+		t.Errorf("keys not written as quoted text:\n%s", out)
+	}
+}

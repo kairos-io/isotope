@@ -71,3 +71,16 @@ func TestGithubKeysText(t *testing.T) {
 		t.Fatalf("%q", txt)
 	}
 }
+
+func TestFetchGithubKeys(t *testing.T) {
+	fakeGithub(t)
+	keys, err := FetchGithubKeys(context.Background(), http.DefaultClient, "alex")
+	if err != nil || len(keys) != 3 {
+		t.Fatalf("alex: %v %v", keys, err)
+	}
+	for _, k := range keys {
+		if !strings.HasPrefix(k, "ssh-") && !strings.HasPrefix(k, "ecdsa-") && !strings.HasPrefix(k, "sk-") {
+			t.Errorf("not a key line: %q", k)
+		}
+	}
+}
