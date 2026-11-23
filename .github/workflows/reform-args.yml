@@ -34,6 +34,7 @@ jobs:
             echo "tag ${to} exists already, change the tag" >&2
             exit 1
           fi
+          rm -rf .github/reform-args/splash-src && cp -r splash .github/reform-args/splash-src
           docker build --build-arg FROM_IMAGE="${IMAGE_REPO}:${from}" \
             -t "${IMAGE_REPO}:${to}" .github/reform-args
           docker run --rm --entrypoint /bin/sh "${IMAGE_REPO}:${to}" -c \

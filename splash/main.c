@@ -1365,6 +1365,16 @@ static void tty_text(void) {
     if (g_tty >= 0) { ioctl(g_tty, KDSETMODE, KD_TEXT); g_tty = -1; }
 }
 
+/* A devicetree board whose firmware hands no framebuffer to Linux (the MNT
+   Reform 2: U-Boot has no display driver) has no /dev/fb0 until its display
+   driver loads, some seconds after the splash starts. Without this wait the
+   splash saw no framebuffer, took the text renderer and never looked again.
+   ACPI and VGA machines keep the old path: no devicetree, no wait. */
+static void wait_for_fb(void) {
+    if (access("/sys/firmware/devicetree/base", F_OK) || !access("/dev/fb0", F_OK)) return;
+    for (int i = 0; i < 300 && !g_exit && access("/dev/fb0", F_OK); i++) usleep(100000);
+}
+
 /* Returns 0 when done, -1 when there is no usable framebuffer (the caller then
    falls back to the text renderer). */
 static int gfx_run(double duration) {
@@ -1555,6 +1565,7 @@ int main(int argc, char **argv) {
     sa.sa_handler = on_sig;
     sigaction(SIGINT, &sa, NULL); sigaction(SIGTERM, &sa, NULL);
 
+    wait_for_fb();
     if (gfx_run(duration) == 0) return 0;
     /* No framebuffer: no agent. The console agent asks instead. */
     notify_ready();
