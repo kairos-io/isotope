@@ -1,0 +1,3 @@
+# Mainline U-Boot 2027.01-rc2 (f6e8f09e) for the MNT Reform 2: PCIe/NVMe diff plus the display
+# diff (LCDIF driver; keeps the GPC mapping register). Build: build.sh then build-display-v2.sh
+# in the mnt-reform-tools image. Fork-only; remove before upstream.

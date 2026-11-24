@@ -1,0 +1,1108 @@
+diff --git a/arch/arm/dts/imx8mq-mnt-reform2-u-boot.dtsi b/arch/arm/dts/imx8mq-mnt-reform2-u-boot.dtsi
+index 71ce1b5b..e3fb7af4 100644
+--- a/arch/arm/dts/imx8mq-mnt-reform2-u-boot.dtsi
++++ b/arch/arm/dts/imx8mq-mnt-reform2-u-boot.dtsi
+@@ -13,3 +13,16 @@
+ &{/panel} {
+ 	compatible = "innolux,n125hce-gn1", "simple-panel";
+ };
++
++/*
++ * The board video driver (board/mntre/imx8mq_reform2/video.c) owns the whole
++ * LCDIF -> MIPI-DSI -> SN65DSI86 path and sets the clocks itself. U-Boot has
++ * no IMX8MQ_CLK_LCDIF_PIXEL clock, so the assigned-clocks must go or the
++ * probe fails.
++ */
++&lcdif {
++	compatible = "mntre,reform2-lcdif";
++	/delete-property/ assigned-clocks;
++	/delete-property/ assigned-clock-parents;
++	/delete-property/ assigned-clock-rates;
++};
+diff --git a/board/mntre/imx8mq_reform2/Makefile b/board/mntre/imx8mq_reform2/Makefile
+index 2772c8dc..cf117ecb 100644
+--- a/board/mntre/imx8mq_reform2/Makefile
++++ b/board/mntre/imx8mq_reform2/Makefile
+@@ -6,6 +6,10 @@
+ 
+ obj-y += imx8mq_reform2.o
+ 
++ifndef CONFIG_XPL_BUILD
++obj-$(CONFIG_VIDEO) += video.o
++endif
++
+ ifdef CONFIG_XPL_BUILD
+ obj-y += spl.o
+ obj-$(CONFIG_IMX8M_LPDDR4) += lpddr4_timing.o
+diff --git a/board/mntre/imx8mq_reform2/imx8mq_reform2.c b/board/mntre/imx8mq_reform2/imx8mq_reform2.c
+index bcb31564..5dd23ef5 100644
+--- a/board/mntre/imx8mq_reform2/imx8mq_reform2.c
++++ b/board/mntre/imx8mq_reform2/imx8mq_reform2.c
+@@ -7,6 +7,7 @@
+ #include <env.h>
+ #include <init.h>
+ #include <malloc.h>
++#include <serial.h>
+ #include <errno.h>
+ #include <asm/io.h>
+ #include <miiphy.h>
+@@ -136,6 +137,7 @@ static void setup_usb(void)
+ 
+ int board_init(void)
+ {
++	serial_puts("r2dbg board: board_init start\n");
+ #ifdef CONFIG_FEC_MXC
+ 	setup_fec();
+ #endif
+@@ -145,6 +147,7 @@ int board_init(void)
+ #if defined(CONFIG_USB_DWC3) || defined(CONFIG_USB_XHCI_DWC3)
+ 	init_usb_clk();
+ #endif
++	serial_puts("r2dbg board: board_init done\n");
+ 
+ 	return 0;
+ }
+@@ -156,6 +159,7 @@ int board_mmc_get_env_dev(int devno)
+ 
+ int board_late_init(void)
+ {
++	serial_puts("r2dbg board: board_late_init\n");
+ #ifdef CONFIG_ENV_VARS_UBOOT_RUNTIME_CONFIG
+ 	env_set("board_name", "Reform2");
+ 	env_set("board_rev", "iMX8MQ");
+diff --git a/board/mntre/imx8mq_reform2/video.c b/board/mntre/imx8mq_reform2/video.c
+new file mode 100644
+index 00000000..98b58495
+--- /dev/null
++++ b/board/mntre/imx8mq_reform2/video.c
+@@ -0,0 +1,890 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * MNT Reform 2 (i.MX8MQ) internal panel for the U-Boot console and EFI GOP.
++ *
++ * Path: eLCDIF -> NWL MIPI-DSI host + Mixel D-PHY -> TI SN65DSI86 -> eDP panel.
++ *
++ * The register sequence is a port of board/boundary/nitrogen8m_som/lcdif.c
++ * from the MNT Reform U-Boot 2018.07 tree (reform-boundary-uboot), moved to
++ * the driver model video uclass. Every wait has a timeout, so a display
++ * that does not come up never stops the boot.
++ */
++
++#include <dm.h>
++#include <i2c.h>
++#include <log.h>
++#include <malloc.h>
++#include <serial.h>
++#include <time.h>
++#include <video.h>
++#include <asm/io.h>
++#include <asm/arch/clock.h>
++#include <asm/arch/imx8mq_pins.h>
++#include <asm/mach-imx/gpio.h>
++#include <asm/mach-imx/iomux-v3.h>
++#include <asm-generic/gpio.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/sizes.h>
++
++#define R2_MHZ			1000000
++
++#define GPC_BASE		0x303a0000
++#define GPC_PGC_CPU_0_1_MAPPING	0xec
++#define GPC_PU_PGC_SW_PUP_REQ	0xf8
++#define GPC_PU_PGC_SW_PDN_REQ	0x104
++#define GPC_MIPI_SW_REQ		BIT(0)
++#define GPC_MIPI_A53_DOMAIN	BIT(2)
++
++#define SRC_BASE		0x30390000
++#define SRC_MIPIPHY_RCR		0x28
++#define RCR_PCLK_RESET_N	BIT(5)
++#define RCR_ESC_RESET_N		BIT(4)
++#define RCR_DPI_RESET_N		BIT(3)
++#define RCR_RESET_N		BIT(2)
++#define RCR_RESET_BYTE_N	BIT(1)
++
++#define PWM2_BASE		0x30670000
++#define PWM_SRC_CLK		(25 * R2_MHZ)
++#define R2_PWMCR			0x00
++#define PWMIR			0x08
++#define PWMSAR			0x0c
++#define PWMPR			0x10
++#define R2_PWMCR_STOPEN		BIT(25)
++#define R2_PWMCR_DOZEN		BIT(24)
++#define R2_PWMCR_WAITEN		BIT(23)
++#define R2_PWMCR_DBGEN		BIT(22)
++#define R2_PWMCR_CLKSRC_HIGHFREQ	(2 << 16)
++#define R2_PWMCR_EN		BIT(0)
++
++#define DPHY_BASE		0x30a00300
++#define DPHY_PD_PHY		0x00
++#define DPHY_M_PRG_HS_PREPARE	0x04
++#define DPHY_MC_PRG_HS_PREPARE	0x08
++#define DPHY_M_PRG_HS_ZERO	0x0c
++#define DPHY_MC_PRG_HS_ZERO	0x10
++#define DPHY_M_PRG_HS_TRAIL	0x14
++#define DPHY_MC_PRG_HS_TRAIL	0x18
++#define DPHY_PD_PLL		0x1c
++#define DPHY_TST		0x20
++#define DPHY_CN			0x24
++#define DPHY_CM			0x28
++#define DPHY_CO			0x2c
++#define DPHY_LOCK		0x30
++#define DPHY_LOCK_BYP		0x34
++#define DPHY_RTERM_SEL		0x38
++#define DPHY_AUTO_PD_EN		0x3c
++#define DPHY_RXLPRP		0x40
++#define DPHY_RXCDR		0x44
++#define DPHY_RXHS_SETTLE	0x48
++
++#define DSI_BASE		0x30a00000
++#define DSI_CFG_NUM_LANES	0x00
++#define DSI_CFG_NONCONTINUOUS_CLK	0x04
++#define DSI_CFG_T_PRE		0x08
++#define DSI_CFG_T_POST		0x0c
++#define DSI_CFG_TX_GAP		0x10
++#define DSI_CFG_AUTOINSERT_EOTP	0x14
++#define DSI_CFG_EXTRA_CMDS_AFTER_EOTP	0x18
++#define DSI_CFG_HTX_TO_COUNT	0x1c
++#define DSI_CFG_LRX_H_TO_COUNT	0x20
++#define DSI_CFG_BTA_H_TO_COUNT	0x24
++#define DSI_CFG_TWAKEUP		0x28
++#define DSI_DPI_PIXEL_PAYLOAD_SIZE	0x200
++#define DSI_DPI_PIXEL_FIFO_SEND_LEVEL	0x204
++#define DSI_DPI_INTERFACE_COLOR_CODING	0x208
++#define DSI_DPI_PIXEL_FORMAT	0x20c
++#define DSI_DPI_VSYNC_POLARITY	0x210
++#define DSI_DPI_HSYNC_POLARITY	0x214
++#define DSI_DPI_VIDEO_MODE	0x218
++#define DSI_DPI_HFP		0x21c
++#define DSI_DPI_HBP		0x220
++#define DSI_DPI_HSA		0x224
++#define DSI_DPI_ENABLE_MULT_PKTS	0x228
++#define DSI_DPI_VBP		0x22c
++#define DSI_DPI_VFP		0x230
++#define DSI_DPI_BLLP_MODE	0x234
++#define DSI_DPI_USE_NULL_PKT_BLLP	0x238
++#define DSI_DPI_VACTIVE		0x23c
++#define DSI_DPI_VC		0x240
++
++#define LCDIF_BASE		0x30320000
++#define LCDIF_CTRL		0x00
++#define LCDIF_CTRL_SET		0x04
++#define LCDIF_CTRL_CLR		0x08
++#define LCDIF_CTRL1		0x10
++#define LCDIF_CTRL1_SET		0x14
++#define LCDIF_TRANSFER_COUNT	0x30
++#define LCDIF_CUR_BUF		0x40
++#define LCDIF_NEXT_BUF		0x50
++#define LCDIF_VDCTRL0		0x70
++#define LCDIF_VDCTRL1		0x80
++#define LCDIF_VDCTRL2		0x90
++#define LCDIF_VDCTRL3		0xa0
++#define LCDIF_VDCTRL4		0xb0
++#define LCDIF_AS_CTRL		0x210
++#define CTRL_SFTRST		BIT(31)
++#define CTRL_CLKGATE		BIT(30)
++#define CTRL_BYPASS_COUNT	BIT(19)
++#define CTRL_DOTCLK_MODE	BIT(17)
++#define CTRL_LCD_DATABUS_WIDTH_24	(3 << 10)
++#define CTRL_WORD_LENGTH_24	(3 << 8)
++#define CTRL_MASTER		BIT(5)
++#define CTRL_RUN		BIT(0)
++#define CTRL1_RECOVER_ON_UNDERFLOW	BIT(24)
++#define CTRL1_FIFO_CLEAR	BIT(21)
++#define CTRL1_BYTE_PACKING(x)	(((x) & 0xf) << 16)
++#define VDCTRL0_ENABLE_PRESENT	BIT(28)
++#define VDCTRL0_VSYNC_POL	BIT(27)
++#define VDCTRL0_HSYNC_POL	BIT(26)
++#define VDCTRL0_VSYNC_PERIOD_UNIT	BIT(21)
++#define VDCTRL0_VSYNC_PULSE_WIDTH_UNIT	BIT(20)
++#define VDCTRL4_SYNC_SIGNALS_ON	BIT(18)
++
++#define BRIDGE_I2C_SEQ		3	/* alias i2c3 is the i2c4 controller */
++#define BRIDGE_I2C_ADDR		0x2c
++#define EDID_I2C_ADDR		0x50
++#define GPIO_BACKLIGHT_EN	IMX_GPIO_NR(1, 10)
++#define GPIO_BRIDGE_EN		IMX_GPIO_NR(3, 20)
++
++#define WAIT_MS			500
++
++/*
++ * Step marks, on the serial port only (never on the video console), so the
++ * serial log shows the last step that completed if the board hangs.
++ */
++#define r2dbg(fmt, ...)	serial_printf("r2dbg video: " fmt "\n", ##__VA_ARGS__)
++
++/* The only panel the i.MX8MQ Reform 2 ships with is 1920x1080. */
++#define MAX_XRES		1920
++#define MAX_YRES		1080
++
++struct reform2_mode {
++	int hactive, vactive;
++	int hblank, vblank;
++	int hso, vso;		/* sync offset (front porch) */
++	int hspw, vspw;		/* sync pulse width */
++	bool hsync_neg, vsync_neg;
++};
++
++/* Innolux N125HCE-GN1, as in Linux panel-edp.c. Used when the EDID read fails. */
++static const struct reform2_mode fallback_mode = {
++	.hactive = 1920, .hblank = 160, .hso = 40, .hspw = 40,
++	.vactive = 1080, .vblank = 32, .vso = 4, .vspw = 4,
++};
++
++struct dsi_cfg {
++	int lanes;
++	int ref_clk;
++	int hs_clk;
++	int ui_ps;
++	int byte_t_ps;
++	int tx_esc_t_ps;
++	int clk_pre_ps;
++	int clk_prepare_ps;
++	int clk_zero_ps;
++	int hs_prepare_ps;
++	int hs_zero_ps;
++	int hs_trail_ps;
++	int hs_exit_ps;
++	int lpx_ps;
++	long long wakeup_ps;
++};
++
++struct reform2_video_priv {
++	struct udevice *bridge;
++	bool bridge_on;		/* the bridge answers on I2C */
++	bool mipi_on;		/* MIPI power domain is up */
++	bool clocks_on;		/* display clocks run, LCDIF registers respond */
++	bool running;		/* LCDIF sends pixels */
++};
++
++/* Allocated once and kept, so a second probe reuses it. */
++static void *reform2_fb;
++
++static void __iomem *gpc = (void __iomem *)GPC_BASE;
++static void __iomem *src = (void __iomem *)SRC_BASE;
++static void __iomem *pwm2 = (void __iomem *)PWM2_BASE;
++static void __iomem *dphy = (void __iomem *)DPHY_BASE;
++static void __iomem *dsi = (void __iomem *)DSI_BASE;
++static void __iomem *lcdif = (void __iomem *)LCDIF_BASE;
++
++/* Wait until (reg & mask) == val. */
++static int wait_reg(void __iomem *reg, u32 mask, u32 val, const char *what)
++{
++	ulong start = get_timer(0);
++
++	while ((readl(reg) & mask) != val) {
++		if (get_timer(start) > WAIT_MS) {
++			printf("reform2 video: timeout: %s\n", what);
++			return -ETIMEDOUT;
++		}
++		udelay(10);
++	}
++
++	return 0;
++}
++
++static int bridge_write(struct udevice *bridge, int reg, u8 val)
++{
++	return dm_i2c_write(bridge, reg, &val, 1);
++}
++
++static int bridge_read(struct udevice *bridge, int reg)
++{
++	u8 val = 0;
++	int ret;
++
++	ret = dm_i2c_read(bridge, reg, &val, 1);
++	if (ret)
++		return ret;
++
++	return val;
++}
++
++/* Wait until (bridge register & mask) == val. */
++static int bridge_wait(struct udevice *bridge, int reg, u8 mask, u8 val,
++		       const char *what)
++{
++	ulong start = get_timer(0);
++	int ret;
++
++	for (;;) {
++		ret = bridge_read(bridge, reg);
++		if (ret >= 0 && (ret & mask) == val)
++			return 0;
++		if (get_timer(start) > WAIT_MS) {
++			printf("reform2 video: timeout: %s (last %d)\n", what, ret);
++			return -ETIMEDOUT;
++		}
++		mdelay(1);
++	}
++}
++
++static void dsi_params(struct dsi_cfg *cfg, int lanes, int hs_clk, int ref_clk,
++		       int tx_esc_clk)
++{
++	cfg->lanes = lanes;
++	cfg->ref_clk = ref_clk;
++	cfg->hs_clk = hs_clk;
++	cfg->ui_ps = (1000000000000LL + (hs_clk - 1)) / hs_clk;
++	cfg->byte_t_ps = cfg->ui_ps * 8;
++	cfg->tx_esc_t_ps = (1000000000000LL + (tx_esc_clk - 1)) / tx_esc_clk;
++
++	/* min 8*ui */
++	cfg->clk_pre_ps = 8 * cfg->ui_ps;
++	/* min 38ns, max 95ns */
++	cfg->clk_prepare_ps = 38 * 1000;
++	/* clk_prepare + clk_zero >= 300ns */
++	cfg->clk_zero_ps = 300 * 1000 - cfg->clk_prepare_ps;
++	/* min 40ns + 4*ui, max 85ns + 6*ui */
++	cfg->hs_prepare_ps = 40 * 1000 + 4 * cfg->ui_ps;
++	/* hs_prepare + hs_zero >= 145ns + 10*ui */
++	cfg->hs_zero_ps = (145 * 1000 + 10 * cfg->ui_ps) - cfg->hs_prepare_ps;
++	/* min max(n*8*ui, 60ns + n*4*ui); n=1 */
++	cfg->hs_trail_ps = 60 * 1000 + 4 * cfg->ui_ps;
++	if (cfg->hs_trail_ps < 8 * cfg->ui_ps)
++		cfg->hs_trail_ps = 8 * cfg->ui_ps;
++	/* min 100ns */
++	cfg->hs_exit_ps = 100 * 1000;
++	/* min 50ns */
++	cfg->lpx_ps = 50 * 1000;
++	/* min 1ms */
++	cfg->wakeup_ps = 1000000000000LL;
++}
++
++static void lcdif_reset(void)
++{
++	writel(CTRL_SFTRST, lcdif + LCDIF_CTRL_SET);
++	mdelay(1);
++	writel(CTRL_CLKGATE, lcdif + LCDIF_CTRL_SET);
++}
++
++static int lcdif_start(const struct reform2_mode *mode, u32 fb)
++{
++	int ret;
++
++	writel(CTRL_SFTRST, lcdif + LCDIF_CTRL_CLR);
++	ret = wait_reg(lcdif + LCDIF_CTRL, CTRL_SFTRST, 0, "lcdif reset");
++	if (ret)
++		return ret;
++	writel(CTRL_CLKGATE, lcdif + LCDIF_CTRL_CLR);
++	ret = wait_reg(lcdif + LCDIF_CTRL, CTRL_SFTRST | CTRL_CLKGATE, 0,
++		       "lcdif clock gate");
++	if (ret)
++		return ret;
++
++	writel(CTRL1_FIFO_CLEAR, lcdif + LCDIF_CTRL1_SET);
++	writel(0, lcdif + LCDIF_AS_CTRL);
++
++	/* underflow recovery stops the image from shifting */
++	writel(CTRL1_BYTE_PACKING(7) | CTRL1_RECOVER_ON_UNDERFLOW,
++	       lcdif + LCDIF_CTRL1);
++
++	writel(CTRL_BYPASS_COUNT | CTRL_MASTER | CTRL_LCD_DATABUS_WIDTH_24 |
++	       CTRL_WORD_LENGTH_24, lcdif + LCDIF_CTRL);
++
++	writel((mode->vactive << 16) | mode->hactive,
++	       lcdif + LCDIF_TRANSFER_COUNT);
++
++	writel(VDCTRL0_ENABLE_PRESENT | VDCTRL0_VSYNC_POL | VDCTRL0_HSYNC_POL |
++	       VDCTRL0_VSYNC_PERIOD_UNIT | VDCTRL0_VSYNC_PULSE_WIDTH_UNIT |
++	       mode->vspw, lcdif + LCDIF_VDCTRL0);
++	writel(mode->vactive + mode->vblank, lcdif + LCDIF_VDCTRL1);
++	writel((mode->hspw << 18) | (mode->hactive + mode->hblank),
++	       lcdif + LCDIF_VDCTRL2);
++	writel(((mode->hblank - mode->hso) << 16) | (mode->vblank - mode->vso),
++	       lcdif + LCDIF_VDCTRL3);
++	writel(mode->hactive, lcdif + LCDIF_VDCTRL4);
++
++	writel(fb, lcdif + LCDIF_CUR_BUF);
++	writel(fb, lcdif + LCDIF_NEXT_BUF);
++
++	writel(CTRL_DOTCLK_MODE, lcdif + LCDIF_CTRL_SET);
++	setbits_le32(lcdif + LCDIF_VDCTRL4, VDCTRL4_SYNC_SIGNALS_ON);
++	writel(CTRL_RUN, lcdif + LCDIF_CTRL_SET);
++
++	return 0;
++}
++
++static int bridge_start(struct udevice *bridge, const struct reform2_mode *mode,
++			const struct dsi_cfg *cfg)
++{
++	int n, ret;
++
++	/* soft reset */
++	ret = bridge_write(bridge, 0x09, 1);
++	if (ret)
++		return ret;
++	ret = bridge_wait(bridge, 0x09, 1, 0, "bridge soft reset");
++	if (ret)
++		return ret;
++
++	/* reference clock derived from the DSI clock */
++	switch (cfg->hs_clk / 2000000) {
++	case 416:
++		n = 2 << 1;
++		break;
++	case 468:
++		n = 0 << 1;
++		break;
++	case 486:
++		n = 3 << 1;
++		break;
++	case 461:
++		n = 4 << 1;
++		break;
++	case 384:
++	default:
++		n = 1 << 1;
++		break;
++	}
++	bridge_write(bridge, 0x0a, n);
++
++	/* single channel A */
++	bridge_write(bridge, 0x10, 1 << 5 | (4 - cfg->lanes) << 3 | 3 << 1);
++	/* enhanced framing and ASSR */
++	bridge_write(bridge, 0x5a, 0x05);
++	/* 2 DP lanes, no SSC */
++	bridge_write(bridge, 0x93, 0x20);
++	/* 2.7 Gbps DP data rate */
++	bridge_write(bridge, 0x94, 0x80);
++	/* enable the DP PLL and wait for lock */
++	bridge_write(bridge, 0x0d, 0x01);
++	ret = bridge_wait(bridge, 0x0a, 0x80, 0x80, "bridge DP PLL lock");
++	if (ret)
++		return ret;
++
++	/* enable ASSR on the panel (DPCD 0x0010a = 1 over AUX) */
++	bridge_write(bridge, 0x64, 0x01);
++	bridge_write(bridge, 0x75, 0x01);
++	bridge_write(bridge, 0x76, 0x0a);
++	bridge_write(bridge, 0x77, 0x01);
++	bridge_write(bridge, 0x78, 0x81);
++
++	/* train the link */
++	bridge_write(bridge, 0x96, 0x0a);
++	ret = bridge_wait(bridge, 0x96, 0xff, 0x01, "eDP link training");
++	if (ret)
++		return ret;
++
++	/* video timings */
++	bridge_write(bridge, 0x20, mode->hactive & 0xff);
++	bridge_write(bridge, 0x21, mode->hactive >> 8);
++	bridge_write(bridge, 0x24, mode->vactive & 0xff);
++	bridge_write(bridge, 0x25, mode->vactive >> 8);
++	bridge_write(bridge, 0x2c, mode->hspw & 0xff);
++	bridge_write(bridge, 0x2d, mode->hspw >> 8 | mode->hsync_neg << 7);
++	bridge_write(bridge, 0x30, mode->vspw & 0xff);
++	bridge_write(bridge, 0x31, mode->vspw >> 8 | mode->vsync_neg << 7);
++	bridge_write(bridge, 0x34, mode->hblank - mode->hspw - mode->hso);
++	bridge_write(bridge, 0x36, mode->vblank - mode->vspw - mode->vso);
++	bridge_write(bridge, 0x38, mode->hso);
++	bridge_write(bridge, 0x3a, mode->vso);
++
++	/* enable the video stream, ASSR, enhanced framing */
++	return bridge_write(bridge, 0x5a, 0x0d);
++}
++
++static int parse_edid(struct reform2_mode *mode, const u8 *edid)
++{
++	static const u8 magic[8] = { 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00 };
++	const u8 *p;
++	u8 sum = 0;
++	int i;
++
++	if (memcmp(edid, magic, sizeof(magic)))
++		return -EINVAL;
++	for (i = 0; i < 128; i++)
++		sum += edid[i];
++	if (sum)
++		return -EINVAL;
++
++	/* detailed timing descriptors */
++	p = edid + 54;
++	for (i = 0; i < 4; i++, p += 18) {
++		if (!(p[0] | p[1]))
++			continue;
++
++		memset(mode, 0, sizeof(*mode));
++		mode->hactive = ((p[4] & 0xf0) << 4) | p[2];
++		mode->hblank = ((p[4] & 0x0f) << 8) | p[3];
++		mode->vactive = ((p[7] & 0xf0) << 4) | p[5];
++		mode->vblank = ((p[7] & 0x0f) << 8) | p[6];
++		mode->hso = ((p[11] & 0xc0) << 2) | p[8];
++		mode->hspw = ((p[11] & 0x30) << 4) | p[9];
++		mode->vso = ((p[11] & 0x0c) << 2) | ((p[10] & 0xf0) >> 4);
++		mode->vspw = ((p[11] & 0x03) << 4) | (p[10] & 0x0f);
++		if (((p[17] & 0x18) >> 3) == 3) {
++			mode->vsync_neg = !(p[17] & 0x04);
++			mode->hsync_neg = !(p[17] & 0x02);
++		}
++
++		return 0;
++	}
++
++	return -ENOENT;
++}
++
++static int read_mode(struct udevice *bus, struct udevice *bridge,
++		     struct reform2_mode *mode)
++{
++	static u8 edid[128];
++	struct udevice *dev;
++	int ret;
++
++	/* AUX passthrough for I2C address 0x50 (EDID) */
++	ret = bridge_write(bridge, 0x60, EDID_I2C_ADDR << 1 | 1);
++	if (ret)
++		return ret;
++	ret = i2c_get_chip(bus, EDID_I2C_ADDR, 1, &dev);
++	if (ret)
++		return ret;
++	ret = dm_i2c_read(dev, 0, edid, sizeof(edid));
++	if (ret)
++		return ret;
++
++	return parse_edid(mode, edid);
++}
++
++static void dphy_init(const struct dsi_cfg *cfg)
++{
++	int n;
++
++	/* power down */
++	writel(1, dphy + DPHY_PD_PLL);
++	writel(1, dphy + DPHY_PD_PHY);
++
++	writel(0, dphy + DPHY_LOCK_BYP);
++	writel(1, dphy + DPHY_RTERM_SEL);
++	writel(0, dphy + DPHY_AUTO_PD_EN);
++	writel(2, dphy + DPHY_RXLPRP);
++	writel(2, dphy + DPHY_RXCDR);
++	writel(0x25, dphy + DPHY_TST);
++
++	/* HS timings */
++	n = (2 * cfg->hs_prepare_ps - cfg->tx_esc_t_ps) / cfg->tx_esc_t_ps;
++	writel(clamp(n, 0, 3), dphy + DPHY_M_PRG_HS_PREPARE);
++
++	n = (2 * cfg->clk_prepare_ps - cfg->tx_esc_t_ps) / cfg->tx_esc_t_ps;
++	writel(clamp(n, 0, 1), dphy + DPHY_MC_PRG_HS_PREPARE);
++
++	n = ((cfg->hs_zero_ps + (cfg->byte_t_ps - 1)) / cfg->byte_t_ps) - 6;
++	writel(max(n, 1), dphy + DPHY_M_PRG_HS_ZERO);
++
++	n = ((cfg->clk_zero_ps + (cfg->byte_t_ps - 1)) / cfg->byte_t_ps) - 3;
++	writel(max(n, 1), dphy + DPHY_MC_PRG_HS_ZERO);
++
++	n = (cfg->hs_trail_ps + (cfg->byte_t_ps - 1)) / cfg->byte_t_ps;
++	n = clamp(n, 1, 15);
++	writel(n, dphy + DPHY_M_PRG_HS_TRAIL);
++	writel(n, dphy + DPHY_MC_PRG_HS_TRAIL);
++
++	if (cfg->hs_clk < 80 * R2_MHZ)
++		n = 0xd;
++	else if (cfg->hs_clk < 90 * R2_MHZ)
++		n = 0xc;
++	else if (cfg->hs_clk < 125 * R2_MHZ)
++		n = 0xb;
++	else if (cfg->hs_clk < 150 * R2_MHZ)
++		n = 0xa;
++	else if (cfg->hs_clk < 225 * R2_MHZ)
++		n = 0x9;
++	else if (cfg->hs_clk < 500 * R2_MHZ)
++		n = 0x8;
++	else
++		n = 0x7;
++	writel(n, dphy + DPHY_RXHS_SETTLE);
++
++	/* hs_clk = ref_clk * (CM / (CN * CO)), with CN = CO = 1 */
++	n = (cfg->hs_clk + cfg->ref_clk - 1) / cfg->ref_clk;
++	if (n < 32)
++		n = 0xe0 | (n - 16);
++	else if (n < 64)
++		n = 0xc0 | (n - 32);
++	else if (n < 128)
++		n = 0x80 | (n - 64);
++	else
++		n = n - 128;
++	writel(n, dphy + DPHY_CM);
++	writel(0x1f, dphy + DPHY_CN);	/* CN == 1 */
++	writel(0x00, dphy + DPHY_CO);	/* CO == 1 */
++}
++
++static int dphy_power_up(void)
++{
++	int ret;
++
++	writel(0, dphy + DPHY_PD_PLL);
++	ret = wait_reg(dphy + DPHY_LOCK, 1, 1, "D-PHY PLL lock");
++	if (ret)
++		return ret;
++	writel(0, dphy + DPHY_PD_PHY);
++
++	return 0;
++}
++
++static void dsi_init(const struct dsi_cfg *cfg)
++{
++	int n;
++
++	writel(cfg->lanes - 1, dsi + DSI_CFG_NUM_LANES);
++	writel(0, dsi + DSI_CFG_NONCONTINUOUS_CLK);
++	writel(0, dsi + DSI_CFG_AUTOINSERT_EOTP);
++
++	n = (cfg->clk_pre_ps + cfg->byte_t_ps - 1) / cfg->byte_t_ps;
++	writel(n, dsi + DSI_CFG_T_PRE);
++
++	n = (cfg->clk_pre_ps + cfg->lpx_ps + cfg->clk_prepare_ps +
++	     cfg->clk_zero_ps + cfg->byte_t_ps - 1) / cfg->byte_t_ps;
++	writel(n, dsi + DSI_CFG_T_POST);
++
++	n = (cfg->hs_exit_ps + cfg->byte_t_ps - 1) / cfg->byte_t_ps;
++	writel(n, dsi + DSI_CFG_TX_GAP);
++
++	writel(1, dsi + DSI_CFG_EXTRA_CMDS_AFTER_EOTP);
++	writel(0, dsi + DSI_CFG_HTX_TO_COUNT);
++	writel(0, dsi + DSI_CFG_LRX_H_TO_COUNT);
++	writel(0, dsi + DSI_CFG_BTA_H_TO_COUNT);
++
++	n = (cfg->wakeup_ps + cfg->tx_esc_t_ps - 1) / cfg->tx_esc_t_ps;
++	writel(n, dsi + DSI_CFG_TWAKEUP);
++}
++
++static void dpi_init(const struct reform2_mode *mode)
++{
++	writel(0x5, dsi + DSI_DPI_INTERFACE_COLOR_CODING);	/* 24-bit */
++	writel(0x3, dsi + DSI_DPI_PIXEL_FORMAT);		/* 24-bit */
++	writel(0, dsi + DSI_DPI_VSYNC_POLARITY);
++	writel(0, dsi + DSI_DPI_HSYNC_POLARITY);
++	writel(0x1, dsi + DSI_DPI_VIDEO_MODE);	/* non-burst, sync events */
++	writel(mode->hactive, dsi + DSI_DPI_PIXEL_FIFO_SEND_LEVEL);
++	writel(mode->hso, dsi + DSI_DPI_HFP);
++	writel(mode->hblank - mode->hspw - mode->hso, dsi + DSI_DPI_HBP);
++	writel(mode->hspw, dsi + DSI_DPI_HSA);
++	writel(0, dsi + DSI_DPI_ENABLE_MULT_PKTS);
++	writel(0x1, dsi + DSI_DPI_BLLP_MODE);
++	writel(0, dsi + DSI_DPI_USE_NULL_PKT_BLLP);
++	writel(0, dsi + DSI_DPI_VC);
++	writel(mode->hactive, dsi + DSI_DPI_PIXEL_PAYLOAD_SIZE);
++	writel(mode->vactive - 1, dsi + DSI_DPI_VACTIVE);
++	writel(mode->vblank - mode->vspw - mode->vso, dsi + DSI_DPI_VBP);
++	writel(mode->vso, dsi + DSI_DPI_VFP);
++}
++
++static void backlight_on(void)
++{
++	/* gpio1_io10: backlight enable, low first */
++	imx_iomux_v3_setup_pad(IMX8MQ_PAD_GPIO1_IO10__GPIO1_IO10 |
++			       MUX_PAD_CTRL(0x16));
++	gpio_request(GPIO_BACKLIGHT_EN, "backlight");
++	gpio_direction_output(GPIO_BACKLIGHT_EN, 0);
++
++	/* pwm2_out drives the backlight level */
++	imx_iomux_v3_setup_pad(IMX8MQ_PAD_SPDIF_RX__PWM2_OUT | MUX_PAD_CTRL(0x16));
++
++	clock_enable(CCGR_PWM2, 0);
++	/* 25 MHz oscillator */
++	clock_set_target_val(PWM2_CLK_ROOT, CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(0));
++	clock_enable(CCGR_PWM2, 1);
++
++	writel(0, pwm2 + PWMIR);
++	writel(R2_PWMCR_STOPEN | R2_PWMCR_DOZEN | R2_PWMCR_WAITEN | R2_PWMCR_DBGEN |
++	       R2_PWMCR_CLKSRC_HIGHFREQ, pwm2 + R2_PWMCR);
++	writel(PWM_SRC_CLK / 150000, pwm2 + PWMSAR);
++	writel((PWM_SRC_CLK / 100000) - 2, pwm2 + PWMPR);
++	setbits_le32(pwm2 + R2_PWMCR, R2_PWMCR_EN);
++
++	gpio_direction_output(GPIO_BACKLIGHT_EN, 1);
++}
++
++static void backlight_off(void)
++{
++	gpio_direction_output(GPIO_BACKLIGHT_EN, 0);
++	clrbits_le32(pwm2 + R2_PWMCR, R2_PWMCR_EN);
++	clock_enable(CCGR_PWM2, 0);
++	clock_set_target_val(PWM2_CLK_ROOT, 0);
++}
++
++static void mipi_assert_resets(void)
++{
++	clrbits_le32(src + SRC_MIPIPHY_RCR, RCR_RESET_N);
++	clrbits_le32(src + SRC_MIPIPHY_RCR, RCR_PCLK_RESET_N);
++	clrbits_le32(src + SRC_MIPIPHY_RCR, RCR_ESC_RESET_N);
++	clrbits_le32(src + SRC_MIPIPHY_RCR, RCR_RESET_BYTE_N);
++	clrbits_le32(src + SRC_MIPIPHY_RCR, RCR_DPI_RESET_N);
++}
++
++static int mipi_power(bool on)
++{
++	void __iomem *req = gpc + (on ? GPC_PU_PGC_SW_PUP_REQ :
++				   GPC_PU_PGC_SW_PDN_REQ);
++	u32 map;
++	int ret;
++
++	/*
++	 * TF-A maps the power domains to the A53 (0xfffd) and the mainline
++	 * power domain driver never writes this register. The 2018.07 code
++	 * wrote 0 here after the request. With no mapping, a later power-up
++	 * request (PCIe) does nothing, and the first access to the PCIe
++	 * controller hangs the bus. Keep the value that was there.
++	 */
++	map = readl(gpc + GPC_PGC_CPU_0_1_MAPPING);
++	r2dbg("mipi power %s, GPC mapping 0x%08x", on ? "up" : "down", map);
++	writel(map | GPC_MIPI_A53_DOMAIN, gpc + GPC_PGC_CPU_0_1_MAPPING);
++	setbits_le32(req, GPC_MIPI_SW_REQ);
++	ret = wait_reg(req, GPC_MIPI_SW_REQ, 0,
++		       on ? "MIPI power up" : "MIPI power down");
++	writel(map, gpc + GPC_PGC_CPU_0_1_MAPPING);
++	r2dbg("mipi power done (%d), GPC mapping 0x%08x", ret,
++	      readl(gpc + GPC_PGC_CPU_0_1_MAPPING));
++
++	return ret;
++}
++
++/* Stop everything in the order the MNT tree uses before it starts Linux. */
++static void reform2_video_stop(struct reform2_video_priv *priv)
++{
++	backlight_off();
++
++	/* bridge video stream off */
++	if (priv->bridge_on)
++		bridge_write(priv->bridge, 0x5a, 0x05);
++
++	if (priv->running) {
++		writel(CTRL_DOTCLK_MODE, lcdif + LCDIF_CTRL_CLR);
++		wait_reg(lcdif + LCDIF_CTRL, CTRL_RUN, 0, "lcdif stop");
++		priv->running = false;
++	}
++	/* A register access with the display clocks off would hang the bus. */
++	if (priv->clocks_on)
++		lcdif_reset();
++
++	if (priv->mipi_on) {
++		mipi_assert_resets();
++		mipi_power(false);
++		priv->mipi_on = false;
++	}
++
++	if (priv->bridge_on) {
++		/* link training off, DP lanes off, DP PLL off */
++		bridge_write(priv->bridge, 0x96, 0);
++		bridge_write(priv->bridge, 0x93, 0);
++		bridge_write(priv->bridge, 0x0d, 0);
++		priv->bridge_on = false;
++	}
++	gpio_direction_output(GPIO_BRIDGE_EN, 0);
++}
++
++static int reform2_video_probe(struct udevice *dev)
++{
++	struct video_uc_plat *plat = dev_get_uclass_plat(dev);
++	struct video_priv *uc_priv = dev_get_uclass_priv(dev);
++	struct reform2_video_priv *priv = dev_get_priv(dev);
++	struct reform2_mode mode;
++	struct dsi_cfg cfg;
++	struct udevice *bus;
++	ulong fb_size;
++	int ret;
++
++	r2dbg("probe start");
++	/* GPR13 MIPI_MUX_SEL: 0 = LCDIF, 1 = DCSS */
++	imx_iomux_set_gpr_register(13, 2, 1, 0);
++
++	backlight_on();
++
++	/* gpio3_io20: SN65DSI86 enable */
++	imx_iomux_v3_setup_pad(IMX8MQ_PAD_SAI5_RXC__GPIO3_IO20 | MUX_PAD_CTRL(0x16));
++	gpio_request(GPIO_BRIDGE_EN, "sn65dsi86_enable");
++	gpio_direction_output(GPIO_BRIDGE_EN, 1);
++	mdelay(400);
++
++	r2dbg("backlight and bridge enable done, get I2C");
++	ret = uclass_get_device_by_seq(UCLASS_I2C, BRIDGE_I2C_SEQ, &bus);
++	if (ret) {
++		printf("reform2 video: no I2C bus %d (%d)\n", BRIDGE_I2C_SEQ, ret);
++		goto err;
++	}
++	ret = i2c_get_chip(bus, BRIDGE_I2C_ADDR, 1, &priv->bridge);
++	if (ret) {
++		printf("reform2 video: no bridge device (%d)\n", ret);
++		goto err;
++	}
++	priv->bridge_on = true;
++
++	ret = mipi_power(true);
++	if (ret)
++		goto err;
++	priv->mipi_on = true;
++	mipi_assert_resets();
++
++	r2dbg("display clocks");
++	clock_enable(CCGR_SIM_DISPLAY, 0);
++	clock_enable(CCGR_DISPLAY, 0);
++	/* SYSTEM_PLL1, 800 MHz */
++	clock_set_target_val(DISPLAY_AXI_CLK_ROOT,
++			     CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(2));
++	/* SYSTEM_PLL1, 400 MHz */
++	clock_set_target_val(DISPLAY_RTRM_CLK_ROOT,
++			     CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(1) |
++			     CLK_ROOT_POST_DIV(CLK_ROOT_POST_DIV2));
++	clock_enable(CCGR_DISPLAY, 1);
++	clock_enable(CCGR_SIM_DISPLAY, 1);
++	priv->clocks_on = true;
++
++	lcdif_reset();
++
++	r2dbg("lcdif reset done, DSI clocks");
++	/* SYSTEM_PLL1_DIV3, 266 MHz */
++	clock_set_target_val(MIPI_DSI_CORE_CLK_ROOT,
++			     CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(1));
++	/* SYSTEM_PLL2, 1000 MHz / 40 = 25 MHz */
++	clock_set_target_val(MIPI_DSI_PHY_REF_CLK_ROOT,
++			     CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(4) |
++			     CLK_ROOT_PRE_DIV(CLK_ROOT_PRE_DIV1) |
++			     CLK_ROOT_POST_DIV(CLK_ROOT_POST_DIV40));
++
++	/* the DSI parameters are fixed for the bridge */
++	dsi_params(&cfg, 4, 2 * 486 * R2_MHZ, 25 * R2_MHZ, 20 * R2_MHZ);
++
++	/* release the D-PHY reset */
++	setbits_le32(src + SRC_MIPIPHY_RCR, RCR_PCLK_RESET_N);
++
++	r2dbg("D-PHY and DSI init");
++	dphy_init(&cfg);
++	dsi_init(&cfg);
++	ret = dphy_power_up();
++	if (ret)
++		goto err;
++
++	/* release the clock resets (the D-PHY generates these clocks) */
++	setbits_le32(src + SRC_MIPIPHY_RCR, RCR_ESC_RESET_N);
++	setbits_le32(src + SRC_MIPIPHY_RCR, RCR_RESET_BYTE_N);
++
++	r2dbg("D-PHY up, read EDID");
++	/* The EDID read works only now, with the D-PHY clocks running. */
++	ret = read_mode(bus, priv->bridge, &mode);
++	if (ret || mode.hactive > MAX_XRES || mode.vactive > MAX_YRES ||
++	    !mode.hactive || !mode.vactive) {
++		printf("reform2 video: no usable EDID (%d), using 1920x1080 defaults\n",
++		       ret);
++		mode = fallback_mode;
++	}
++
++	r2dbg("mode %dx%d, frame buffer", mode.hactive, mode.vactive);
++	if (!reform2_fb) {
++		fb_size = roundup(MAX_XRES * MAX_YRES * 4, SZ_64K);
++		reform2_fb = memalign(SZ_64K, fb_size);
++		if (!reform2_fb) {
++			printf("reform2 video: no memory for the frame buffer\n");
++			ret = -ENOMEM;
++			goto err;
++		}
++		memset(reform2_fb, 0, fb_size);
++	}
++	/* LCDIF takes a 32-bit buffer address */
++	if ((ulong)reform2_fb + MAX_XRES * MAX_YRES * 4 > SZ_4G) {
++		printf("reform2 video: frame buffer above 4 GiB\n");
++		ret = -EINVAL;
++		goto err;
++	}
++
++	/* pixel clock: SYSTEM_PLL1 800 MHz / 7 = 114 MHz */
++	clock_set_target_val(LCDIF_PIXEL_CLK_ROOT,
++			     CLK_ROOT_ON | CLK_ROOT_SOURCE_SEL(4) |
++			     CLK_ROOT_PRE_DIV(CLK_ROOT_PRE_DIV7));
++
++	r2dbg("pixel clock set, DPI init");
++	dpi_init(&mode);
++	setbits_le32(src + SRC_MIPIPHY_RCR, RCR_DPI_RESET_N);
++
++	r2dbg("bridge start");
++	ret = bridge_start(priv->bridge, &mode, &cfg);
++	if (ret)
++		goto err;
++
++	r2dbg("bridge started, lcdif start");
++	ret = lcdif_start(&mode, (u32)(ulong)reform2_fb);
++	if (ret)
++		goto err;
++	priv->running = true;
++
++	r2dbg("lcdif runs, fb %p, probe done", reform2_fb);
++	plat->base = (ulong)reform2_fb;
++	plat->size = mode.hactive * mode.vactive * 4;
++	uc_priv->xsize = mode.hactive;
++	uc_priv->ysize = mode.vactive;
++	uc_priv->bpix = VIDEO_BPP32;
++	uc_priv->format = VIDEO_X8R8G8B8;
++	video_set_flush_dcache(dev, true);
++
++	return 0;
++
++err:
++	r2dbg("probe failed (%d), stop", ret);
++	reform2_video_stop(priv);
++	return ret;
++}
++
++static int reform2_video_remove(struct udevice *dev)
++{
++	r2dbg("remove");
++	reform2_video_stop(dev_get_priv(dev));
++
++	return 0;
++}
++
++static const struct udevice_id reform2_video_ids[] = {
++	{ .compatible = "mntre,reform2-lcdif" },
++	{ }
++};
++
++U_BOOT_DRIVER(reform2_video) = {
++	.name	= "reform2_video",
++	.id	= UCLASS_VIDEO,
++	.of_match = reform2_video_ids,
++	.probe	= reform2_video_probe,
++	.remove	= reform2_video_remove,
++	.priv_auto = sizeof(struct reform2_video_priv),
++	.flags	= DM_FLAG_OS_PREPARE,
++};
+diff --git a/include/configs/imx8mq_reform2.h b/include/configs/imx8mq_reform2.h
+index a57934ae..71ef729c 100644
+--- a/include/configs/imx8mq_reform2.h
++++ b/include/configs/imx8mq_reform2.h
+@@ -54,7 +54,9 @@
+ 	"bootm_size=0x10000000\0" \
+ 	"mmcpart=1\0" \
+ 	"mmcroot=/dev/mmcblk1p2 rootwait rw\0" \
+-	"stdin=serial,usbkbd\0"
++	"stdin=serial,usbkbd\0" \
++	"stdout=serial,vidconsole\0" \
++	"stderr=serial,vidconsole\0"
+ 
+ /* Link Definitions */
+ 
+diff --git a/drivers/pci/pcie_dw_imx.c b/drivers/pci/pcie_dw_imx.c
+index b5740ddb..c9bb40af 100644
+--- a/drivers/pci/pcie_dw_imx.c
++++ b/drivers/pci/pcie_dw_imx.c
+@@ -21,6 +21,7 @@
+ #include <power/regulator.h>
+ #include <regmap.h>
+ #include <reset.h>
++#include <serial.h>
+ #include <syscon.h>
+ #include <time.h>
+ 
+@@ -89,6 +90,9 @@
+ 
+ #define IMX_PCIE_MAX_INSTANCES	2
+ 
++/* Step marks on the serial port only, to find a hang from the serial log */
++#define r2dbg(fmt, ...)	serial_printf("r2dbg pcie: " fmt "\n", ##__VA_ARGS__)
++
+ /* The second PCIe controller of the i.MX8MQ */
+ #define IMX8MQ_PCIE2_BASE_ADDR		0x33c00000
+ 
+@@ -511,6 +515,7 @@ static int pcie_dw_imx_probe(struct udevice *dev)
+ 	struct pcie_chip_info *info = (void *)dev_get_driver_data(dev);
+ 	int ret;
+ 
++	r2dbg("%s probe start, dbi %p", dev->name, priv->dw.dbi_base);
+ 	if (priv->vpcie) {
+ 		ret = regulator_set_enable_if_allowed(priv->vpcie, true);
+ 		if (ret) {
+@@ -519,17 +524,21 @@ static int pcie_dw_imx_probe(struct udevice *dev)
+ 		}
+ 	}
+ 
++	r2dbg("assert core reset");
+ 	ret = imx_pcie_assert_core_reset(priv);
+ 	if (ret) {
+ 		dev_err(dev, "failed to assert core reset\n");
+ 		return ret;
+ 	}
+ 
++	r2dbg("init phy (refclk)");
+ 	if (info->init_phy)
+ 		info->init_phy(priv);
+ 
++	r2dbg("configure type");
+ 	imx_pcie_configure_type(priv);
+ 
++	r2dbg("clk enable");
+ 	ret = imx_pcie_clk_enable(priv);
+ 	if (ret) {
+ 		dev_err(dev, "failed to enable clocks\n");
+@@ -550,6 +559,7 @@ static int pcie_dw_imx_probe(struct udevice *dev)
+ 		}
+ 	}
+ 
++	r2dbg("deassert core reset");
+ 	imx_pcie_deassert_core_reset(priv);
+ 
+ 	if (info->wait_pll_lock) {
+@@ -563,10 +573,12 @@ static int pcie_dw_imx_probe(struct udevice *dev)
+ 	if (info->post_config)
+ 		info->post_config(priv);
+ 
++	r2dbg("setup host (first DBI access)");
+ 	priv->dw.first_busno = dev_seq(dev);
+ 	priv->dw.dev = dev;
+ 	pcie_dw_setup_host(&priv->dw);
+ 
++	r2dbg("host set up, start link");
+ 	if (pcie_link_up(priv, priv->max_link_speed)) {
+ 		printf("PCIE-%d: Link down\n", dev_seq(dev));
+ 		ret = -ENODEV;
+@@ -578,11 +590,14 @@ static int pcie_dw_imx_probe(struct udevice *dev)
+ 	       pcie_dw_get_link_width(&priv->dw),
+ 	       hose->first_busno);
+ 
++	r2dbg("link up, program ATU");
+ 	pcie_dw_prog_outbound_atu_unroll(&priv->dw, PCIE_ATU_REGION_INDEX0,
+ 					 PCIE_ATU_TYPE_MEM,
+ 					 priv->dw.mem.phys_start,
+ 					 priv->dw.mem.bus_start, priv->dw.mem.size);
+ 
++	r2dbg("%s probe done", dev->name);
++
+ 	return 0;
+ 
+ err_link:
+diff --git a/drivers/power/domain/imx8m-power-domain.c b/drivers/power/domain/imx8m-power-domain.c
+index 9bb87090..c5381d04 100644
+--- a/drivers/power/domain/imx8m-power-domain.c
++++ b/drivers/power/domain/imx8m-power-domain.c
+@@ -6,6 +6,7 @@
+ #include <clk.h>
+ #include <dm.h>
+ #include <malloc.h>
++#include <serial.h>
+ #include <power-domain-uclass.h>
+ #include <asm/io.h>
+ #include <asm/mach-imx/sys_proto.h>
+@@ -369,6 +370,15 @@ static int imx8m_power_domain_on(struct power_domain *power_domain)
+ 	udelay(5);
+ 
+ 	if (domain->bits.pxx) {
++		serial_printf("r2dbg pd: %s power up, mapping 0x%08x\n",
++			      dev->name, readl(base + regs->map));
++		/*
++		 * The request acts only on a domain that is mapped to the
++		 * A53. TF-A sets the mapping at boot. Do not depend on that
++		 * (Linux gpcv2 sets the bit in its probe).
++		 */
++		setbits_le32(base + regs->map, domain->bits.map);
++
+ 		/* request the domain to power up */
+ 		setbits_le32(base + regs->pup, domain->bits.pxx);
+ 
+@@ -378,6 +388,8 @@ static int imx8m_power_domain_on(struct power_domain *power_domain)
+ 		 */
+ 		ret = wait_for_bit_le32(base + regs->pup, domain->bits.pxx,
+ 					false, 1000, false);
++		serial_printf("r2dbg pd: %s power up done (%d)\n",
++			      dev->name, ret);
+ 		if (ret) {
+ 			dev_err(dev, "failed to command PGC\n");
+ 			goto out_clk_disable;

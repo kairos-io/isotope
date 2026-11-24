@@ -1,0 +1,361 @@
+diff --git a/drivers/clk/imx/clk-imx8mq.c b/drivers/clk/imx/clk-imx8mq.c
+index 78156003..c9bdb6c7 100644
+--- a/drivers/clk/imx/clk-imx8mq.c
++++ b/drivers/clk/imx/clk-imx8mq.c
+@@ -132,6 +132,29 @@ static const char *const imx8mq_ecspi3_sels[] = {"clock-osc-25m", "sys_pll2_200m
+ 						 "sys_pll1_160m", "sys_pll1_800m", "sys_pll3_out",
+ 						 "sys_pll2_250m", "audio_pll2_out", };
+ 
++static const char *const imx8mq_pcie1_ctrl_sels[] = {"clock-osc-25m", "sys_pll2_250m", "sys_pll2_200m",
++						     "sys_pll1_266m", "sys_pll1_800m", "sys_pll2_500m",
++						     "sys_pll2_333m", "sys_pll3_out", };
++
++static const char *const imx8mq_pcie1_phy_sels[] = {"clock-osc-25m", "sys_pll2_100m", "sys_pll2_500m",
++						    "clk_ext1", "clk_ext2", "clk_ext3", "clk_ext4", };
++
++static const char *const imx8mq_pcie1_aux_sels[] = {"clock-osc-25m", "sys_pll2_200m", "sys_pll2_50m",
++						    "sys_pll3_out", "sys_pll2_100m", "sys_pll1_80m",
++						    "sys_pll1_160m", "sys_pll1_200m", };
++
++static const char *const imx8mq_pcie2_ctrl_sels[] = {"clock-osc-25m", "sys_pll2_250m", "sys_pll2_200m",
++						     "sys_pll1_266m", "sys_pll1_800m", "sys_pll2_500m",
++						     "sys_pll2_333m", "sys_pll3_out", };
++
++static const char *const imx8mq_pcie2_phy_sels[] = {"clock-osc-25m", "sys_pll2_100m", "sys_pll2_500m",
++						    "clk_ext1", "clk_ext2", "clk_ext3", "clk_ext4",
++						    "sys_pll1_400m", };
++
++static const char *const imx8mq_pcie2_aux_sels[] = {"clock-osc-25m", "sys_pll2_200m", "sys_pll2_50m",
++						    "sys_pll3_out", "sys_pll2_100m", "sys_pll1_80m",
++						    "sys_pll1_160m", "sys_pll1_200m", };
++
+ static const char *const imx8mq_dram_core_sels[] = {"dram_pll_out", "dram_alt_root", };
+ 
+ static const char *const pllout_monitor_sels[] = {"clock-osc-25m", "clock-osc-27m", "clock-phy-27m",
+@@ -436,6 +459,23 @@ static int imx8mq_clk_probe(struct udevice *dev)
+ 	clk_dm(IMX8MQ_CLK_ECSPI3,
+ 	       imx8m_clk_composite(dev, "ecspi3", imx8mq_ecspi3_sels, base + 0xc180));
+ 
++	clk_dm(IMX8MQ_CLK_PCIE1_CTRL,
++	       imx8m_clk_composite(dev, "pcie1_ctrl", imx8mq_pcie1_ctrl_sels, base + 0xa300));
++	clk_dm(IMX8MQ_CLK_PCIE1_PHY,
++	       imx8m_clk_composite(dev, "pcie1_phy", imx8mq_pcie1_phy_sels, base + 0xa380));
++	clk_dm(IMX8MQ_CLK_PCIE1_AUX,
++	       imx8m_clk_composite(dev, "pcie1_aux", imx8mq_pcie1_aux_sels, base + 0xa400));
++	clk_dm(IMX8MQ_CLK_PCIE2_CTRL,
++	       imx8m_clk_composite(dev, "pcie2_ctrl", imx8mq_pcie2_ctrl_sels, base + 0xc000));
++	clk_dm(IMX8MQ_CLK_PCIE2_PHY,
++	       imx8m_clk_composite(dev, "pcie2_phy", imx8mq_pcie2_phy_sels, base + 0xc080));
++	clk_dm(IMX8MQ_CLK_PCIE2_AUX,
++	       imx8m_clk_composite(dev, "pcie2_aux", imx8mq_pcie2_aux_sels, base + 0xc100));
++
++	clk_dm(IMX8MQ_CLK_PCIE1_ROOT,
++	       imx_clk_gate4(dev, "pcie1_root_clk", "pcie1_ctrl", base + 0x4250, 0));
++	clk_dm(IMX8MQ_CLK_PCIE2_ROOT,
++	       imx_clk_gate4(dev, "pcie2_root_clk", "pcie2_ctrl", base + 0x4640, 0));
+ 	clk_dm(IMX8MQ_CLK_ECSPI1_ROOT,
+ 	       imx_clk_gate4(dev, "ecspi1_root_clk", "ecspi1", base + 0x4070, 0));
+ 	clk_dm(IMX8MQ_CLK_ECSPI2_ROOT,
+diff --git a/drivers/pci/pcie_dw_imx.c b/drivers/pci/pcie_dw_imx.c
+index 41d9f3c2..b5740ddb 100644
+--- a/drivers/pci/pcie_dw_imx.c
++++ b/drivers/pci/pcie_dw_imx.c
+@@ -42,7 +42,12 @@
+ 
+ #define PCIE_LINK_UP_TIMEOUT_MS		100
+ 
++#define IOMUXC_GPR12_OFFSET			0x30
+ #define IOMUXC_GPR14_OFFSET			0x38
++#define IOMUXC_GPR16_OFFSET			0x40
++#define IMX8MQ_GPR12_PCIE1_CTRL_DEVICE_TYPE	GENMASK(15, 12)
++#define IMX8MQ_GPR12_PCIE2_CTRL_DEVICE_TYPE	GENMASK(11, 8)
++#define IMX8MQ_GPR_PCIE_REF_USE_PAD		BIT(9)
+ #define IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE_EN	BIT(10)
+ #define IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE		BIT(11)
+ 
+@@ -79,10 +84,22 @@
+ 
+ #define IMX_PCIE_FLAG_HAS_PHYDRV        BIT(3)
+ #define IMX_PCIE_FLAG_HAS_APP_RESET     BIT(4)
++#define IMX_PCIE_FLAG_HAS_PHY_RESET     BIT(5)
+ #define IMX_PCIE_FLAG_HAS_SERDES        BIT(6)
+ 
+ #define IMX_PCIE_MAX_INSTANCES	2
+ 
++/* The second PCIe controller of the i.MX8MQ */
++#define IMX8MQ_PCIE2_BASE_ADDR		0x33c00000
++
++/* i.MX8MQ: 100 MHz reference clock from SYS_PLL1 through the PLL monitor output */
++#define IMX8MQ_ANA_PLLOUT_REG			0x74
++#define IMX8MQ_ANA_PLLOUT_CKE			BIT(4)
++#define IMX8MQ_ANA_PLLOUT_SEL_MASK		0xF
++#define IMX8MQ_ANA_PLLOUT_SEL_SYSPLL1		0xB
++#define IMX8MQ_ANA_PLLOUT_DIV_REG		0x7C
++#define IMX8MQ_ANA_PLLOUT_SYSPLL1_DIV		0x7
++
+ /* Parameters for the waiting for PCIe PHY PLL to lock s*/
+ #define PHY_PLL_LOCK_WAIT_USLEEP_MAX	200
+ #define PHY_PLL_LOCK_WAIT_TIMEOUT	(2000 * PHY_PLL_LOCK_WAIT_USLEEP_MAX / 1000)
+@@ -94,12 +111,15 @@ struct pcie_dw_imx {
+ 	struct clk_bulk			clks;
+ 	struct gpio_desc		reset_gpio;
+ 	struct reset_ctl		apps_reset;
++	struct reset_ctl		pciephy_reset;
+ 	struct phy			phy;
+ 	struct udevice			*vpcie;
+ 	void				*info;
+ 	u32				max_link_speed;
+ 	bool				enable_ext_refclk;
+ 	bool				supports_clkreq;
++	bool				internal_refclk;
++	u32				controller_id;
+ };
+ 
+ struct pcie_chip_info {
+@@ -234,17 +254,81 @@ static void imx95_pcie_post_config(struct pcie_dw_imx *priv)
+ 	dw_pcie_dbi_write_enable(&priv->dw, false);
+ }
+ 
++/* Each i.MX8M PCIe controller has its own GPR: GPR14 for the first, GPR16 for the second */
++static unsigned int imx8m_pcie_gpr_offset(struct pcie_dw_imx *priv)
++{
++	return priv->controller_id == 1 ? IOMUXC_GPR16_OFFSET : IOMUXC_GPR14_OFFSET;
++}
++
+ static int imx8mm_pcie_enable_ref_clk(struct pcie_dw_imx *priv, bool enable)
+ {
+-	regmap_update_bits(priv->iomuxc_gpr, IOMUXC_GPR14_OFFSET,
++	unsigned int offset = imx8m_pcie_gpr_offset(priv);
++
++	regmap_update_bits(priv->iomuxc_gpr, offset,
+ 			   IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE,
+ 			   enable ? 0 : IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE);
+-	regmap_update_bits(priv->iomuxc_gpr, IOMUXC_GPR14_OFFSET,
++	regmap_update_bits(priv->iomuxc_gpr, offset,
+ 			   IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE_EN,
+ 			   enable ? IMX8M_GPR_PCIE_CLK_REQ_OVERRIDE_EN : 0);
+ 	return 0;
+ }
+ 
++static void imx8mq_pcie_enable_internal_refclk(struct pcie_dw_imx *priv)
++{
++	void __iomem *base;
++	ofnode np;
++	u32 val;
++
++	np = ofnode_by_compatible(ofnode_null(), "fsl,imx8mq-anatop");
++	if (!ofnode_valid(np)) {
++		printf("PCIe: no anatop node for the internal refclk\n");
++		return;
++	}
++	base = (void __iomem *)ofnode_get_addr(np);
++
++	val = readl(base + IMX8MQ_ANA_PLLOUT_REG);
++	val &= ~IMX8MQ_ANA_PLLOUT_SEL_MASK;
++	val |= IMX8MQ_ANA_PLLOUT_SEL_SYSPLL1;
++	writel(val, base + IMX8MQ_ANA_PLLOUT_REG);
++	/* SYS_PLL1 is 800M, PCIE REF CLK is 100M */
++	val = readl(base + IMX8MQ_ANA_PLLOUT_DIV_REG);
++	val |= IMX8MQ_ANA_PLLOUT_SYSPLL1_DIV;
++	writel(val, base + IMX8MQ_ANA_PLLOUT_DIV_REG);
++
++	val = readl(base + IMX8MQ_ANA_PLLOUT_REG);
++	val |= IMX8MQ_ANA_PLLOUT_CKE;
++	writel(val, base + IMX8MQ_ANA_PLLOUT_REG);
++
++	mdelay(10);
++}
++
++static void imx8mq_pcie_init_phy(struct pcie_dw_imx *priv)
++{
++	if (priv->internal_refclk)
++		imx8mq_pcie_enable_internal_refclk(priv);
++
++	/*
++	 * REF_USE_PAD selects the reference clock on the PHY pads (an
++	 * oscillator on the board). Clear it for the internal clock.
++	 * PCIE_VREG_BYPASS keeps its reset value: Linux clears it only for
++	 * a 3.3 V "vph" supply.
++	 */
++	regmap_update_bits(priv->iomuxc_gpr, imx8m_pcie_gpr_offset(priv),
++			   IMX8MQ_GPR_PCIE_REF_USE_PAD,
++			   priv->internal_refclk ? 0 : IMX8MQ_GPR_PCIE_REF_USE_PAD);
++}
++
++static const struct pcie_chip_info imx8mq_chip_info = {
++	.flags = IMX_PCIE_FLAG_HAS_APP_RESET | IMX_PCIE_FLAG_HAS_PHY_RESET,
++	.gpr = "fsl,imx8mq-iomuxc-gpr",
++	.mode_off[0] = IOMUXC_GPR12_OFFSET,
++	.mode_mask[0] = IMX8MQ_GPR12_PCIE1_CTRL_DEVICE_TYPE,
++	.mode_off[1] = IOMUXC_GPR12_OFFSET,
++	.mode_mask[1] = IMX8MQ_GPR12_PCIE2_CTRL_DEVICE_TYPE,
++	.init_phy = imx8mq_pcie_init_phy,
++	.enable_ref_clk = imx8mm_pcie_enable_ref_clk,
++};
++
+ static const struct pcie_chip_info imx8mm_chip_info = {
+ 	.flags = IMX_PCIE_FLAG_HAS_APP_RESET | IMX_PCIE_FLAG_HAS_PHYDRV,
+ 	.gpr = "fsl,imx8mm-iomuxc-gpr",
+@@ -272,7 +356,7 @@ static const struct pcie_chip_info imx95_chip_info = {
+ static void imx_pcie_configure_type(struct pcie_dw_imx *priv)
+ {
+ 	struct pcie_chip_info *info = (struct pcie_chip_info *)(priv->info);
+-	unsigned int mask, val, mode;
++	unsigned int mask, val, mode, id;
+ 
+ 	mode = PCI_EXP_TYPE_ROOT_PORT;
+ 
+@@ -280,10 +364,15 @@ static void imx_pcie_configure_type(struct pcie_dw_imx *priv)
+ 	if (!info->mode_mask[0])
+ 		return;
+ 
+-	mask = info->mode_mask[0];
++	/* If mode_mask[id] is 0, each controller has its own register */
++	id = priv->controller_id;
++	if (id >= IMX_PCIE_MAX_INSTANCES || !info->mode_mask[id])
++		id = 0;
++
++	mask = info->mode_mask[id];
+ 	val = mode << (ffs(mask) - 1);
+ 
+-	regmap_update_bits(priv->iomuxc_gpr, info->mode_off[0], mask, val);
++	regmap_update_bits(priv->iomuxc_gpr, info->mode_off[id], mask, val);
+ }
+ 
+ static void pcie_dw_configure(struct pcie_dw_imx *priv, u32 cap_speed)
+@@ -359,6 +448,9 @@ static int imx_pcie_assert_core_reset(struct pcie_dw_imx *priv)
+ {
+ 	struct pcie_chip_info *info = (struct pcie_chip_info *)(priv->info);
+ 
++	if (info->flags & IMX_PCIE_FLAG_HAS_PHY_RESET)
++		reset_assert(&priv->pciephy_reset);
++
+ 	if (info->core_reset)
+ 		info->core_reset(priv, true);
+ 
+@@ -396,6 +488,9 @@ static void imx_pcie_deassert_core_reset(struct pcie_dw_imx *priv)
+ {
+ 	struct pcie_chip_info *info = (struct pcie_chip_info *)(priv->info);
+ 
++	if (info->flags & IMX_PCIE_FLAG_HAS_PHY_RESET)
++		reset_deassert(&priv->pciephy_reset);
++
+ 	if (info->core_reset)
+ 		info->core_reset(priv, false);
+ 
+@@ -520,6 +615,8 @@ static int pcie_dw_imx_remove(struct udevice *dev)
+ 	dm_gpio_free(dev, &priv->reset_gpio);
+ 	if (info->flags & IMX_PCIE_FLAG_HAS_APP_RESET)
+ 		reset_free(&priv->apps_reset);
++	if (info->flags & IMX_PCIE_FLAG_HAS_PHY_RESET)
++		reset_free(&priv->pciephy_reset);
+ 
+ 	clk_release_bulk(&priv->clks);
+ 
+@@ -578,6 +675,14 @@ static int pcie_dw_imx_of_to_plat(struct udevice *dev)
+ 		}
+ 	}
+ 
++	if (info->flags & IMX_PCIE_FLAG_HAS_PHY_RESET) {
++		ret = reset_get_by_name(dev, "pciephy", &priv->pciephy_reset);
++		if (ret) {
++			dev_err(dev, "Failed to get PCIEPHY reset control\n");
++			goto err_phy_reset;
++		}
++	}
++
+ 	ret = gpio_request_by_name(dev, "reset-gpio", 0, &priv->reset_gpio,
+ 				   GPIOD_IS_OUT | GPIOD_IS_OUT_ACTIVE);
+ 	if (ret) {
+@@ -637,6 +742,13 @@ static int pcie_dw_imx_of_to_plat(struct udevice *dev)
+ 
+ 	priv->supports_clkreq = dev_read_bool(dev, "supports-clkreq");
+ 
++	if (device_is_compatible(dev, "fsl,imx8mq-pcie")) {
++		if ((fdt_addr_t)priv->dw.dbi_base == IMX8MQ_PCIE2_BASE_ADDR)
++			priv->controller_id = 1;
++		/* Not a mainline binding. MNT's device tree sets it. */
++		priv->internal_refclk = dev_read_bool(dev, "internal-refclk");
++	}
++
+ 	/* vpcie-supply regulator is optional */
+ 	device_get_supply_regulator(dev, "vpcie-supply", &priv->vpcie);
+ 
+@@ -645,6 +757,9 @@ static int pcie_dw_imx_of_to_plat(struct udevice *dev)
+ err_phy:
+ 	dm_gpio_free(dev, &priv->reset_gpio);
+ err_gpio:
++	if (info->flags & IMX_PCIE_FLAG_HAS_PHY_RESET)
++		reset_free(&priv->pciephy_reset);
++err_phy_reset:
+ 	if (info->flags & IMX_PCIE_FLAG_HAS_APP_RESET)
+ 		reset_free(&priv->apps_reset);
+ err_reset:
+@@ -659,6 +774,7 @@ static const struct dm_pci_ops pcie_dw_imx_ops = {
+ };
+ 
+ static const struct udevice_id pcie_dw_imx_ids[] = {
++	{ .compatible = "fsl,imx8mq-pcie", .data = (ulong)&imx8mq_chip_info, },
+ 	{ .compatible = "fsl,imx8mm-pcie", .data = (ulong)&imx8mm_chip_info, },
+ 	{ .compatible = "fsl,imx8mp-pcie", .data = (ulong)&imx8mp_chip_info, },
+ 	{ .compatible = "fsl,imx95-pcie", .data = (ulong)&imx95_chip_info, },
+diff --git a/drivers/power/domain/imx8m-power-domain.c b/drivers/power/domain/imx8m-power-domain.c
+index a3ef49aa..9bb87090 100644
+--- a/drivers/power/domain/imx8m-power-domain.c
++++ b/drivers/power/domain/imx8m-power-domain.c
+@@ -343,11 +343,25 @@ static int imx8m_power_domain_on(struct power_domain *power_domain)
+ 	u32 pgc;
+ 	int ret;
+ 
++	/*
++	 * Power up the parent domain first. imx8m_power_domain_off()
++	 * already powers it down. On i.MX8MQ the PCIE1 domain has the
++	 * PCIE2 domain as its parent, and PCIE1 stays in reset while
++	 * PCIE2 is off.
++	 */
++	if (pdata->has_pd) {
++		ret = power_domain_on(&pdata->pd);
++		if (ret) {
++			dev_err(dev, "failed to power up parent domain\n");
++			return ret;
++		}
++	}
++
+ 	if (pdata->clk.count) {
+ 		ret = clk_enable_bulk(&pdata->clk);
+ 		if (ret) {
+ 			dev_err(dev, "failed to enable reset clocks\n");
+-			return ret;
++			goto out_parent_off;
+ 		}
+ 	}
+ 
+@@ -392,6 +406,9 @@ static int imx8m_power_domain_on(struct power_domain *power_domain)
+ out_clk_disable:
+ 	if (pdata->clk.count)
+ 		clk_disable_bulk(&pdata->clk);
++out_parent_off:
++	if (pdata->has_pd)
++		power_domain_off(&pdata->pd);
+ 	return ret;
+ }
+ 
+diff --git a/include/configs/imx8mq_reform2.h b/include/configs/imx8mq_reform2.h
+index 40f96a5f..a57934ae 100644
+--- a/include/configs/imx8mq_reform2.h
++++ b/include/configs/imx8mq_reform2.h
+@@ -24,7 +24,14 @@
+ #define CFG_FEC_MXC_PHYADDR		4
+ #endif
+ 
++#ifdef CONFIG_NVME
++#define BOOT_TARGET_NVME(func) func(NVME, nvme, 0)
++#else
++#define BOOT_TARGET_NVME(func)
++#endif
++
+ #define BOOT_TARGET_DEVICES(func) \
++	BOOT_TARGET_NVME(func) \
+ 	func(MMC, mmc, 1) \
+ 	func(MMC, mmc, 0) \
+ 	func(USB, usb, 0) \
