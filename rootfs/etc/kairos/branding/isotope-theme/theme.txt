@@ -77,7 +77,7 @@ terminal-font: "Unifont Regular 16"
     id           = "__timeout__"
     left         = 58%
     width        = 30%
-    top          = 44%+271
+    top          = 44%+332
     height       = 28
     show_text    = false
     bar_style       = "progress_bar_*.tga"
@@ -89,7 +89,7 @@ terminal-font: "Unifont Regular 16"
 + label {
     id    = "__timeout__"
     left  = 58%+2
-    top   = 44%+312
+    top   = 44%+373
     width = 30%
     align = "left"
     color = "#909287"

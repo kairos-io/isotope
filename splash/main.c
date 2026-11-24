@@ -1526,7 +1526,7 @@ int main(int argc, char **argv) {
            dark shell lit only on its inner edge. */
         else if (!strcmp(a, "--grub")) {
             g_bare = 1;
-            g_mark[0] = .29; g_mark[1] = .54; g_mark[2] = .27;
+            g_mark[0] = .27; g_mark[1] = .50; g_mark[2] = .17;
             g_scene_set.power = .52; g_scene_set.shell = 0; g_scene_set.lift = 1; g_scene_set.core = 1;
             g_have_scene = 1;
         }
