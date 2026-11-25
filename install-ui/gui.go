@@ -157,10 +157,22 @@ func guiEnv(run string) []string {
 	if os.Getenv("XCURSOR_THEME") == "" {
 		set("XCURSOR_THEME", "isotope-installer")
 	}
+	// The i.MX8MQ's Vivante GPU (etnaviv, Mesa) fails Gio's sRGB framebuffer
+	// ("sRGB framebuffer incomplete"): the GUI panics before its first frame
+	// and the text installer takes over. Mesa's software renderer works.
+	if os.Getenv("LIBGL_ALWAYS_SOFTWARE") == "" && boardIs("fsl,imx8mq") {
+		set("LIBGL_ALWAYS_SOFTWARE", "1")
+	}
 	set("ISOTOPE_INSTALL_GUI_RELAUNCH", "1")
 	if s, err := core.ReadGUIState(core.GUIStatePath()); err == nil && s.Layout != "" {
 		set("XKB_DEFAULT_LAYOUT", s.Layout)
 		set("XKB_DEFAULT_VARIANT", s.Variant)
 	}
 	return env
+}
+
+// boardIs says whether the device tree's compatible list names compat.
+func boardIs(compat string) bool {
+	b, err := os.ReadFile("/proc/device-tree/compatible")
+	return err == nil && strings.Contains(string(b), compat)
 }
