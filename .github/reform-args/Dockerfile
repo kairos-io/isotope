@@ -23,7 +23,7 @@ RUN cd /build/splash && make clean && make && make test
 
 FROM ${FROM_IMAGE}
 RUN grep -q '^    set baseExtraArgs=""$' /etc/cos/bootargs.cfg && \
-    sed -i 's|^    set baseExtraArgs=""$|    set baseExtraArgs="console=ttymxc0,115200 console=tty1 cma=512M pci=nomsi pcie_aspm=off"|' /etc/cos/bootargs.cfg && \
+    sed -i 's|^    set baseExtraArgs=""$|    set baseExtraArgs="console=ttymxc0,115200 console=tty1 cma=512M pci=nomsi pcie_aspm=off video=efifb:off"|' /etc/cos/bootargs.cfg && \
     grep -n 'baseExtraArgs=' /etc/cos/bootargs.cfg
 
 COPY flash.bin /usr/share/isotope/reform/flash.bin
