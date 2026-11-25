@@ -34,6 +34,8 @@ RUN chmod 0755 /usr/libexec/isotope/reform-post-install && \
     cd /usr/share/isotope/reform && echo "$(cat flash.bin.sha256)  flash.bin" | sha256sum -c -
 
 COPY --from=splash-build /build/splash/isotope-splash /usr/bin/kairos-splash
+# The GRUB theme (theme.txt, background.tga) as the workflow copies it to theme-src.
+COPY theme-src/ /etc/kairos/branding/isotope-theme/
 COPY 53-reform-display.conf /etc/dracut.conf.d/53-reform-display.conf
 # The base image was built without a release version, so its splash says
 # 0.0.0. Write this image's label before the initramfs copies it.

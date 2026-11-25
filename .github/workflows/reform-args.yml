@@ -35,6 +35,7 @@ jobs:
             exit 1
           fi
           rm -rf .github/reform-args/splash-src && cp -r splash .github/reform-args/splash-src
+          rm -rf .github/reform-args/theme-src && cp -r rootfs/etc/kairos/branding/isotope-theme .github/reform-args/theme-src
           docker build --build-arg FROM_IMAGE="${IMAGE_REPO}:${from}" \
             --build-arg IMAGE_LABEL="${to#sway-}" \
             -t "${IMAGE_REPO}:${to}" .github/reform-args
