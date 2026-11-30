@@ -20,7 +20,15 @@ on the left), `cosmic-settings-daemon/0001-window-controls-left-gtk.patch`
 (GTK's `button-layout` follows that key, so Flatpak and GTK apps match) and
 `cosmic-greeter/0001-isotope-centred-login.patch` (the login screen) and
 `cosmic-greeter/0002-isotope-lock-screen.patch` (the lock screen in the same
-look; it applies after 0001).
+look; it applies after 0001) and
+`cosmic-comp/0001-isotope-effects-config.patch` (cosmic-comp reads and
+watches Isotope's window effect settings, the cosmic-config context
+`io.kairos.Isotope.Effects`; the first patch of the effects series, see
+`docs/superpowers/specs/2026-11-30-cosmic-effects-design.md`).
+
+The cosmic-comp patches are made as commits with `git format-patch -1
+--no-signature`, so their header is the commit message (the `From`,
+`Subject` and `---` lines before the diff are ignored by `patch -p1`).
 
 Only what `cosmic-build.sh` builds is patched: greetd and pop-launcher are built
 by their own Dockerfile stages, so patches for them are not applied.
