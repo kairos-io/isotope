@@ -3418,24 +3418,28 @@ msgid "Could not read the panel styles: %v"
 msgstr "No se pudieron leer los estilos del panel: %v"
 
 #: cmd/isotope-system/page_look.go
-msgid "From COSMIC"
-msgstr "De COSMIC"
-
-#: cmd/isotope-system/page_look.go
-msgid "Isotope's own"
-msgstr "El de Isotope"
-
-#: cmd/isotope-system/page_look.go
 msgid "Custom"
 msgstr "Personalizado"
 
 #: cmd/isotope-system/page_look.go
-msgid "Your own settings"
-msgstr "Su propia configuración"
+msgid "Set to another size in COSMIC Settings."
+msgstr "Establecido en otro tamaño en la Configuración de COSMIC."
 
 #: cmd/isotope-system/page_look.go
 msgid "Cannot open COSMIC Settings"
 msgstr "No se puede abrir la Configuración de COSMIC"
+
+#: cmd/isotope-system/page_look.go
+msgid "Choose a style"
+msgstr "Elija un estilo"
+
+#: cmd/isotope-system/page_look.go
+msgid "The style sets where the dock and the panel are and how they look."
+msgstr "El estilo define dónde están el dock y el panel y cómo se ven."
+
+#: cmd/isotope-system/page_look.go
+msgid "Apply"
+msgstr "Aplicar"
 
 #: cmd/isotope-system/page_look.go
 msgid "Cannot change the dock"
@@ -3473,6 +3477,10 @@ msgstr "Leyendo la configuración del dock…"
 #: cmd/isotope-system/page_look.go
 msgid "Style"
 msgstr "Estilo"
+
+#: cmd/isotope-system/page_look.go
+msgid "Change…"
+msgstr "Cambiar…"
 
 #: cmd/isotope-system/page_look.go
 msgid "Hide the dock"

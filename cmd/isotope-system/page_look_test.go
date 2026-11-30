@@ -45,8 +45,9 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-// lookLayouts makes a layouts directory: Isotope's (the system default,
-// id -1) and one of COSMIC's, with a dock of size M that hides.
+// lookLayouts makes a layouts directory like the image's: Isotope's (the
+// system default, id -1) and COSMIC's two, Top Panel & Bottom Dock (a dock
+// of size M that hides) and Bottom Panel (no dock).
 func lookLayouts(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -61,8 +62,13 @@ func lookLayouts(t *testing.T) string {
 		"top-panel-and-bottom-dock/icon.png":                                  "png",
 		"top-panel-and-bottom-dock/com.system76.CosmicPanel.Dock/v1/autohide": "OnOverlap",
 		"top-panel-and-bottom-dock/com.system76.CosmicPanel.Dock/v1/size":     "M",
+		"top-panel-and-bottom-dock/com.system76.CosmicPanel.Panel/v1/anchor":  "Top",
 		"top-panel-and-bottom-dock/com.system76.CosmicPanel.Panel/v1/size":    "XS",
 		"top-panel-and-bottom-dock/com.system76.CosmicPanel/v1/entries":       "[\"Panel\", \"Dock\"]",
+		"bottom-panel/layout.kdl":                                             "id 1\nname en=\"Bottom Panel\"\n",
+		"bottom-panel/icon.png":                                               "png",
+		"bottom-panel/com.system76.CosmicPanel.Panel/v1/anchor":               "Bottom",
+		"bottom-panel/com.system76.CosmicPanel/v1/entries":                    "[\"Panel\"]",
 	})
 	return dir
 }
@@ -180,8 +186,19 @@ func TestLookPageHiddenOffCosmic(t *testing.T) {
 	}
 }
 
+// pickStyle opens the style picker, picks layout i in it and answers
+// Apply.
+func pickStyle(t *testing.T, u *UI, p *lookPage, i int) {
+	t.Helper()
+	clickLook(u, &p.change)
+	d := waitQuestion(t, u, "Choose a style")
+	p.styles[i].Click()
+	u.Layout(gtxOf(1100, 720)) // the dialog's form sees the click
+	u.pick(d, 1)
+}
+
 // Picking "When a window covers it" writes OnOverlap to autohide, and no
-// other file.
+// other file; the style stays Isotope's: the dock's hiding is not a style.
 func TestLookDockHideWritesOnlyAutohide(t *testing.T) {
 	u, p, home, r, _ := lookUI(t, true, nil)
 	if got := p.hideIndex(); got != 0 {
@@ -201,18 +218,45 @@ func TestLookDockHideWritesOnlyAutohide(t *testing.T) {
 	if c := r.ran(); len(c) != 0 {
 		t.Fatalf("ran %q", c)
 	}
-	// The user's dock now differs from Isotope's: the style is Custom.
-	if got := p.styleIndex(); got != -1 {
-		t.Fatalf("style %d after a change, want Custom (-1)", got)
+	if got := p.styleIndex(); got != 0 {
+		t.Fatalf("style %d after a hide change, want Isotope (0)", got)
+	}
+}
+
+// Isotope's style, the dock set to hide and back to Never: the style is
+// still Isotope's, the user's key is gone (Never is the default), and
+// another style applies with no question.
+func TestLookStyleStaysAfterHideRoundTrip(t *testing.T) {
+	u, p, home, r, _ := lookUI(t, true, nil)
+	clickLook(u, &p.hide[1])
+	eventually(t, "OnOverlap", func() bool { return p.hideIndex() == 1 && !p.isBusy() })
+	clickLook(u, &p.hide[0])
+	eventually(t, "Never", func() bool { return p.hideIndex() == 0 && !p.isBusy() })
+	if got := p.styleIndex(); got != 0 || p.styleName() != "Isotope" {
+		t.Fatalf("style %d %q, want Isotope", got, p.styleName())
+	}
+	if f := userFiles(t, home); len(f) != 0 {
+		t.Fatalf("Never, the default, left %q", f)
+	}
+	pickStyle(t, u, p, 1)
+	eventually(t, "COSMIC's style", func() bool { return p.styleIndex() == 1 && !p.isBusy() })
+	if d := u.question(); d != nil {
+		t.Fatalf("asked %q", d.title)
+	}
+	if len(r.ran()) != 1 {
+		t.Fatalf("ran %q", r.ran())
 	}
 }
 
 // The three sizes write S, M and L; a size the page does not offer
-// (XL) shows no card picked.
+// (XL) shows no card picked and points to COSMIC Settings.
 func TestLookDockSizeWritesSize(t *testing.T) {
 	u, p, home, _, _ := lookUI(t, true, map[string]string{dockDir + "/size": "XL"})
 	if got := p.sizeIndex(); got != -1 {
 		t.Fatalf("XL shows card %d, want none", got)
+	}
+	if got := p.sizeNote(); got != "Set to another size in COSMIC Settings." {
+		t.Fatalf("XL note %q", got)
 	}
 	want := []string{"Small", "Medium", "Large"}
 	for i, s := range []string{"S", "M", "L"} {
@@ -220,30 +264,38 @@ func TestLookDockSizeWritesSize(t *testing.T) {
 			t.Fatalf("size %d is %+v", i, dockSizes[i])
 		}
 		clickLook(u, &p.size[i])
-		eventually(t, "size "+s, func() bool {
-			return readFile(t, filepath.Join(home, dockDir, "size")) == s && p.sizeIndex() == i && !p.isBusy()
-		})
+		eventually(t, "size "+s, func() bool { return p.sizeIndex() == i && !p.isBusy() })
+		if s == "L" {
+			// L is the system default: the user's key goes.
+			if f := userFiles(t, home); len(f) != 0 {
+				t.Fatalf("L left %q", f)
+			}
+			continue
+		}
+		if got := readFile(t, filepath.Join(home, dockDir, "size")); got != s {
+			t.Fatalf("size file %q, want %q", got, s)
+		}
+		if f := userFiles(t, home); !reflect.DeepEqual(f, []string{filepath.Join(dockDir, "size")}) {
+			t.Fatalf("files written %q", f)
+		}
 	}
-	if f := userFiles(t, home); !reflect.DeepEqual(f, []string{filepath.Join(dockDir, "size")}) {
-		t.Fatalf("files written %q", f)
+	if p.sizeNote() != "" {
+		t.Fatalf("note %q with a size the page offers", p.sizeNote())
 	}
 }
 
 // When the user's panel matches no style, the style shows Custom, and
 // picking one asks first; nothing changes until Replace.
 func TestLookStyleCustomAsksFirst(t *testing.T) {
-	u, p, home, r, _ := lookUI(t, true, map[string]string{dockDir + "/autohide": "Always"})
-	if got := p.styleIndex(); got != -1 {
-		t.Fatalf("style %d, want Custom (-1)", got)
+	panel := ".config/cosmic/com.system76.CosmicPanel.Panel/v1/size"
+	u, p, home, r, _ := lookUI(t, true, map[string]string{panel: "S"})
+	if got := p.styleIndex(); got != -1 || p.styleName() != "Custom" {
+		t.Fatalf("style %d %q, want Custom", got, p.styleName())
 	}
-	cards := p.styleCards()
-	if last := cards[len(cards)-1]; last.title != "Custom" || !last.on {
-		t.Fatalf("style cards %+v, want a Custom one picked", cards)
+	if got, want := p.styleNames(), []string{"Isotope", "Top Panel & Bottom Dock", "Bottom Panel"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the picker lists %q, want %q", got, want)
 	}
-	if cards[0].title != "Isotope" {
-		t.Fatalf("first style %q, want Isotope", cards[0].title)
-	}
-	clickLook(u, &p.styles[0])
+	pickStyle(t, u, p, 0)
 	d := waitQuestion(t, u, "Replace your panel settings?")
 	if !strings.Contains(d.body, "Isotope") || !strings.Contains(d.body, "replaced") {
 		t.Fatalf("body %q", d.body)
@@ -255,14 +307,14 @@ func TestLookStyleCustomAsksFirst(t *testing.T) {
 	if !reflect.DeepEqual(labels, []string{"Cancel", "Replace"}) {
 		t.Fatalf("buttons %q", labels)
 	}
-	if got := readFile(t, filepath.Join(home, dockDir, "autohide")); got != "Always" || len(r.ran()) != 0 {
-		t.Fatalf("asked but changed: autohide %q, ran %q", got, r.ran())
+	if got := readFile(t, filepath.Join(home, panel)); got != "S" || len(r.ran()) != 0 {
+		t.Fatalf("asked but changed: size %q, ran %q", got, r.ran())
 	}
 	u.pick(d, 0) // Cancel
-	if got := readFile(t, filepath.Join(home, dockDir, "autohide")); got != "Always" || len(r.ran()) != 0 {
-		t.Fatalf("cancelled but changed: autohide %q, ran %q", got, r.ran())
+	if got := readFile(t, filepath.Join(home, panel)); got != "S" || len(r.ran()) != 0 {
+		t.Fatalf("cancelled but changed: size %q, ran %q", got, r.ran())
 	}
-	clickLook(u, &p.styles[0])
+	pickStyle(t, u, p, 0)
 	d = waitQuestion(t, u, "Replace your panel settings?")
 	u.pick(d, 1) // Replace
 	eventually(t, "Isotope's style", func() bool { return p.styleIndex() == 0 && !p.isBusy() })
@@ -284,7 +336,7 @@ func TestLookStyleAppliesLayout(t *testing.T) {
 	if got := p.styleIndex(); got != 0 {
 		t.Fatalf("style %d, want Isotope (0)", got)
 	}
-	clickLook(u, &p.styles[1])
+	pickStyle(t, u, p, 1)
 	eventually(t, "COSMIC's style", func() bool { return p.styleIndex() == 1 && !p.isBusy() })
 	if d := u.question(); d != nil {
 		t.Fatalf("asked %q", d.title)
@@ -295,8 +347,8 @@ func TestLookStyleAppliesLayout(t *testing.T) {
 	if c := r.ran(); !reflect.DeepEqual(c, [][]string{{"pkill", "-x", "cosmic-panel"}}) {
 		t.Fatalf("ran %q", c)
 	}
-	if p.hideIndex() != 1 || p.sizeIndex() != 1 {
-		t.Fatalf("after COSMIC's style: hide %d size %d", p.hideIndex(), p.sizeIndex())
+	if p.hideIndex() != 1 || p.sizeIndex() != 1 || p.styleName() != "Top Panel & Bottom Dock" {
+		t.Fatalf("after COSMIC's style: hide %d size %d style %q", p.hideIndex(), p.sizeIndex(), p.styleName())
 	}
 }
 

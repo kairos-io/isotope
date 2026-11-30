@@ -258,3 +258,80 @@ func (l Layout) installedIn(home string) bool {
 	}
 	return true
 }
+
+// CurrentLayoutIgnoring is CurrentLayout by value: a user file matches when
+// it holds the layout's value, trailing white space aside, and the keys in
+// ignore (by config directory, e.g. "com.system76.CosmicPanel.Dock": the
+// file names "autohide" and "size") never decide. For the system layout,
+// whose files are the system defaults, every user file under its
+// directories must hold the layout's value (no user file matches too); for
+// another layout, every file of it must be in ~/.config/cosmic with its
+// value. "" when none matches. Isotope System's Look & feel page uses it,
+// so that its own dock settings do not make the style Custom.
+//
+// A copied layout is tried before the system one: once the ignored keys
+// are left out, a copy whose other values equal the system's would match
+// both, and the copy is what the user picked.
+func CurrentLayoutIgnoring(home string, ls []Layout, ignore map[string][]string) string {
+	for _, system := range []bool{false, true} {
+		for _, l := range ls {
+			if l.IsSystem() == system && l.matches(home, ignore) {
+				return l.ID
+			}
+		}
+	}
+	return ""
+}
+
+func (l Layout) matches(home string, ignore map[string][]string) bool {
+	dirs, err := l.configDirs()
+	if err != nil || len(dirs) == 0 {
+		return false
+	}
+	user := filepath.Join(home, ".config", "cosmic")
+	skip := func(name, p string) bool {
+		for _, k := range ignore[name] {
+			if filepath.Base(p) == k {
+				return true
+			}
+		}
+		return false
+	}
+	same := func(a, b string) bool {
+		x, err1 := os.ReadFile(a)
+		y, err2 := os.ReadFile(b)
+		return err1 == nil && err2 == nil &&
+			bytes.Equal(bytes.TrimRight(x, " \t\r\n"), bytes.TrimRight(y, " \t\r\n"))
+	}
+	for _, name := range dirs {
+		// The system layout: walk the user's files; another: the layout's.
+		from, to := filepath.Join(l.Dir, name), filepath.Join(user, name)
+		if l.IsSystem() {
+			from, to = to, from
+		}
+		ok := true
+		_ = filepath.WalkDir(from, func(p string, e os.DirEntry, err error) error {
+			if err != nil {
+				if !l.IsSystem() || p != from {
+					ok = false
+				}
+				return nil
+			}
+			if e.IsDir() || !ok {
+				return nil
+			}
+			if strings.HasPrefix(e.Name(), ".") || skip(name, p) {
+				return nil
+			}
+			rel, _ := filepath.Rel(from, p)
+			if !same(p, filepath.Join(to, rel)) {
+				ok = false
+			}
+			return nil
+		})
+		if !ok {
+			return false
+		}
+	}
+	return true
+}

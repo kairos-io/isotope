@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -26,9 +28,15 @@ var cosmicSystemDir = "/usr/share/cosmic"
 // dockContext is the dock's cosmic-config: the user's file under
 // ~/.config/cosmic, else the system default.
 func dockContext(home string) cosmicconfig.Context {
-	return cosmicconfig.Context{Name: "com.system76.CosmicPanel.Dock", Version: "v1", Home: home,
+	return cosmicconfig.Context{Name: dockConfig, Version: "v1", Home: home,
 		SystemDirs: []string{cosmicSystemDir}}
 }
+
+const dockConfig = "com.system76.CosmicPanel.Dock"
+
+// styleIgnores are the dock keys this page sets on its own: tuning, not
+// style, so they do not decide which style is in use.
+var styleIgnores = map[string][]string{dockConfig: {"autohide", "size"}}
 
 // lookOffCosmic is the page's body outside COSMIC: every setting on it is
 // COSMIC's.
@@ -68,7 +76,9 @@ type lookPage struct {
 	u    *UI
 	list widget.List
 
-	styles   []widget.Clickable
+	change   widget.Clickable
+	styles   []widget.Clickable // the picker's rows
+	picked   int                // the picker's choice
 	hide     [3]widget.Clickable
 	size     [3]widget.Clickable
 	settings widget.Clickable
@@ -142,7 +152,7 @@ func (p *lookPage) reload(job func()) {
 			job()
 		}
 		ls, err := cosmiclayout.Layouts(dir)
-		cur := cosmiclayout.CurrentLayout(home, ls)
+		cur := cosmiclayout.CurrentLayoutIgnoring(home, ls, styleIgnores)
 		c := dockContext(home)
 		ah, sz := dockValue(c, "autohide"), dockValue(c, "size")
 		u.mu.Lock()
@@ -196,29 +206,40 @@ func (p *lookPage) styleIndex() int {
 	return -1
 }
 
-// styleCard is one card of the Style row.
-type styleCard struct {
-	title, sub string
-	on         bool
-}
-
-// styleCards are the layouts, Isotope first (its layout.kdl id is the
-// lowest), then a picked Custom card when the user's config matches none.
-func (p *lookPage) styleCards() []styleCard {
+// styleName is the style in use: its layout's name, "Custom" when the
+// user's panel matches none.
+func (p *lookPage) styleName() string {
 	p.u.mu.Lock()
 	defer p.u.mu.Unlock()
-	var out []styleCard
 	for _, l := range p.layouts {
-		sub := i18n.T("From COSMIC")
-		if l.IsSystem() {
-			sub = i18n.T("Isotope's own")
+		if p.current != "" && l.ID == p.current {
+			return l.Name
 		}
-		out = append(out, styleCard{title: l.Name, sub: sub, on: p.current != "" && l.ID == p.current})
 	}
-	if p.loaded && p.current == "" && len(p.layouts) > 0 {
-		out = append(out, styleCard{title: i18n.T("Custom"), sub: i18n.T("Your own settings"), on: true})
+	return i18n.T("Custom")
+}
+
+// styleNames are the picker's rows: every layout, Isotope first (its
+// layout.kdl id is the lowest).
+func (p *lookPage) styleNames() []string {
+	p.u.mu.Lock()
+	defer p.u.mu.Unlock()
+	var out []string
+	for _, l := range p.layouts {
+		out = append(out, l.Name)
 	}
 	return out
+}
+
+// sizeNote is the line under Dock size when COSMIC Settings set a size
+// the page does not offer (XS, XL, a number), else "".
+func (p *lookPage) sizeNote() string {
+	p.u.mu.Lock()
+	defer p.u.mu.Unlock()
+	if !p.loaded || indexOf(dockSizes, p.dockSize) >= 0 {
+		return ""
+	}
+	return i18n.T("Set to another size in COSMIC Settings.")
 }
 
 func (p *lookPage) Update(gtx layout.Context) {
@@ -226,16 +247,8 @@ func (p *lookPage) Update(gtx layout.Context) {
 	if !u.hooks.Cosmic {
 		return
 	}
-	u.mu.Lock()
-	n := len(p.layouts)
-	u.mu.Unlock()
-	for len(p.styles) < n {
-		p.styles = append(p.styles, widget.Clickable{})
-	}
-	for i := range p.styles {
-		if p.styles[i].Clicked(gtx) {
-			p.chooseStyle(i)
-		}
+	if p.change.Clicked(gtx) {
+		p.openPicker()
 	}
 	for i, o := range dockHide {
 		if p.hide[i].Clicked(gtx) {
@@ -254,8 +267,64 @@ func (p *lookPage) Update(gtx layout.Context) {
 	}
 }
 
-// setDock writes value to the dock's key, and only that file, unless it
-// is the value already.
+// openPicker lists the styles in a dialog, the one in use picked (the
+// first when Custom); Apply chooses the row picked.
+func (p *lookPage) openPicker() {
+	u := p.u
+	u.mu.Lock()
+	n, busy := len(p.layouts), p.busy
+	p.picked = 0
+	for i, l := range p.layouts {
+		if p.current != "" && l.ID == p.current {
+			p.picked = i
+		}
+	}
+	u.mu.Unlock()
+	if n == 0 || busy {
+		return
+	}
+	p.styles = make([]widget.Clickable, n)
+	u.askForm(i18n.T("Choose a style"), i18n.T("The style sets where the dock and the panel are and how they look."), p.pickerForm, 1,
+		choice{Label: i18n.T("Cancel"), Kind: guikit.ButtonSecondary},
+		choice{Label: i18n.T("Apply"), Kind: guikit.ButtonPrimary, Do: func() { p.chooseStyle(p.picked) }})
+}
+
+// pickerForm is the picker's rows: a radio and the style's name.
+func (p *lookPage) pickerForm(gtx layout.Context) layout.Dimensions {
+	u := p.u
+	names := p.styleNames()
+	for i := range p.styles {
+		if p.styles[i].Clicked(gtx) {
+			p.picked = i
+		}
+	}
+	var c col
+	for i, n := range names {
+		if i >= len(p.styles) {
+			break
+		}
+		if i > 0 {
+			c.gap(6)
+		}
+		c.add(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return u.Card(gtx, &p.styles[i], p.picked == i, layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 12}, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.Radio(gtx, p.picked == i) }),
+					layout.Rigid(layout.Spacer{Width: 10}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return u.Label(gtx, guikit.StBody, u.Colors().Text, n)
+					}),
+				)
+			})
+		})
+	}
+	return c.layout(gtx)
+}
+
+// setDock sets the dock's key to value, unless it is the value already:
+// it writes only that file, or removes the user's key when value is the
+// system default.
 func (p *lookPage) setDock(key, value string) {
 	u := p.u
 	u.mu.Lock()
@@ -271,10 +340,27 @@ func (p *lookPage) setDock(key, value string) {
 	u.mu.Unlock()
 	home := p.home()
 	p.reload(func() {
-		if err := dockContext(home).Write(key, value); err != nil {
+		if err := writeDock(home, key, value); err != nil {
 			u.tell(i18n.T("Cannot change the dock"), err.Error())
 		}
 	})
+}
+
+// writeDock writes the dock's key, or removes the user's key (and the
+// directories it leaves empty) when value is the system default.
+func writeDock(home, key, value string) error {
+	c := dockContext(home)
+	def, err := os.ReadFile(filepath.Join(cosmicSystemDir, c.Name, c.Version, key))
+	if err != nil || strings.TrimSpace(string(def)) != value {
+		return c.Write(key, value)
+	}
+	if err := c.Remove(key); err != nil {
+		return err
+	}
+	dir := filepath.Join(home, ".config", "cosmic", c.Name)
+	_ = os.Remove(filepath.Join(dir, c.Version))
+	_ = os.Remove(dir)
+	return nil
 }
 
 // chooseStyle applies layout i. When the user's config matches no layout
@@ -411,23 +497,14 @@ func (p *lookPage) dockSection(c *col) {
 		c.add(u.spinnerLine(i18n.T("Reading the dock settings…")))
 		return
 	}
-	if styles := p.styleCards(); len(styles) > 0 || readErr != "" {
+	switch {
+	case readErr != "":
 		c.gap(14)
-		c.add(p.label(i18n.T("Style")))
-		c.gap(8)
-		if readErr != "" {
-			c.add(u.errorBox(readErr))
-		} else {
-			var titles, subs []string
-			on := -1
-			for i, s := range styles {
-				titles, subs = append(titles, s.title), append(subs, s.sub)
-				if s.on {
-					on = i
-				}
-			}
-			c.add(p.cards(p.styles, titles, subs, on, busy))
-		}
+		c.add(u.errorBox(readErr))
+	case len(p.styleNames()) > 0:
+		c.gap(14)
+		c.add(u.group(u.actionRow("look-style", i18n.T("Style"), p.styleName(), nil,
+			guikit.Action{Click: &p.change, Kind: guikit.ButtonSecondary, Label: i18n.T("Change…"), Disabled: busy})))
 	}
 	opts := func(list []lookOption) (titles, subs []string) {
 		for _, o := range list {
@@ -445,6 +522,10 @@ func (p *lookPage) dockSection(c *col) {
 	c.gap(8)
 	t, s = opts(dockSizes)
 	c.add(p.cards(p.size[:], t, s, p.sizeIndex(), busy))
+	if n := p.sizeNote(); n != "" {
+		c.gap(8)
+		c.add(u.dim(n))
+	}
 	c.gap(20)
 	c.add(u.dim(i18n.T("The apps in the dock and the top panel's options are in COSMIC Settings.")))
 	c.gap(10)
