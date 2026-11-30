@@ -6622,6 +6622,8 @@ FROM scratch AS server-config
 COPY rootfs/common/etc/dracut.conf.d/ /etc/dracut.conf.d/
 COPY rootfs/common/usr/lib/dracut/ /usr/lib/dracut/
 COPY rootfs/common/etc/vconsole.conf /etc/vconsole.conf
+# The language that the text installer writes to /etc/locale.conf, for login shells.
+COPY rootfs/common/etc/profile.d/isotope-locale.sh /etc/profile.d/isotope-locale.sh
 COPY rootfs/common/etc/kairos/ /etc/kairos/
 COPY rootfs/common/usr/libexec/isotope-grub-theme /usr/libexec/isotope-grub-theme
 COPY rootfs/common/system/oem/08_isotope_rename.yaml rootfs/common/system/oem/09_isotope_grub_theme.yaml rootfs/common/system/oem/10_isotope_grub_env.yaml rootfs/common/system/oem/11_isotope_efi_boot_entry.yaml /system/oem/
