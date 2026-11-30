@@ -1,4 +1,4 @@
-From 8f6167028d66d5bdedcb3ccc422d8d8aaf2846a1 Mon Sep 17 00:00:00 2001
+From 19154600cd9242eb31214c08cd41b237f9720605 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 23:36:36 +0000
 Subject: [PATCH] Isotope: genie minimize and restore
@@ -55,23 +55,23 @@ Made against cosmic-comp epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- src/backend/render/effects/element.rs  |  79 ++++--
+ src/backend/render/effects/element.rs  |  99 +++++--
  src/backend/render/effects/genie.rs    | 341 +++++++++++++++++++++++++
- src/backend/render/effects/mod.rs      | 308 +++++++++++++++++++++-
- src/backend/render/mod.rs              | 107 +++++++-
+ src/backend/render/effects/mod.rs      | 320 ++++++++++++++++++++++-
+ src/backend/render/mod.rs              | 114 ++++++++-
  src/backend/render/shaders/effect.frag |  38 ++-
  src/shell/layout/floating/mod.rs       |   9 +
  src/shell/layout/tiling/mod.rs         |  36 ++-
  src/shell/mod.rs                       | 149 ++++++++++-
  src/shell/workspace.rs                 |   4 +
- 9 files changed, 1031 insertions(+), 40 deletions(-)
+ 9 files changed, 1068 insertions(+), 42 deletions(-)
  create mode 100644 src/backend/render/effects/genie.rs
 
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
-index bc7a91f..d385a8a 100644
+index bc7a91f..99973a6 100644
 --- a/src/backend/render/effects/element.rs
 +++ b/src/backend/render/effects/element.rs
-@@ -128,6 +128,41 @@ struct CachedImage {
+@@ -128,12 +128,63 @@ struct CachedImage {
      commit: CommitCounter,
      texture: Option<GlesTexture>,
      used: Instant,
@@ -94,7 +94,12 @@ index bc7a91f..d385a8a 100644
 +
 +/// Whether this renderer's GL context already holds `effect`'s frozen image
 +/// of `key`: the window's elements are then not needed for the frame.
-+pub fn has_frozen_image<R>(renderer: &R, key: &WindowKey, effect: &dyn WindowEffect) -> bool
++pub fn has_frozen_image<R>(
++    renderer: &R,
++    key: &WindowKey,
++    effect: &dyn WindowEffect,
++    now: Instant,
++) -> bool
 +where
 +    R: AsGlowRenderer,
 +{
@@ -107,13 +112,31 @@ index bc7a91f..d385a8a 100644
 +        .user_data();
 +    user_data.get::<ImageCache>().is_some_and(|cache| {
 +        cache.borrow().get(key).is_some_and(|image| {
-+            image.texture.is_some() && reuse_frozen(image.frozen, wanted).is_some()
++            // The entry the next render keeps: `effect_element` drops
++            // stale ones before it looks.
++            cached_image_fresh(key.alive(), image.used, now)
++                && image.texture.is_some()
++                && reuse_frozen(image.frozen, wanted).is_some()
 +        })
 +    })
  }
  
  type ImageCache = RefCell<HashMap<WindowKey, CachedImage>>;
-@@ -431,13 +466,11 @@ where
+ 
+ /// Images unused for this long are dropped.
+-const IMAGE_TTL: Duration = Duration::from_secs(1);
++pub const IMAGE_TTL: Duration = Duration::from_secs(1);
++
++/// Whether a cached image is kept at `now`: its window is alive and it was
++/// used less than [`IMAGE_TTL`] ago. The one rule for the cache's pruning
++/// and for [`has_frozen_image`].
++pub fn cached_image_fresh(alive: bool, used: Instant, now: Instant) -> bool {
++    alive && now.saturating_duration_since(used) < IMAGE_TTL
++}
+ 
+ /// Drops the offscreen images of the windows `keep` says no longer have an
+ /// effect. Called once per frame; costs nothing when there are none.
+@@ -431,13 +482,11 @@ where
      R::TextureId: Send + Clone + 'static,
      CosmicMappedRenderElement<R>: RenderElement<R>,
  {
@@ -130,7 +153,14 @@ index bc7a91f..d385a8a 100644
          let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
              .egl_context()
              .user_data();
-@@ -452,23 +485,36 @@ where
+@@ -446,29 +495,42 @@ where
+         };
+         user_data.insert_if_missing(ImageCache::default);
+         let mut cache = user_data.get::<ImageCache>().unwrap().borrow_mut();
+-        cache.retain(|key, image| key.alive() && now.duration_since(image.used) < IMAGE_TTL);
++        cache.retain(|key, image| cached_image_fresh(key.alive(), image.used, now));
+         match cache.remove(key) {
+             Some(image) => (
                  program,
                  image.id,
                  image.commit,
@@ -178,7 +208,7 @@ index bc7a91f..d385a8a 100644
      commit.increment();
      Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
          .egl_context()
-@@ -483,6 +529,7 @@ where
+@@ -483,6 +545,7 @@ where
                  commit,
                  texture: Some(texture.clone()),
                  used: now,
@@ -534,10 +564,10 @@ index 0000000..0c6bc4d
 +    }
 +}
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
-index 23f9d72..6665c80 100644
+index 23f9d72..0119688 100644
 --- a/src/backend/render/effects/mod.rs
 +++ b/src/backend/render/effects/mod.rs
-@@ -25,19 +25,20 @@ use std::{
+@@ -25,19 +25,21 @@ use std::{
  
  use smithay::{
      output::Output,
@@ -556,11 +586,12 @@ index 23f9d72..6665c80 100644
      ClosingImage, ClosingLayer, EFFECT_SHADER, EffectElement, EffectShader, EffectStates,
      capture_closing, compile_effect_shader, drain_effect_states, drains_effect_states,
 -    prune_images, push_closing, push_effect,
-+    has_frozen_image, prune_images, push_closing, push_effect, reuse_frozen,
++    IMAGE_TTL, cached_image_fresh, has_frozen_image, prune_images, push_closing, push_effect,
++    reuse_frozen,
  };
  
  /// The key an effect is registered under: the window's (or stack's)
-@@ -87,6 +88,29 @@ pub trait WindowEffect: Send + Sync {
+@@ -87,6 +89,29 @@ pub trait WindowEffect: Send + Sync {
      /// The app's icon rectangle at `now` (output-local physical pixels),
      /// or `None` when no dock reports one.
      fn set_icon(&mut self, _now: Instant, _icon: Option<Rectangle<f64, Physical>>) {}
@@ -590,7 +621,7 @@ index 23f9d72..6665c80 100644
  }
  
  /// The inputs of `effect.frag` that an effect sets. Rectangles are
-@@ -386,6 +410,38 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+@@ -386,6 +411,38 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
                  .any(|(c, _)| &c.key == key && !c.effect.done(now))
      }
  
@@ -629,7 +660,7 @@ index 23f9d72..6665c80 100644
      /// Ends the effect running on the live window `key` (not a closing
      /// one). Returns whether one ran.
      pub fn cancel_running(&mut self, key: &K) -> bool {
-@@ -1244,4 +1300,252 @@ mod tests {
+@@ -1244,4 +1301,263 @@ mod tests {
          assert_eq!(cell(2.0), 2.0 * BURN_NOISE_CELL);
          assert_eq!(cell(1.25), 1.25 * BURN_NOISE_CELL);
      }
@@ -881,9 +912,20 @@ index 23f9d72..6665c80 100644
 +        assert_eq!(reuse_frozen(Some((a, old)), None), None, "not for an unfrozen effect");
 +        assert_eq!(reuse_frozen(None, Some(b)), None);
 +    }
++
++    #[test]
++    fn stale_frozen_image_falls_back_to_rebuild() {
++        let t0 = Instant::now();
++        assert!(cached_image_fresh(true, t0, t0 + IMAGE_TTL - Duration::from_millis(1)));
++        assert!(!cached_image_fresh(true, t0, t0 + IMAGE_TTL), "older than the TTL: not frozen");
++        assert!(!cached_image_fresh(true, t0, t0 + Duration::from_secs(5)));
++        assert!(!cached_image_fresh(false, t0, t0), "a dead window's entry is dropped");
++        // A clock read before the entry was used is not stale.
++        assert!(cached_image_fresh(true, t0 + Duration::from_millis(5), t0));
++    }
  }
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 4083e87..a235508 100644
+index 4083e87..bca2cc5 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -17,7 +17,7 @@ use crate::{
@@ -969,7 +1011,7 @@ index 4083e87..a235508 100644
                  workspace.render(
                      renderer,
                      last_active_seat,
-@@ -1666,3 +1708,62 @@ where
+@@ -1666,3 +1708,69 @@ where
  
      res.map(|res| (res, elements))
  }
@@ -1003,10 +1045,17 @@ index 4083e87..a235508 100644
 +            continue;
 +        };
 +        let mut elements = Vec::new();
-+        // Its image is frozen after the first frame: nothing to render.
-+        if effects::has_frozen_image(renderer, &key, effect) {
-+            effects::push_effect(renderer, output, &key, effect, now, elements, scale, push);
-+            continue;
++        // Its image is frozen after the first frame: nothing to render,
++        // unless drawing it gave nothing (then the window is rendered again).
++        if effects::has_frozen_image(renderer, &key, effect, now) {
++            let mut pushed = false;
++            effects::push_effect(renderer, output, &key, effect, now, Vec::new(), scale, &mut |elem| {
++                pushed = true;
++                push(elem)
++            });
++            if pushed {
++                continue;
++            }
 +        }
 +        let mut lower = Vec::new();
 +        mapped.push_render_elements(
