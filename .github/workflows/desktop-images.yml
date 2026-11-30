@@ -216,7 +216,8 @@ jobs:
       contents: read
       # The build cache. A fork's token stays read-only whatever this says.
       packages: write
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     # The same budget as the release build of one variant. With the prebuilt
     # LLVM and COSMIC images and a current cache, a build takes from about 15
     # minutes (i3) to about 70 (niri); a change early in the Dockerfile

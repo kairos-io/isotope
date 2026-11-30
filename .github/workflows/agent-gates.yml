@@ -109,7 +109,8 @@ jobs:
     name: Build agent image and ISO
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read

@@ -100,7 +100,8 @@ jobs:
     concurrency:
       group: prebuild-llvm
       cancel-in-progress: false
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -180,7 +181,8 @@ jobs:
     concurrency:
       group: prebuild-cosmic-${{ matrix.part }}
       cancel-in-progress: false
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -277,7 +279,8 @@ jobs:
     # it waits for it only to share this matrix. A failed LLVM prebuild does
     # not stop the release: the variants then build LLVM themselves.
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -641,7 +644,8 @@ jobs:
     name: Build ${{ matrix.desktop }} ISO (${{ matrix.gpu }})
     needs: [llvm, cosmic]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -867,7 +871,8 @@ jobs:
     # failed LLVM prebuild does not stop it: it then compiles LLVM itself.
     needs: llvm
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
+    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
     permissions:
       contents: read
       packages: write
