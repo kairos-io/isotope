@@ -24,7 +24,11 @@ look; it applies after 0001) and
 `cosmic-comp/0001-isotope-effects-config.patch` (cosmic-comp reads and
 watches Isotope's window effect settings, the cosmic-config context
 `io.kairos.Isotope.Effects`; the first patch of the effects series, see
-`docs/superpowers/specs/2026-11-30-cosmic-effects-design.md`).
+`docs/superpowers/specs/2026-11-30-cosmic-effects-design.md`) and
+`cosmic-comp/0002-isotope-effect-framework.patch` (the window effect
+framework: a window with a running effect is drawn from an offscreen
+texture through one effect shader; and the first effect, a new window that
+grows from its dock icon or fades in; it applies after 0001).
 
 The cosmic-comp patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,

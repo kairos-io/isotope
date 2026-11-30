@@ -1,0 +1,1756 @@
+From 66c3884ede6921043029a999137908b9df26a6aa Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Mon, 30 Nov 2026 22:23:01 +0000
+Subject: [PATCH] Isotope: window effects, and an open effect
+
+What: adds src/backend/render/effects, a framework for window effects,
+and the first effect on it, the open effect.
+
+- WindowEffect is one window's effect: progress, done, the shader
+  uniforms (EffectUniforms: kind, progress, from, to, extra) and the
+  bounds it draws into, for the window image's rectangle in output-local
+  physical pixels. Effects is the registry in Shell: one effect per
+  window, keyed by CosmicMappedKey, plus a list of closing windows (for
+  the close effect that follows); start, cancel, running, active and
+  retain_running.
+- While an effect runs, the floating and the tiling layouts render the
+  window's elements (decorations, shadow and focus indicator included)
+  to an offscreen GlesTexture, kept per window between frames, and draw
+  it as an EffectElement (a new CosmicMappedRenderElement variant)
+  through one shader, shaders/effect.frag, whose kind picks the branch.
+  If the shader does not compile or a render fails, the window is drawn
+  as usual: an effect never hides a window.
+- The open effect: a new toplevel (floating, tiled or maximized) grows
+  from the rectangle the dock or panel reports for its app (the source
+  minimize_rectangle uses, now toplevel_icon_rectangle), or from a 1x1
+  rectangle at its center, with ease-out cubic, alpha 0 to 1; or only
+  fades in (linear). 250 ms at Normal speed. Fullscreen and minimized
+  windows, stack tabs, popups, layer-shell surfaces and X11
+  override-redirect windows get none.
+- An output draws a frame per refresh only while an effect runs on a
+  window shown there (Shell::effects_active_on, in the main loop and the
+  KMS surface threads), and one more when an effect ends. An unmapped
+  window, or turning the effects off, ends its effects at once.
+  Hit testing keeps the real geometry.
+
+Why: COSMIC shows a new window at once, with no animation. Isotope's
+look asks for a window that grows out of its dock icon, as on macOS,
+and the close, genie, spring and wobbly effects of the following
+patches draw through the same framework and shader.
+`open: None`, or the effects off, keeps upstream's behaviour exactly.
+
+Made against cosmic-comp epoch-1.11.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ src/backend/kms/surface/mod.rs              |  14 +-
+ src/backend/render/effects/element.rs       | 314 +++++++++++++
+ src/backend/render/effects/mod.rs           | 471 ++++++++++++++++++++
+ src/backend/render/effects/open.rs          | 126 ++++++
+ src/backend/render/mod.rs                   |   6 +
+ src/backend/render/shaders/effect.frag      |  85 ++++
+ src/config/mod.rs                           |   7 +
+ src/lib.rs                                  |  18 +
+ src/shell/element/mod.rs                    |  38 +-
+ src/shell/layout/floating/mod.rs            |  40 +-
+ src/shell/layout/tiling/mod.rs              |  28 ++
+ src/shell/mod.rs                            |  54 ++-
+ src/shell/workspace.rs                      |   5 +-
+ src/wayland/handlers/toplevel_management.rs |  31 +-
+ 14 files changed, 1213 insertions(+), 24 deletions(-)
+ create mode 100644 src/backend/render/effects/element.rs
+ create mode 100644 src/backend/render/effects/mod.rs
+ create mode 100644 src/backend/render/effects/open.rs
+ create mode 100644 src/backend/render/shaders/effect.frag
+
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index cbc8938..714c3f6 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -880,7 +880,7 @@ impl SurfaceThreadState {
+             QueueState::WaitingForEstimatedVBlankAndQueued { .. } => unreachable!(),
+         };
+ 
+-        if redraw_needed || self.shell.read().animations_going() {
++        if redraw_needed || self.animations_going() {
+             let vblank_frame = tracy_client::Client::running()
+                 .unwrap()
+                 .non_continuous_frame(self.vblank_frame_name);
+@@ -907,12 +907,20 @@ impl SurfaceThreadState {
+ 
+         self.frame_callback_seq = self.frame_callback_seq.wrapping_add(1);
+ 
+-        if force || self.shell.read().animations_going() {
++        if force || self.animations_going() {
+             self.queue_redraw(false);
+         }
+         self.send_frame_callbacks();
+     }
+ 
++    /// Whether something animates on this output: the shell's animations,
++    /// or an Isotope window effect on a window shown here.
++    fn animations_going(&self) -> bool {
++        let shell = self.shell.read();
++        shell.animations_going()
++            || shell.effects_active_on(self.mirroring.as_ref().unwrap_or(&self.output))
++    }
++
+     fn queue_redraw(&mut self, force: bool) {
+         let Some(_compositor) = self.compositor.as_mut() else {
+             return;
+@@ -1025,8 +1033,8 @@ impl SurfaceThreadState {
+ 
+         let (has_active_fullscreen, fullscreen_drives_refresh_rate, animations_going) = {
+             let shell = self.shell.read();
+-            let animations_going = shell.animations_going();
+             let output = self.mirroring.as_ref().unwrap_or(&self.output);
++            let animations_going = shell.animations_going() || shell.effects_active_on(output);
+             if let Some((_, workspace)) = shell.workspaces.active(output) {
+                 let seat = shell.seats.last_active();
+                 if let Some(fullscreen_surface) = workspace.get_fullscreen(seat) {
+diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
+new file mode 100644
+index 0000000..1e1ae49
+--- /dev/null
++++ b/src/backend/render/effects/element.rs
+@@ -0,0 +1,314 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! The drawing side of the window effects: a window's elements go to an
++//! offscreen texture, and an [`EffectElement`] draws that texture through
++//! `effect.frag`.
++
++use std::{
++    borrow::{Borrow, BorrowMut},
++    cell::RefCell,
++    collections::HashMap,
++    time::{Duration, Instant},
++};
++
++use smithay::{
++    backend::{
++        allocator::Fourcc,
++        renderer::{
++            Color32F, Offscreen, Texture,
++            damage::{Error as RenderError, OutputDamageTracker},
++            element::{
++                Element, Id, RenderElement, UnderlyingStorage,
++                utils::{Relocate, RelocateRenderElement},
++            },
++            gles::{
++                GlesError, GlesFrame, GlesRenderer, GlesTexProgram, GlesTexture, Uniform,
++                UniformName, UniformType,
++            },
++            glow::{GlowFrame, GlowRenderer},
++            utils::CommitCounter,
++        },
++    },
++    utils::{
++        Buffer as BufferCoords, IsAlive, Physical, Point, Rectangle, Scale, Transform,
++        user_data::UserDataMap,
++    },
++};
++use tracing::warn;
++
++use super::{EffectUniforms, WindowEffect, WindowKey};
++use crate::{backend::render::element::AsGlowRenderer, shell::CosmicMappedRenderElement};
++
++/// The one shader of every effect; `kind` picks the branch.
++pub static EFFECT_SHADER: &str = include_str!("../shaders/effect.frag");
++
++/// The compiled `effect.frag`, in the EGL context's user data.
++pub struct EffectShader(pub GlesTexProgram);
++
++/// The uniforms `effect.frag` declares besides smithay's own, in the order
++/// [`shader_uniforms`] gives their values.
++pub fn shader_uniform_names() -> [UniformName<'static>; 10] {
++    [
++        UniformName::new("tex_geo", UniformType::_4f),
++        UniformName::new("dst_geo", UniformType::_4f),
++        UniformName::new("kind", UniformType::_1f),
++        UniformName::new("progress", UniformType::_1f),
++        UniformName::new("rect_from", UniformType::_4f),
++        UniformName::new("rect_to", UniformType::_4f),
++        UniformName::new("extra0", UniformType::_4f),
++        UniformName::new("extra1", UniformType::_4f),
++        UniformName::new("extra2", UniformType::_4f),
++        UniformName::new("extra3", UniformType::_4f),
++    ]
++}
++
++/// The values of [`shader_uniform_names`]: the effect's, plus where the
++/// window image (`tex_geo`) and the element (`dst_geo`) are.
++pub fn shader_uniforms(
++    u: &EffectUniforms,
++    tex_geo: [f32; 4],
++    dst_geo: [f32; 4],
++) -> Vec<Uniform<'static>> {
++    let extra = |i: usize| {
++        [
++            u.extra[i * 4],
++            u.extra[i * 4 + 1],
++            u.extra[i * 4 + 2],
++            u.extra[i * 4 + 3],
++        ]
++    };
++    vec![
++        Uniform::new("tex_geo", tex_geo),
++        Uniform::new("dst_geo", dst_geo),
++        Uniform::new("kind", u.kind as f32),
++        Uniform::new("progress", u.progress),
++        Uniform::new("rect_from", u.from),
++        Uniform::new("rect_to", u.to),
++        Uniform::new("extra0", extra(0)),
++        Uniform::new("extra1", extra(1)),
++        Uniform::new("extra2", extra(2)),
++        Uniform::new("extra3", extra(3)),
++    ]
++}
++
++/// Compiles `effect.frag` into the renderer's EGL context. A failure only
++/// logs: without the shader, windows are drawn without effects.
++pub fn compile_effect_shader(renderer: &mut GlesRenderer) {
++    if renderer
++        .egl_context()
++        .user_data()
++        .get::<EffectShader>()
++        .is_some()
++    {
++        return;
++    }
++    match renderer.compile_custom_texture_shader(EFFECT_SHADER, &shader_uniform_names()) {
++        Ok(program) => {
++            renderer
++                .egl_context()
++                .user_data()
++                .insert_if_missing(|| EffectShader(program));
++        }
++        Err(err) => warn!(?err, "failed to compile the window effect shader, effects are off"),
++    }
++}
++
++/// A window's offscreen texture, kept between frames while its effect runs.
++struct CachedImage {
++    id: Id,
++    commit: CommitCounter,
++    texture: Option<GlesTexture>,
++    used: Instant,
++}
++
++type ImageCache = RefCell<HashMap<WindowKey, CachedImage>>;
++
++/// Images unused for this long are dropped.
++const IMAGE_TTL: Duration = Duration::from_secs(1);
++
++/// Draws one window's `elements` (front to back, in output-local physical
++/// pixels at `scale`, as the layout made them) with `effect` at `now`:
++/// pushes an [`EffectElement`] for them, or, when that fails or the effect
++/// shader is missing, the elements themselves, so a window never goes
++/// missing because of an effect.
++pub fn push_effect<R>(
++    renderer: &mut R,
++    key: &WindowKey,
++    effect: &dyn WindowEffect,
++    now: Instant,
++    elements: Vec<CosmicMappedRenderElement<R>>,
++    scale: f64,
++    push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
++) where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    match effect_element(renderer, key, effect, now, &elements, scale) {
++        Ok(Some(elem)) => push(CosmicMappedRenderElement::Effect(elem)),
++        Ok(None) => elements.into_iter().for_each(push),
++        Err(err) => {
++            warn!(?err, "window effect failed, drawing the window without it");
++            elements.into_iter().for_each(push);
++        }
++    }
++}
++
++fn effect_element<R>(
++    renderer: &mut R,
++    key: &WindowKey,
++    effect: &dyn WindowEffect,
++    now: Instant,
++    elements: &[CosmicMappedRenderElement<R>],
++    scale: f64,
++) -> Result<Option<EffectElement>, RenderError<R::Error>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    let Some(geo) = elements
++        .iter()
++        .map(|elem| elem.geometry(scale.into()))
++        .filter(|geo| !geo.is_empty())
++        .reduce(|a, b| a.merge(b))
++    else {
++        return Ok(None);
++    };
++    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
++
++    // The shader and the cached image, if any.
++    let (program, id, mut commit, texture) = {
++        let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
++            .egl_context()
++            .user_data();
++        let Some(program) = user_data.get::<EffectShader>().map(|s| s.0.clone()) else {
++            return Ok(None);
++        };
++        user_data.insert_if_missing(ImageCache::default);
++        let mut cache = user_data.get::<ImageCache>().unwrap().borrow_mut();
++        cache.retain(|key, image| key.alive() && now.duration_since(image.used) < IMAGE_TTL);
++        match cache.remove(key) {
++            Some(image) => (
++                program,
++                image.id,
++                image.commit,
++                image.texture.filter(|tex| tex.size() == buffer_size),
++            ),
++            None => (program, Id::new(), CommitCounter::default(), None),
++        }
++    };
++
++    let mut texture = match texture {
++        Some(texture) => texture,
++        None => Offscreen::<GlesTexture>::create_buffer(renderer, Fourcc::Abgr8888, buffer_size)
++            .map_err(RenderError::Rendering)?,
++    };
++
++    // The window, with its top left corner at the texture's.
++    let offset = Point::<i32, Physical>::from((-geo.loc.x, -geo.loc.y));
++    let relocated = elements
++        .iter()
++        .map(|elem| RelocateRenderElement::from_element(elem, offset, Relocate::Relative))
++        .collect::<Vec<_>>();
++    let mut fb = renderer.bind(&mut texture).map_err(RenderError::Rendering)?;
++    let mut damage_tracker = OutputDamageTracker::new(geo.size, scale, Transform::Normal);
++    let sync = damage_tracker
++        .render_output(renderer, &mut fb, 0, &relocated, Color32F::TRANSPARENT)?
++        .sync;
++    std::mem::drop(fb);
++    renderer.wait(&sync).map_err(RenderError::Rendering)?;
++
++    commit.increment();
++    Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
++        .egl_context()
++        .user_data()
++        .get::<ImageCache>()
++        .unwrap()
++        .borrow_mut()
++        .insert(
++            key.clone(),
++            CachedImage {
++                id: id.clone(),
++                commit,
++                texture: Some(texture.clone()),
++                used: now,
++            },
++        );
++
++    let p = effect.progress(now);
++    let uniforms = effect.uniforms(p, geo.to_f64());
++    let bounds = effect.bounds(p, geo);
++    Ok(Some(EffectElement {
++        id,
++        commit,
++        texture,
++        bounds,
++        program,
++        uniforms: shader_uniforms(
++            &uniforms,
++            EffectUniforms::rect(geo.to_f64()),
++            EffectUniforms::rect(bounds.to_f64()),
++        ),
++    }))
++}
++
++/// A window drawn by its effect: its offscreen image through `effect.frag`
++/// over the effect's bounds.
++#[derive(Debug)]
++pub struct EffectElement {
++    id: Id,
++    commit: CommitCounter,
++    texture: GlesTexture,
++    bounds: Rectangle<i32, Physical>,
++    program: GlesTexProgram,
++    uniforms: Vec<Uniform<'static>>,
++}
++
++impl Element for EffectElement {
++    fn id(&self) -> &Id {
++        &self.id
++    }
++
++    fn current_commit(&self) -> CommitCounter {
++        self.commit
++    }
++
++    fn src(&self) -> Rectangle<f64, BufferCoords> {
++        Rectangle::from_size(self.texture.size().to_f64())
++    }
++
++    // The bounds are made at the output's scale already.
++    fn geometry(&self, _scale: Scale<f64>) -> Rectangle<i32, Physical> {
++        self.bounds
++    }
++}
++
++impl RenderElement<GlowRenderer> for EffectElement {
++    fn draw(
++        &self,
++        frame: &mut GlowFrame<'_, '_>,
++        src: Rectangle<f64, BufferCoords>,
++        dst: Rectangle<i32, Physical>,
++        damage: &[Rectangle<i32, Physical>],
++        opaque_regions: &[Rectangle<i32, Physical>],
++        _cache: Option<&UserDataMap>,
++    ) -> Result<(), GlesError> {
++        let frame: &mut GlesFrame<'_, '_> = frame.borrow_mut();
++        frame.render_texture_from_to(
++            &self.texture,
++            src,
++            dst,
++            damage,
++            opaque_regions,
++            Transform::Normal,
++            1.0,
++            Some(&self.program),
++            &self.uniforms,
++        )
++    }
++
++    fn underlying_storage(&self, _renderer: &mut GlowRenderer) -> Option<UnderlyingStorage<'_>> {
++        None
++    }
++}
+diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
+new file mode 100644
+index 0000000..4223bba
+--- /dev/null
++++ b/src/backend/render/effects/mod.rs
+@@ -0,0 +1,471 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Isotope's window effects.
++//!
++//! A [`WindowEffect`] animates how one toplevel window is drawn: open,
++//! close, genie, maximize spring, wobbly. While it runs, the layouts render
++//! the window's elements (decorations and shadow included) to an offscreen
++//! texture and draw that texture through one shader, `effect.frag`, as an
++//! [`EffectElement`]; `EffectUniforms::kind` picks the shader's branch.
++//! Effects only draw: hit testing and every geometry the shell keeps stay
++//! the window's real ones.
++//!
++//! [`Effects`] is the registry: at most one effect per window, keyed by the
++//! window's stable key, plus the windows that are closing. It lives in the
++//! `Shell`; the shell's animation hooks ask it whether a frame is needed
++//! and drop finished effects. Nothing runs, and nothing costs a frame, when
++//! no effect is active.
++
++use std::{
++    collections::HashMap,
++    hash::Hash,
++    time::{Duration, Instant},
++};
++
++use smithay::utils::{IsAlive, Physical, Rectangle};
++
++use crate::{config::effects::EffectsConfig, shell::element::CosmicMappedKey};
++
++mod element;
++pub mod open;
++
++pub use element::{EFFECT_SHADER, EffectElement, EffectShader, compile_effect_shader, push_effect};
++
++/// The key an effect is registered under: the window's (or stack's)
++/// [`CosmicMappedKey`]. Popups, layer-shell surfaces, X11 override-redirect
++/// windows and the cursor have no such key, so they never get an effect.
++pub type WindowKey = CosmicMappedKey;
++
++/// `effect.frag`'s branches, the values of [`EffectUniforms::kind`].
++pub const KIND_ZOOM_FADE: i32 = 0;
++pub const KIND_GENIE: i32 = 1;
++pub const KIND_BURN: i32 = 2;
++pub const KIND_WOBBLY: i32 = 3;
++
++/// One window's effect.
++///
++/// The geometry it gets, `geo`, is the rectangle of the window's offscreen
++/// image in output-local physical pixels: the window with its decorations
++/// and its shadow, where the layout would draw it without the effect.
++pub trait WindowEffect: Send + Sync {
++    /// How far the effect is at `now`, from 0.0 (start) to 1.0 (end).
++    fn progress(&self, now: Instant) -> f32;
++    /// Whether the effect has ended at `now`. A done effect is not drawn:
++    /// the window is drawn as usual.
++    fn done(&self, now: Instant) -> bool;
++    /// The shader inputs at progress `p` for a window image at `geo`.
++    fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms;
++    /// The rectangle the effect draws into at progress `p`, in the same
++    /// space as `geo`. The shader runs for every pixel of it, so it must
++    /// hold everything the effect shows, and should hold little else.
++    fn bounds(&self, p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical>;
++    /// Advances the effect's own state (springs, physics). Called once per
++    /// main-loop iteration by [`Effects::retain_running`]; most effects are
++    /// pure functions of time and need nothing here.
++    fn tick(&mut self, _now: Instant) {}
++}
++
++/// The inputs of `effect.frag` that an effect sets. Rectangles are
++/// `[x, y, w, h]` in output-local physical pixels, like `geo`.
++///
++/// For [`KIND_ZOOM_FADE`]: the window image's rectangle `from` is drawn
++/// into `to` (a scale and a move), with opacity `extra[0]`.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct EffectUniforms {
++    pub kind: i32,
++    pub progress: f32,
++    pub from: [f32; 4],
++    pub to: [f32; 4],
++    pub extra: [f32; 16],
++}
++
++impl EffectUniforms {
++    /// A rectangle as the shader takes it.
++    pub fn rect(r: Rectangle<f64, Physical>) -> [f32; 4] {
++        [
++            r.loc.x as f32,
++            r.loc.y as f32,
++            r.size.w as f32,
++            r.size.h as f32,
++        ]
++    }
++}
++
++/// A window that is closing: its last image stays on screen, drawn by the
++/// effect, until the effect is done. Added by the close effect (Task 6).
++pub struct ClosingWindow<K = WindowKey> {
++    pub key: K,
++    pub effect: Box<dyn WindowEffect>,
++}
++
++/// Linear time: 0.0 at `start`, 1.0 at `start + duration` and after.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct EffectClock {
++    pub start: Instant,
++    pub duration: Duration,
++}
++
++impl EffectClock {
++    pub fn new(start: Instant, duration: Duration) -> EffectClock {
++        EffectClock { start, duration }
++    }
++
++    pub fn progress(&self, now: Instant) -> f32 {
++        if self.duration.is_zero() {
++            return 1.0;
++        }
++        let elapsed = now.saturating_duration_since(self.start);
++        (elapsed.as_secs_f32() / self.duration.as_secs_f32()).clamp(0.0, 1.0)
++    }
++
++    pub fn done(&self, now: Instant) -> bool {
++        now.saturating_duration_since(self.start) >= self.duration
++    }
++}
++
++/// Ease-out cubic: fast start, gentle end.
++pub fn ease_out_cubic(p: f32) -> f32 {
++    1.0 - (1.0 - p.clamp(0.0, 1.0)).powi(3)
++}
++
++/// The registry of running effects.
++pub struct Effects<K = WindowKey> {
++    by_window: HashMap<K, Box<dyn WindowEffect>>,
++    closing: Vec<ClosingWindow<K>>,
++    config: EffectsConfig,
++}
++
++impl<K: Eq + Hash + IsAlive> Effects<K> {
++    pub fn new(config: EffectsConfig) -> Effects<K> {
++        Effects {
++            by_window: HashMap::new(),
++            closing: Vec::new(),
++            config,
++        }
++    }
++
++    /// The effect settings the effects start with.
++    pub fn config(&self) -> &EffectsConfig {
++        &self.config
++    }
++
++    /// Takes new settings. Turning the effects off ends every running
++    /// effect at once: windows are drawn as usual from the next frame.
++    pub fn apply_config(&mut self, config: &EffectsConfig) {
++        self.config = config.clone();
++        if !config.enabled {
++            self.finish_all();
++        }
++    }
++
++    /// Starts `effect` on the window `key`, replacing the one it ran.
++    pub fn start(&mut self, key: K, effect: Box<dyn WindowEffect>) {
++        self.by_window.insert(key, effect);
++    }
++
++    /// Ends the effect on `key` now. Returns whether one ran.
++    pub fn cancel(&mut self, key: &K) -> bool {
++        let closing = self.closing.len();
++        self.closing.retain(|c| &c.key != key);
++        self.by_window.remove(key).is_some() || self.closing.len() != closing
++    }
++
++    /// Ends every effect now, closing windows included.
++    pub fn finish_all(&mut self) {
++        self.by_window.clear();
++        self.closing.clear();
++    }
++
++    /// The effect to draw `key` with at `now`, if one runs.
++    pub fn running(&self, key: &K, now: Instant) -> Option<&dyn WindowEffect> {
++        self.by_window
++            .get(key)
++            .map(|effect| effect.as_ref())
++            .filter(|effect| !effect.done(now))
++    }
++
++    /// Whether any effect still runs at `now`.
++    pub fn active(&self, now: Instant) -> bool {
++        self.by_window.values().any(|effect| !effect.done(now))
++            || self.closing.iter().any(|c| !c.effect.done(now))
++    }
++
++    /// Ticks the running effects and drops the done ones and those of
++    /// windows that are gone. Returns whether it dropped any, so the caller
++    /// can draw one more frame without them.
++    pub fn retain_running(&mut self, now: Instant) -> bool {
++        let before = self.len();
++        self.by_window.retain(|key, effect| key.alive() && !effect.done(now));
++        self.closing.retain(|c| !c.effect.done(now));
++        for effect in self.by_window.values_mut() {
++            effect.tick(now);
++        }
++        for c in &mut self.closing {
++            c.effect.tick(now);
++        }
++        self.len() != before
++    }
++
++    /// The windows with an effect, closing ones included.
++    pub fn keys(&self) -> impl Iterator<Item = &K> {
++        self.by_window
++            .keys()
++            .chain(self.closing.iter().map(|c| &c.key))
++    }
++
++    pub fn is_empty(&self) -> bool {
++        self.by_window.is_empty() && self.closing.is_empty()
++    }
++
++    pub fn len(&self) -> usize {
++        self.by_window.len() + self.closing.len()
++    }
++}
++
++impl<K> std::fmt::Debug for Effects<K> {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("Effects")
++            .field("by_window", &self.by_window.len())
++            .field("closing", &self.closing.len())
++            .finish()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{open::*, *};
++    use crate::config::effects::OpenEffect;
++    use std::sync::{
++        Arc,
++        atomic::{AtomicBool, Ordering},
++    };
++
++    /// A window key for the tests: a number, alive until killed.
++    #[derive(Clone, Debug)]
++    struct Key(u32, Arc<AtomicBool>);
++
++    impl Key {
++        fn new(n: u32) -> Key {
++            Key(n, Arc::new(AtomicBool::new(true)))
++        }
++    }
++
++    impl PartialEq for Key {
++        fn eq(&self, other: &Key) -> bool {
++            self.0 == other.0
++        }
++    }
++    impl Eq for Key {}
++    impl Hash for Key {
++        fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
++            self.0.hash(state)
++        }
++    }
++    impl IsAlive for Key {
++        fn alive(&self) -> bool {
++            self.1.load(Ordering::SeqCst)
++        }
++    }
++
++    const OPEN: Duration = Duration::from_millis(250);
++
++    fn geo() -> Rectangle<f64, Physical> {
++        Rectangle::new((100.0, 200.0).into(), (800.0, 600.0).into())
++    }
++
++    fn icon() -> Rectangle<f64, Physical> {
++        Rectangle::new((40.0, 1000.0).into(), (48.0, 48.0).into())
++    }
++
++    fn rect(r: Rectangle<f64, Physical>) -> [f32; 4] {
++        EffectUniforms::rect(r)
++    }
++
++    fn open(kind: OpenEffect, t0: Instant, icon: Option<Rectangle<f64, Physical>>) -> Open {
++        open_effect(&EffectsConfig { open: kind, ..Default::default() }, MapKind::Toplevel, t0, icon)
++            .expect("a toplevel gets an open effect")
++    }
++
++    #[test]
++    fn open_effect_identity_at_end() {
++        let t0 = Instant::now();
++        for kind in [OpenEffect::ZoomFromIcon, OpenEffect::Fade] {
++            let e = open(kind, t0, Some(icon()));
++            assert_eq!(e.progress(t0 + OPEN), 1.0);
++            assert!(e.done(t0 + OPEN));
++            assert!(!e.done(t0 + OPEN - Duration::from_millis(1)));
++            let u = e.uniforms(1.0, geo());
++            assert_eq!(u.kind, KIND_ZOOM_FADE);
++            assert_eq!(u.from, rect(geo()), "{kind:?}");
++            assert_eq!(u.to, rect(geo()), "{kind:?}");
++            assert_eq!(u.extra[0], 1.0, "{kind:?}: alpha");
++            let g = geo().to_i32_round();
++            assert_eq!(e.bounds(1.0, g), g, "{kind:?}");
++        }
++    }
++
++    #[test]
++    fn open_starts_at_icon() {
++        let t0 = Instant::now();
++        let e = open(OpenEffect::ZoomFromIcon, t0, Some(icon()));
++        assert_eq!(e.progress(t0), 0.0);
++        let u = e.uniforms(0.0, geo());
++        assert_eq!(u.from, rect(geo()));
++        assert_eq!(u.to, rect(icon()));
++        assert_eq!(u.extra[0], 0.0, "alpha");
++        assert_eq!(e.bounds(0.0, geo().to_i32_round()), icon().to_i32_round());
++
++        // Ease-out cubic: past the straight line half way.
++        let u = e.uniforms(0.5, geo());
++        let want = 1.0 - 0.5f32.powi(3);
++        assert!((u.extra[0] - want).abs() < 1e-6);
++        let w = icon().size.w as f32 + (geo().size.w - icon().size.w) as f32 * want;
++        assert!((u.to[2] - w).abs() < 1e-3, "{} != {w}", u.to[2]);
++
++        // Fade does not move: linear alpha only.
++        let e = open(OpenEffect::Fade, t0, Some(icon()));
++        let u = e.uniforms(0.25, geo());
++        assert_eq!(u.to, rect(geo()));
++        assert_eq!(u.extra[0], 0.25);
++    }
++
++    #[test]
++    fn no_icon_uses_center() {
++        let t0 = Instant::now();
++        let e = open(OpenEffect::ZoomFromIcon, t0, None);
++        let u = e.uniforms(0.0, geo());
++        let center = Rectangle::<f64, Physical>::new((499.5, 499.5).into(), (1.0, 1.0).into());
++        assert_eq!(u.to, rect(center));
++        // Outward to whole pixels: at most 2x2, inside the window.
++        let b = e.bounds(0.0, geo().to_i32_round());
++        assert!(b.to_f64().contains_rect(center), "{b:?}");
++        assert!(b.size.w <= 2 && b.size.h <= 2, "{b:?}");
++        assert!(geo().to_i32_round().contains_rect(b));
++    }
++
++    #[test]
++    fn effects_empty_when_done() {
++        let t0 = Instant::now();
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        for n in 0..50 {
++            effects.start(Key::new(n), Box::new(open(OpenEffect::ZoomFromIcon, t0, None)));
++        }
++        assert_eq!(effects.len(), 50);
++        assert!(effects.active(t0));
++        assert!(effects.running(&Key::new(7), t0).is_some());
++        assert!(!effects.retain_running(t0 + Duration::from_millis(100)));
++        assert_eq!(effects.len(), 50);
++
++        let after = t0 + OPEN + Duration::from_millis(1);
++        assert!(!effects.active(after));
++        assert!(effects.running(&Key::new(7), after).is_none());
++        assert!(effects.retain_running(after));
++        assert!(effects.is_empty());
++        assert!(!effects.retain_running(after));
++    }
++
++    #[test]
++    fn gone_windows_drop_their_effect() {
++        let t0 = Instant::now();
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        let k = Key::new(1);
++        effects.start(k.clone(), Box::new(open(OpenEffect::Fade, t0, None)));
++        effects.start(Key::new(2), Box::new(open(OpenEffect::Fade, t0, None)));
++        k.1.store(false, Ordering::SeqCst);
++        assert!(effects.retain_running(t0));
++        assert_eq!(effects.len(), 1);
++        assert!(effects.cancel(&Key::new(2)));
++        assert!(!effects.cancel(&Key::new(2)));
++        assert!(effects.is_empty());
++    }
++
++    #[test]
++    fn popups_not_animated() {
++        let t0 = Instant::now();
++        let config = EffectsConfig::default();
++        for kind in [
++            MapKind::Popup,
++            MapKind::LayerSurface,
++            MapKind::OverrideRedirect,
++            MapKind::Fullscreen,
++            MapKind::Minimized,
++            MapKind::StackTab,
++        ] {
++            assert!(open_effect(&config, kind, t0, None).is_none(), "{kind:?}");
++        }
++        assert!(open_effect(&config, MapKind::Toplevel, t0, None).is_some());
++        // OpenEffect::None, or the effects off: nothing, as upstream.
++        let none = EffectsConfig { open: OpenEffect::None, ..Default::default() };
++        assert!(open_effect(&none, MapKind::Toplevel, t0, None).is_none());
++        let off = EffectsConfig { enabled: false, ..Default::default() };
++        assert!(open_effect(&off, MapKind::Toplevel, t0, None).is_none());
++    }
++
++    #[test]
++    fn open_follows_speed() {
++        let t0 = Instant::now();
++        let slow = EffectsConfig { speed: 1.6, ..Default::default() };
++        let e = open_effect(&slow, MapKind::Toplevel, t0, None).unwrap();
++        assert!(!e.done(t0 + OPEN));
++        assert!(e.done(t0 + Duration::from_millis(400)));
++    }
++
++    #[test]
++    fn disable_finishes_running() {
++        let t0 = Instant::now();
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        for n in 0..5 {
++            effects.start(Key::new(n), Box::new(open(OpenEffect::ZoomFromIcon, t0, None)));
++        }
++        let mid = t0 + Duration::from_millis(100);
++        assert!(effects.active(mid));
++        effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() });
++        assert!(!effects.config().enabled);
++        effects.retain_running(mid);
++        assert!(effects.is_empty());
++        assert!(!effects.active(mid));
++        assert!((0..5).all(|n| effects.running(&Key::new(n), mid).is_none()));
++        // Other changes keep what runs.
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        effects.start(Key::new(1), Box::new(open(OpenEffect::Fade, t0, None)));
++        effects.apply_config(&EffectsConfig { speed: 0.6, ..Default::default() });
++        assert!(effects.running(&Key::new(1), mid).is_some());
++    }
++
++    #[test]
++    fn clock_with_zero_duration_is_done() {
++        let t0 = Instant::now();
++        let c = EffectClock::new(t0, Duration::ZERO);
++        assert_eq!(c.progress(t0), 1.0);
++        assert!(c.done(t0));
++        let c = EffectClock::new(t0, OPEN);
++        assert_eq!(c.progress(t0 + OPEN / 2), 0.5);
++        assert_eq!(c.progress(t0 + OPEN * 2), 1.0);
++    }
++
++    #[test]
++    fn uniforms_match_shader() {
++        let u = EffectUniforms {
++            kind: KIND_WOBBLY,
++            progress: 0.5,
++            from: [1.0, 2.0, 3.0, 4.0],
++            to: [5.0, 6.0, 7.0, 8.0],
++            extra: std::array::from_fn(|i| i as f32),
++        };
++        let names: Vec<_> = element::shader_uniforms(&u, [0.0; 4], [0.0; 4])
++            .iter()
++            .map(|u| u.name.to_string())
++            .collect();
++        let declared: Vec<_> = element::shader_uniform_names()
++            .iter()
++            .map(|u| u.name.to_string())
++            .collect();
++        assert_eq!(names, declared);
++        for name in &declared {
++            assert!(
++                EFFECT_SHADER.contains(&format!(" {name};")),
++                "effect.frag does not declare {name}"
++            );
++        }
++    }
++}
+diff --git a/src/backend/render/effects/open.rs b/src/backend/render/effects/open.rs
+new file mode 100644
+index 0000000..22d49c4
+--- /dev/null
++++ b/src/backend/render/effects/open.rs
+@@ -0,0 +1,126 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! The open effect: a new window grows out of its app's icon (the
++//! rectangle the dock or panel reports for it), or fades in.
++
++use std::time::{Duration, Instant};
++
++use smithay::utils::{Physical, Point, Rectangle};
++
++use super::{EffectClock, EffectUniforms, KIND_ZOOM_FADE, WindowEffect, ease_out_cubic};
++use crate::config::effects::{EffectsConfig, OpenEffect};
++
++/// The open effect's duration at Normal speed.
++pub const OPEN_DURATION: Duration = Duration::from_millis(250);
++
++/// What `Shell::map_window` (or another map path) puts on screen. Only a
++/// new toplevel window gets the open effect.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum MapKind {
++    /// A new toplevel, floating, tiled or maximized.
++    Toplevel,
++    /// A window mapped fullscreen: games and video players show at once.
++    Fullscreen,
++    /// A window mapped minimized: not on screen.
++    Minimized,
++    /// A window added as a tab to an existing stack.
++    StackTab,
++    Popup,
++    LayerSurface,
++    OverrideRedirect,
++}
++
++/// The open effect for a window being mapped as `kind`, or none: when it
++/// is not a toplevel, when `open` is `None` or when the effects are off.
++/// `icon` is the app's icon rectangle in output-local physical pixels.
++pub fn open_effect(
++    config: &EffectsConfig,
++    kind: MapKind,
++    now: Instant,
++    icon: Option<Rectangle<f64, Physical>>,
++) -> Option<Open> {
++    if kind != MapKind::Toplevel || !config.enabled {
++        return None;
++    }
++    let zoom = match config.open {
++        OpenEffect::ZoomFromIcon => true,
++        OpenEffect::Fade => false,
++        OpenEffect::None => return None,
++    };
++    Some(Open {
++        clock: EffectClock::new(now, config.duration(OPEN_DURATION)),
++        zoom,
++        icon,
++    })
++}
++
++/// The open effect.
++#[derive(Debug, Clone, Copy)]
++pub struct Open {
++    clock: EffectClock,
++    /// Grow from the icon (true) or only fade in (false).
++    zoom: bool,
++    /// Where the window grows from; `None` is a 1x1 rectangle at the
++    /// window's center.
++    icon: Option<Rectangle<f64, Physical>>,
++}
++
++impl Open {
++    /// Where the window image is at progress `p`, and its opacity.
++    fn rect_and_alpha(
++        &self,
++        p: f32,
++        geo: Rectangle<f64, Physical>,
++    ) -> (Rectangle<f64, Physical>, f32) {
++        let p = p.clamp(0.0, 1.0);
++        if !self.zoom {
++            return (geo, p);
++        }
++        let e = ease_out_cubic(p);
++        if e >= 1.0 {
++            return (geo, 1.0);
++        }
++        let start = self.icon.unwrap_or_else(|| {
++            let center = geo.loc + geo.size.to_point().downscale(2.0);
++            Rectangle::new(center - Point::from((0.5, 0.5)), (1.0, 1.0).into())
++        });
++        if e <= 0.0 {
++            return (start, 0.0);
++        }
++        let e64 = f64::from(e);
++        let lerp = |a: f64, b: f64| a + (b - a) * e64;
++        let rect = Rectangle::new(
++            (lerp(start.loc.x, geo.loc.x), lerp(start.loc.y, geo.loc.y)).into(),
++            (lerp(start.size.w, geo.size.w), lerp(start.size.h, geo.size.h)).into(),
++        );
++        (rect, e)
++    }
++}
++
++impl WindowEffect for Open {
++    fn progress(&self, now: Instant) -> f32 {
++        self.clock.progress(now)
++    }
++
++    fn done(&self, now: Instant) -> bool {
++        self.clock.done(now)
++    }
++
++    fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms {
++        let (to, alpha) = self.rect_and_alpha(p, geo);
++        let mut extra = [0.0; 16];
++        extra[0] = alpha;
++        EffectUniforms {
++            kind: KIND_ZOOM_FADE,
++            progress: p,
++            from: EffectUniforms::rect(geo),
++            to: EffectUniforms::rect(to),
++            extra,
++        }
++    }
++
++    fn bounds(&self, p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
++        let (to, _) = self.rect_and_alpha(p, geo.to_f64());
++        to.to_i32_up()
++    }
++}
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index 9ad6158..1588368 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -89,6 +89,7 @@ use smithay_egui::EguiState;
+ 
+ pub mod animations;
+ pub mod cursor;
++pub mod effects;
+ pub mod element;
+ pub mod shadow;
+ pub mod wayland;
+@@ -446,6 +447,8 @@ pub fn init_shaders(renderer: &mut GlesRenderer) -> Result<(), GlesError> {
+         ],
+     )?;
+     let blur_shaders = BlurShaders::compile(renderer)?;
++    // Isotope: a failure here only turns the window effects off.
++    effects::compile_effect_shader(renderer);
+ 
+     let egl_context = renderer.egl_context();
+     egl_context
+@@ -833,6 +836,7 @@ where
+         )
+     };
+ 
++    let effects = &shell.effects;
+     render_input_order::<()>(&shell, output, previous, current, element_filter, |stage| {
+         match stage {
+             Stage::ZoomUI => {
+@@ -1023,6 +1027,7 @@ where
+                     alpha,
+                     theme.cosmic(),
+                     scanout_node,
++                    effects,
+                     &mut |elem| {
+                         if let Some(elem) = crop_to_output(elem.into()) {
+                             elements.push(elem.into())
+@@ -1061,6 +1066,7 @@ where
+                     active_hint,
+                     theme.cosmic(),
+                     scanout_node,
++                    effects,
+                     &mut |elem| {
+                         if let Some(elem) = crop_to_output(elem) {
+                             elements.push(CosmicElement::Workspace(
+diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
+new file mode 100644
+index 0000000..3380bc2
+--- /dev/null
++++ b/src/backend/render/shaders/effect.frag
+@@ -0,0 +1,85 @@
++// Isotope's window effects: one shader, `kind` picks the branch.
++// 0 zoom/fade (open), 1 genie, 2 burn, 3 wobbly.
++//
++// The texture is the window's offscreen image (decorations and shadow
++// included), premultiplied. Rectangles are x, y, w, h in output-local
++// physical pixels, the space the effect computed them in.
++
++#version 100
++
++//_DEFINES_
++
++#if defined(EXTERNAL)
++#extension GL_OES_EGL_image_external : require
++#endif
++
++precision highp float;
++#if defined(EXTERNAL)
++uniform samplerExternalOES tex;
++#else
++uniform sampler2D tex;
++#endif
++
++uniform float alpha;
++varying vec2 v_coords;
++
++#if defined(DEBUG_FLAGS)
++uniform float tint;
++#endif
++
++// Set by the framework.
++uniform vec4 tex_geo;
++uniform vec4 dst_geo;
++
++// Set by the effect (EffectUniforms).
++uniform float kind;
++uniform float progress;
++uniform vec4 rect_from;
++uniform vec4 rect_to;
++uniform vec4 extra0;
++uniform vec4 extra1;
++uniform vec4 extra2;
++uniform vec4 extra3;
++
++// The window image at point p (output pixels); transparent outside it.
++vec4 window_at(vec2 p) {
++    vec2 uv = (p - tex_geo.xy) / tex_geo.zw;
++    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) {
++        return vec4(0.0);
++    }
++    return texture2D(tex, uv);
++}
++
++// Zoom and fade: rect_from is drawn into rect_to, at opacity extra0.x.
++vec4 zoom_fade(vec2 p) {
++    vec2 q = rect_from.xy + (p - rect_to.xy) * rect_from.zw / rect_to.zw;
++    return window_at(q) * extra0.x;
++}
++
++void main() {
++    // This pixel, in the same space as the rectangles. v_coords spans the
++    // element (dst_geo) whatever the output scale, zoom or crop.
++    vec2 p = dst_geo.xy + v_coords * dst_geo.zw;
++
++    vec4 color;
++    if (kind < 0.5) {
++        color = zoom_fade(p);
++    } else {
++        // Genie, burn and wobbly come with their effects; until then they
++        // draw as zoom/fade.
++        color = zoom_fade(p);
++    }
++
++#if defined(NO_ALPHA)
++    color = vec4(color.rgb, 1.0) * alpha;
++#else
++    color = color * alpha;
++#endif
++
++#if defined(DEBUG_FLAGS)
++    if (tint == 1.0)
++        color = vec4(0.0, 0.2, 0.0, 0.2) + color * 0.8;
++#endif
++
++    gl_FragColor = color;
++}
+diff --git a/src/config/mod.rs b/src/config/mod.rs
+index ab5358c..3317592 100644
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -351,6 +351,13 @@ impl Config {
+                         if let Err(err) =
+                             loop_handle.insert_source(source, |(config, _keys), (), state| {
+                                 state.common.config.effects = EffectsConfig::load(&config);
++                                // Turning the effects off ends the running ones.
++                                state
++                                    .common
++                                    .shell
++                                    .write()
++                                    .effects
++                                    .apply_config(&state.common.config.effects);
+                             })
+                         {
+                             warn!(?err, "Failed to watch {} config", effects::EFFECTS_CONFIG);
+diff --git a/src/lib.rs b/src/lib.rs
+index 98bfa2a..ab1e8b8 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -200,6 +200,14 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+ 
+         // trigger routines
+         let clients = state.common.shell.write().update_animations();
++        // Isotope: drop finished window effects; when one ended, every
++        // output draws one more frame without it.
++        let effects_ended = state
++            .common
++            .shell
++            .write()
++            .effects
++            .retain_running(Instant::now());
+         {
+             let dh = state.common.display_handle.clone();
+             for client in clients.values() {
+@@ -215,6 +223,16 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+                 for output in shell.outputs().cloned().collect::<Vec<_>>().into_iter() {
+                     state.backend.schedule_render(&output);
+                 }
++            } else {
++                // Isotope: a frame on each output a window effect runs on.
++                for output in shell
++                    .outputs()
++                    .filter(|output| effects_ended || shell.effects_active_on(output))
++                    .cloned()
++                    .collect::<Vec<_>>()
++                {
++                    state.backend.schedule_render(&output);
++                }
+             }
+         }
+ 
+diff --git a/src/shell/element/mod.rs b/src/shell/element/mod.rs
+index c7e799b..c07bec5 100644
+--- a/src/shell/element/mod.rs
++++ b/src/shell/element/mod.rs
+@@ -1,5 +1,5 @@
+ use crate::{
+-    backend::render::element::AsGlowRenderer,
++    backend::render::{effects::EffectElement, element::AsGlowRenderer},
+     state::State,
+     utils::{
+         iced::{IcedElementInternal, IcedRenderElement},
+@@ -1134,6 +1134,8 @@ where
+     FocusIndicator(PixelShaderElement),
+     Overlay(PixelShaderElement),
+     StackHoverIndicator(IcedRenderElement<R>),
++    /// A window drawn by its Isotope window effect.
++    Effect(EffectElement),
+     #[cfg(feature = "debug")]
+     Egui(TextureRenderElement<GlesTexture>),
+ }
+@@ -1157,6 +1159,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.id(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.id(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.id(),
++            CosmicMappedRenderElement::Effect(elem) => elem.id(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.id(),
+         }
+@@ -1176,6 +1179,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.current_commit(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.current_commit(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.current_commit(),
++            CosmicMappedRenderElement::Effect(elem) => elem.current_commit(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.current_commit(),
+         }
+@@ -1195,6 +1199,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.src(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.src(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.src(),
++            CosmicMappedRenderElement::Effect(elem) => elem.src(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.src(),
+         }
+@@ -1214,6 +1219,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.geometry(scale),
+             CosmicMappedRenderElement::Overlay(elem) => elem.geometry(scale),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.geometry(scale),
++            CosmicMappedRenderElement::Effect(elem) => elem.geometry(scale),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.geometry(scale),
+         }
+@@ -1233,6 +1239,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.location(scale),
+             CosmicMappedRenderElement::Overlay(elem) => elem.location(scale),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.location(scale),
++            CosmicMappedRenderElement::Effect(elem) => elem.location(scale),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.location(scale),
+         }
+@@ -1252,6 +1259,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.transform(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.transform(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.transform(),
++            CosmicMappedRenderElement::Effect(elem) => elem.transform(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.transform(),
+         }
+@@ -1277,6 +1285,7 @@ where
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => {
+                 elem.damage_since(scale, commit)
+             }
++            CosmicMappedRenderElement::Effect(elem) => elem.damage_since(scale, commit),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.damage_since(scale, commit),
+         }
+@@ -1296,6 +1305,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.opaque_regions(scale),
+             CosmicMappedRenderElement::Overlay(elem) => elem.opaque_regions(scale),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.opaque_regions(scale),
++            CosmicMappedRenderElement::Effect(elem) => elem.opaque_regions(scale),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.opaque_regions(scale),
+         }
+@@ -1315,6 +1325,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.alpha(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.alpha(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.alpha(),
++            CosmicMappedRenderElement::Effect(elem) => elem.alpha(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.alpha(),
+         }
+@@ -1334,6 +1345,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.kind(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.kind(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.kind(),
++            CosmicMappedRenderElement::Effect(elem) => elem.kind(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.kind(),
+         }
+@@ -1353,6 +1365,7 @@ where
+             CosmicMappedRenderElement::FocusIndicator(elem) => elem.is_framebuffer_effect(),
+             CosmicMappedRenderElement::Overlay(elem) => elem.is_framebuffer_effect(),
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => elem.is_framebuffer_effect(),
++            CosmicMappedRenderElement::Effect(elem) => elem.is_framebuffer_effect(),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => elem.is_framebuffer_effect(),
+         }
+@@ -1431,6 +1444,16 @@ where
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => {
+                 elem.draw(frame, src, dst, damage, opaque_regions, cache)
+             }
++            CosmicMappedRenderElement::Effect(elem) => RenderElement::<GlowRenderer>::draw(
++                elem,
++                R::glow_frame_mut(frame),
++                src,
++                dst,
++                damage,
++                opaque_regions,
++                cache,
++            )
++            .map_err(R::from_gles_error),
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => {
+                 let glow_frame = R::glow_frame_mut(frame);
+@@ -1470,6 +1493,9 @@ where
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => {
+                 elem.underlying_storage(renderer)
+             }
++            CosmicMappedRenderElement::Effect(elem) => {
++                elem.underlying_storage(renderer.glow_renderer_mut())
++            }
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => {
+                 let glow_renderer = renderer.glow_renderer_mut();
+@@ -1543,6 +1569,16 @@ where
+             CosmicMappedRenderElement::StackHoverIndicator(elem) => {
+                 elem.capture_framebuffer(frame, src, dst, cache)
+             }
++            CosmicMappedRenderElement::Effect(elem) => {
++                RenderElement::<GlowRenderer>::capture_framebuffer(
++                    elem,
++                    R::glow_frame_mut(frame),
++                    src,
++                    dst,
++                    cache,
++                )
++                .map_err(R::from_gles_error)
++            }
+             #[cfg(feature = "debug")]
+             CosmicMappedRenderElement::Egui(elem) => {
+                 let glow_frame = R::glow_frame_mut(frame);
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index da54445..29b5995 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -29,7 +29,11 @@ use smithay::{
+ };
+ 
+ use crate::{
+-    backend::render::{IndicatorShader, Key, Usage, element::AsGlowRenderer},
++    backend::render::{
++        IndicatorShader, Key, Usage,
++        effects::{Effects, push_effect},
++        element::AsGlowRenderer,
++    },
+     shell::{
+         CosmicSurface, Direction, ManagedLayer, MoveResult, ResizeMode,
+         element::{
+@@ -1558,6 +1562,7 @@ impl FloatingLayout {
+         alpha: f32,
+         theme: &cosmic::theme::CosmicTheme,
+         scanout_node: Option<DrmNode>,
++        effects: &Effects,
+         push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
+     ) where
+         R: AsGlowRenderer,
+@@ -1573,6 +1578,7 @@ impl FloatingLayout {
+         };
+         let output_scale = output.current_scale().fractional_scale();
+         let mut lower_elements = SmallVec::<[_; 4]>::new_const();
++        let now = Instant::now();
+ 
+         for elem in self
+             .animations
+@@ -1581,6 +1587,17 @@ impl FloatingLayout {
+             .map(|(elem, _)| elem)
+             .chain(self.space.elements().rev())
+         {
++            // Isotope: with an effect running, everything of this window
++            // goes to `captured`, to be drawn by the effect.
++            let effect = effects.running(&elem.key(), now);
++            let mut captured = Vec::new();
++            let mut capture = |elem: CosmicMappedRenderElement<R>| captured.push(elem);
++            let sink: &mut dyn FnMut(CosmicMappedRenderElement<R>) = if effect.is_some() {
++                &mut capture
++            } else {
++                &mut *push
++            };
++
+             let (mut geometry, alpha) = self
+                 .animations
+                 .get(elem)
+@@ -1672,7 +1689,7 @@ impl FloatingLayout {
+                             .to_physical_precise_round(output_scale),
+                         output_scale.into(),
+                         alpha * mode.alpha().unwrap_or(1.0),
+-                        &mut |elem| push(CosmicMappedRenderElement::Window(elem.into())),
++                        &mut |elem| sink(CosmicMappedRenderElement::Window(elem.into())),
+                         None,
+                     );
+                 }
+@@ -1692,7 +1709,7 @@ impl FloatingLayout {
+                             active_window_hint.blue,
+                         ],
+                     );
+-                    push(element.into());
++                    sink(element.into());
+                 }
+             }
+ 
+@@ -1714,7 +1731,7 @@ impl FloatingLayout {
+                 alpha,
+                 None,
+                 scanout_node,
+-                &mut |elem| push(map_anim(elem)),
++                &mut |elem| sink(map_anim(elem)),
+                 &mut |elem| lower_elements.push(map_anim(elem)),
+             );
+             if let Some(shadow_element) = elem.shadow_render_element(
+@@ -1727,10 +1744,21 @@ impl FloatingLayout {
+                 1.,
+                 alpha,
+             ) {
+-                push(map_anim(shadow_element));
++                sink(map_anim(shadow_element));
+             }
+             for elem in lower_elements.drain(..) {
+-                push(elem);
++                sink(elem);
++            }
++            if let Some(effect) = effect {
++                push_effect(
++                    renderer,
++                    &elem.key(),
++                    effect,
++                    now,
++                    captured,
++                    output_scale,
++                    push,
++                );
+             }
+         }
+     }
+diff --git a/src/shell/layout/tiling/mod.rs b/src/shell/layout/tiling/mod.rs
+index 20e11b7..ea69ce0 100644
+--- a/src/shell/layout/tiling/mod.rs
++++ b/src/shell/layout/tiling/mod.rs
+@@ -3,6 +3,7 @@
+ use crate::{
+     backend::render::{
+         ACTIVE_GROUP_COLOR, BackdropShader, GROUP_COLOR, IndicatorShader, Key, Usage,
++        effects::{Effects, push_effect},
+         element::AsGlowRenderer,
+     },
+     shell::{
+@@ -4033,6 +4034,7 @@ impl TilingLayout {
+         indicator_thickness: u8,
+         theme: &cosmic::theme::CosmicTheme,
+         scanout_node: Option<DrmNode>,
++        effects: &Effects,
+         push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
+     ) where
+         R: AsGlowRenderer,
+@@ -4181,6 +4183,7 @@ impl TilingLayout {
+             &self.backdrop_id,
+             theme,
+             scanout_node,
++            effects,
+             push,
+         );
+ 
+@@ -5309,6 +5312,7 @@ fn render_new_tree_windows<R>(
+     backdrop_id: &Id,
+     theme: &cosmic::theme::CosmicTheme,
+     scanout_node: Option<DrmNode>,
++    effects: &Effects,
+     push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
+ ) where
+     R: AsGlowRenderer,
+@@ -5317,6 +5321,7 @@ fn render_new_tree_windows<R>(
+     CosmicWindowRenderElement<R>: RenderElement<R>,
+     CosmicStackRenderElement<R>: RenderElement<R>,
+ {
++    let now = Instant::now();
+     let focused = match seat.and_then(|seat| seat.get_keyboard().unwrap().current_focus()) {
+         Some(target @ KeyboardFocusTarget::Group(_)) => {
+             TilingLayout::currently_focused_node(target_tree, target).map(|(id, _)| id)
+@@ -5475,6 +5480,8 @@ fn render_new_tree_windows<R>(
+         swap_tree,
+         swap_desc.as_ref(),
+         |node_id, data, geo, original_geo, alpha, animating| {
++            // Isotope: this node's focus indicator goes with its effect.
++            let node_indicators = indicators.len();
+             if swap_desc.as_ref().map(|desc| &desc.node) == Some(&node_id)
+                 || focused.as_ref() == Some(&node_id)
+             {
+@@ -5743,6 +5750,27 @@ fn render_new_tree_windows<R>(
+                     )
+                 }
+ 
++                // Isotope: a window effect draws the window, its shadow
++                // and its focus indicator.
++                if let Some(effect) = effects.running(&mapped.key(), now) {
++                    let mut captured = indicators
++                        .drain(node_indicators..)
++                        .collect::<Vec<_>>();
++                    captured.extend(upper_elements);
++                    captured.extend(shadow_element);
++                    captured.extend(lower_elements);
++                    push_effect(
++                        renderer,
++                        &mapped.key(),
++                        effect,
++                        now,
++                        captured,
++                        output_scale,
++                        &mut |elem| window_upper_elements.push(elem),
++                    );
++                    return;
++                }
++
+                 if swap_desc
+                     .as_ref()
+                     .map(|swap_desc| {
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index 108307b..1a1cb2d 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -77,12 +77,19 @@ use smithay::{
+ use tracing::error;
+ 
+ use crate::{
+-    backend::render::animations::spring::{Spring, SpringParams},
++    backend::render::{
++        animations::spring::{Spring, SpringParams},
++        effects::{
++            Effects,
++            open::{MapKind, open_effect},
++        },
++    },
+     config::Config,
+     utils::{prelude::*, quirks::WORKSPACE_OVERVIEW_NAMESPACE},
+     wayland::{
+         handlers::{
+-            toplevel_management::minimize_rectangle, xdg_activation::ActivationContext,
++            toplevel_management::{minimize_rectangle, toplevel_icon_rectangle},
++            xdg_activation::ActivationContext,
+             xdg_shell::popup::get_popup_toplevel,
+         },
+         protocols::{
+@@ -313,6 +320,8 @@ pub struct Shell {
+     appearance_conf: AppearanceConfig,
+     tiling_exceptions: TilingExceptions,
+     pending_focus_overrides: Vec<PendingFocusOverride>,
++    /// Isotope's running window effects.
++    pub effects: Effects,
+ 
+     #[cfg(feature = "debug")]
+     pub debug_active: bool,
+@@ -1769,6 +1778,7 @@ impl Shell {
+             zoom_state: None,
+             tiling_exceptions,
+             pending_focus_overrides: Vec::new(),
++            effects: Effects::new(config.effects.clone()),
+ 
+             #[cfg(feature = "debug")]
+             debug_active: false,
+@@ -2463,6 +2473,27 @@ impl Shell {
+             })
+     }
+ 
++    /// Whether a window effect runs on a window visible on `output`, so
++    /// `output` needs a new frame.
++    pub fn effects_active_on(&self, output: &Output) -> bool {
++        let now = Instant::now();
++        if !self.effects.active(now) {
++            return false;
++        }
++        let running = |mapped: &CosmicMapped| self.effects.running(&mapped.key(), now).is_some();
++        self.workspaces
++            .sets
++            .get(output)
++            .is_some_and(|set| set.sticky_layer.mapped().any(running))
++            || self
++                .workspaces
++                .active(output)
++                .is_some_and(|(previous, current)| {
++                    current.mapped().any(running)
++                        || previous.is_some_and(|(previous, _)| previous.mapped().any(running))
++                })
++    }
++
+     pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
+         let mut clients = HashMap::new();
+         for set in self.workspaces.sets.values_mut() {
+@@ -3168,6 +3199,20 @@ impl Shell {
+             self.minimize_request(&window, ModalBehavior::Ignore);
+         }
+ 
++        // Isotope: the open effect, from the app's icon in the dock if it
++        // reports one.
++        let kind = if should_be_minimized {
++            MapKind::Minimized
++        } else {
++            MapKind::Toplevel
++        };
++        let scale = workspace_output.current_scale().fractional_scale();
++        let icon = toplevel_icon_rectangle(&workspace_output, &window)
++            .map(|icon| icon.as_logical().to_f64().to_physical(scale));
++        if let Some(effect) = open_effect(self.effects.config(), kind, Instant::now(), icon) {
++            self.effects.start(mapped.key(), Box::new(effect));
++        }
++
+         let new_target = if should_be_minimized {
+             None
+         } else if (workspace_output == seat.active_output() && active_handle == workspace_handle)
+@@ -3242,6 +3287,11 @@ impl Shell {
+     where
+         CosmicSurface: PartialEq<S>,
+     {
++        // Isotope: an unmapped window ends its effect.
++        if let Some(key) = self.element_for_surface(surface).map(CosmicMapped::key) {
++            self.effects.cancel(&key);
++        }
++
+         // the focus stack may hold an unrelated window above the parent of a closing modal dialog
+         let seats = self.seats.iter().cloned().collect::<Vec<_>>();
+         for seat in seats {
+diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
+index fd63dcb..73e0c4e 100644
+--- a/src/shell/workspace.rs
++++ b/src/shell/workspace.rs
+@@ -3,7 +3,7 @@ use crate::shell::focus::FocusTarget;
+ use crate::shell::layout::tiling::RestoreTilingState;
+ use crate::wayland::handlers::xdg_activation::ActivationContext;
+ use crate::{
+-    backend::render::{BackdropShader, element::AsGlowRenderer},
++    backend::render::{BackdropShader, effects::Effects, element::AsGlowRenderer},
+     shell::{
+         ANIMATION_DURATION, OverviewMode, SeatMoveGrabState,
+         layout::{
+@@ -1629,6 +1629,7 @@ impl Workspace {
+         indicator_thickness: u8,
+         theme: &CosmicTheme,
+         scanout_node: Option<DrmNode>,
++        effects: &Effects,
+         push: &mut dyn FnMut(WorkspaceRenderElement<R>),
+     ) where
+         R: AsGlowRenderer,
+@@ -1789,6 +1790,7 @@ impl Workspace {
+                 alpha,
+                 theme,
+                 scanout_node,
++                effects,
+                 &mut |elem| push(elem.into()),
+             );
+ 
+@@ -1826,6 +1828,7 @@ impl Workspace {
+                 indicator_thickness,
+                 theme,
+                 scanout_node,
++                effects,
+                 &mut |elem| push(elem.into()),
+             );
+ 
+diff --git a/src/wayland/handlers/toplevel_management.rs b/src/wayland/handlers/toplevel_management.rs
+index 91e22a4..bcab34a 100644
+--- a/src/wayland/handlers/toplevel_management.rs
++++ b/src/wayland/handlers/toplevel_management.rs
+@@ -283,7 +283,12 @@ impl ManagementWindow for CosmicSurface {
+     }
+ }
+ 
+-pub fn minimize_rectangle(output: &Output, window: &CosmicSurface) -> Rectangle<i32, Local> {
++/// The rectangle a dock or panel on `output` reports for `window`'s icon,
++/// if one does.
++pub fn toplevel_icon_rectangle(
++    output: &Output,
++    window: &CosmicSurface,
++) -> Option<Rectangle<i32, Local>> {
+     toplevel_rectangle_for(window)
+         .find_map(|(surface, relative)| {
+             let map = layer_map_for_output(output);
+@@ -295,17 +300,21 @@ pub fn minimize_rectangle(output: &Output, window: &CosmicSurface) -> Rectangle<
+                 )
+             })
+         })
+-        .unwrap_or_else(|| {
+-            let output_size = output.geometry().size;
+-            Rectangle::new(
+-                Point::from((
+-                    (output_size.w / 2) - 100,
+-                    output_size.h - (output_size.h / 3) - 50,
+-                )),
+-                Size::from((200, 100)),
+-            )
+-        })
++        .map(|rect| rect.as_local())
++}
++
++pub fn minimize_rectangle(output: &Output, window: &CosmicSurface) -> Rectangle<i32, Local> {
++    toplevel_icon_rectangle(output, window).unwrap_or_else(|| {
++        let output_size = output.geometry().size;
++        Rectangle::new(
++            Point::from((
++                (output_size.w / 2) - 100,
++                output_size.h - (output_size.h / 3) - 50,
++            )),
++            Size::from((200, 100)),
++        )
+         .as_local()
++    })
+ }
+ 
+ delegate_toplevel_management!(State);
