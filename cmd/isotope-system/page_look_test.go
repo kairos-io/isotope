@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kairos-io/isotope/pkg/guikit"
 )
@@ -83,6 +84,7 @@ func lookUI(t *testing.T, cosmic bool, user map[string]string) (*UI, *lookPage, 
 		"com.system76.CosmicPanel.Dock/v1/autohide": "Never",
 		"com.system76.CosmicPanel.Dock/v1/size":     "L",
 	})
+	writeFiles(t, sys, effectsSystemDefaults(t))
 	writeFiles(t, home, user)
 	old := cosmicSystemDir
 	cosmicSystemDir = sys
@@ -357,5 +359,152 @@ func TestLookOpensCosmicSettings(t *testing.T) {
 	clickLook(u, &p.settings)
 	if !reflect.DeepEqual(*started, [][]string{{"cosmic-settings", "dock"}}) {
 		t.Fatalf("started %q", *started)
+	}
+}
+
+// effectsSystemDefaults are the effect defaults the image ships
+// (rootfs/cosmic), as files under a /usr/share/cosmic.
+func effectsSystemDefaults(t *testing.T) map[string]string {
+	t.Helper()
+	src := filepath.Join("..", "..", "rootfs", "cosmic", "usr", "share", "cosmic", effectsConfig, "v1")
+	es, err := os.ReadDir(src)
+	if err != nil || len(es) == 0 {
+		t.Fatalf("the shipped effect defaults: %v", err)
+	}
+	out := map[string]string{}
+	for _, e := range es {
+		out[effectsConfig+"/v1/"+e.Name()] = readFile(t, filepath.Join(src, e.Name()))
+	}
+	return out
+}
+
+const effectsDir = ".config/cosmic/io.kairos.Isotope.Effects/v1"
+
+// effectFiles is the user's effect keys and their values.
+func effectFiles(t *testing.T, home string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for _, f := range userFiles(t, home) {
+		if filepath.Dir(f) == effectsDir {
+			out[filepath.Base(f)] = readFile(t, filepath.Join(home, f))
+		}
+	}
+	return out
+}
+
+// clickEffect clicks c and waits for the page to read the result back.
+func clickEffect(t *testing.T, u *UI, p *lookPage, c interface{ Click() }, what string, done func() bool) {
+	t.Helper()
+	clickLook(u, c)
+	eventually(t, what, func() bool { return done() && !p.isBusy() })
+	u.Layout(gtxOf(1100, 720))
+}
+
+// Each control writes its own key, and only it; a value back at the
+// system default removes the user's file.
+func TestLookEffectsWritesChangedKeyOnly(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, nil)
+	if got := effectFiles(t, home); len(got) != 0 {
+		t.Fatalf("the page wrote %q on its own", got)
+	}
+	if !p.effectsOn() || p.effectIndex("open", effOpen) != 0 || p.effectIndex("speed", effSpeeds) != 1 {
+		t.Fatalf("defaults not shown: on %v open %d speed %d", p.effectsOn(), p.effectIndex("open", effOpen), p.effectIndex("speed", effSpeeds))
+	}
+	want := map[string]string{}
+	step := func(c interface{ Click() }, key, value string, done func() bool) {
+		t.Helper()
+		clickEffect(t, u, p, c, key+" "+value, done)
+		if value == "" {
+			delete(want, key)
+		} else {
+			want[key] = value
+		}
+		if got := effectFiles(t, home); !reflect.DeepEqual(got, want) {
+			t.Fatalf("after %s=%s the user's effect files are %q, want %q", key, value, got, want)
+		}
+	}
+	step(&p.effOpen[1], "open", "Fade", func() bool { return p.effectIndex("open", effOpen) == 1 })
+	step(&p.effSpeed[2], "speed", "Slow", func() bool { return p.effectIndex("speed", effSpeeds) == 2 })
+	step(&p.effClose[2], "close", "Burn", func() bool { return p.effectIndex("close", effClose) == 2 })
+	step(&p.effMin[1], "minimize", "Scale", func() bool { return p.effectIndex("minimize", effMinimize) == 1 })
+	step(&p.effMax[1], "maximize", "Linear", func() bool { return p.effectIndex("maximize", effMaximize) == 1 })
+	step(&p.wobToggle, "wobbly", "true", func() bool { return p.effectBool("wobbly") })
+	step(&p.stiff[2], "wobbly_stiffness", "0.75", func() bool { return p.effectIndex("wobbly_stiffness", effStiffness) == 2 })
+	step(&p.magToggle, "magnify", "true", func() bool { return p.effectBool("magnify") })
+	step(&p.magSize[2], "magnify_size", "2.0", func() bool { return p.effectIndex("magnify_size", effMagnify) == 2 })
+	// Back to the defaults, one by one: the files go.
+	step(&p.effOpen[0], "open", "", func() bool { return p.effectIndex("open", effOpen) == 0 })
+	step(&p.stiff[1], "wobbly_stiffness", "", func() bool { return p.effectIndex("wobbly_stiffness", effStiffness) == 1 })
+	step(&p.magSize[1], "magnify_size", "", func() bool { return p.effectIndex("magnify_size", effMagnify) == 1 })
+	step(&p.effToggle, "enabled", "false", func() bool { return !p.effectsOn() })
+	step(&p.effToggle, "enabled", "", func() bool { return p.effectsOn() })
+	// The user's effect directory stays: the compositor watches it.
+	if _, err := os.Stat(filepath.Join(home, effectsDir)); err != nil {
+		t.Fatalf("the effect directory went: %v", err)
+	}
+	for _, f := range userFiles(t, home) {
+		if filepath.Dir(f) != effectsDir {
+			t.Fatalf("the effects wrote %q", f)
+		}
+	}
+}
+
+// Restore the defaults removes every user file of the effects, asks
+// nothing, and leaves the dock's settings alone.
+func TestLookEffectsRestoreDefaultsRemovesUserFiles(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, map[string]string{
+		effectsDir + "/open":         "Fade",
+		effectsDir + "/enabled":      "false",
+		effectsDir + "/wobbly":       "true",
+		effectsDir + "/magnify_size": "2.0",
+		dockDir + "/autohide":        "OnOverlap",
+	})
+	if p.effectsOn() || p.effectIndex("open", effOpen) != 1 || p.effectIndex("magnify_size", effMagnify) != 2 {
+		t.Fatalf("the user's values are not shown")
+	}
+	clickEffect(t, u, p, &p.effRestore, "the defaults", func() bool { return p.effectsOn() })
+	if d := u.question(); d != nil {
+		t.Fatalf("asked %q", d.title)
+	}
+	if got := effectFiles(t, home); len(got) != 0 {
+		t.Fatalf("left %q", got)
+	}
+	if got := readFile(t, filepath.Join(home, dockDir, "autohide")); got != "OnOverlap" {
+		t.Fatalf("the dock's autohide is %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, effectsDir)); err != nil {
+		t.Fatalf("the effect directory went: %v", err)
+	}
+	if p.effectIndex("open", effOpen) != 0 || p.effectBool("wobbly") || p.effectIndex("magnify_size", effMagnify) != 1 {
+		t.Fatalf("the defaults are not shown")
+	}
+}
+
+// With the effects off, the effect rows take no clicks; the dock's
+// magnify rows still do.
+func TestLookEffectsOffDisablesRows(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, map[string]string{effectsDir + "/enabled": "false"})
+	if p.effectsOn() {
+		t.Fatal("enabled=false shows on")
+	}
+	for _, c := range []interface{ Click() }{&p.effOpen[1], &p.effSpeed[0], &p.effClose[1], &p.effMin[2], &p.effMax[1], &p.wobToggle, &p.stiff[0]} {
+		clickLook(u, c)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if p.isBusy() {
+		t.Fatal("a disabled row started a write")
+	}
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"enabled": "false"}) {
+		t.Fatalf("disabled rows wrote %q", got)
+	}
+	clickEffect(t, u, p, &p.magToggle, "magnify", func() bool { return p.effectBool("magnify") })
+	clickEffect(t, u, p, &p.magSize[0], "magnify size", func() bool { return p.effectIndex("magnify_size", effMagnify) == 0 })
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"enabled": "false", "magnify": "true", "magnify_size": "1.3"}) {
+		t.Fatalf("the dock rows wrote %q", got)
+	}
+	clickEffect(t, u, p, &p.effToggle, "on", func() bool { return p.effectsOn() })
+	clickEffect(t, u, p, &p.effOpen[1], "open Fade", func() bool { return p.effectIndex("open", effOpen) == 1 })
+	if got := readFile(t, filepath.Join(home, effectsDir, "open")); got != "Fade" {
+		t.Fatalf("open is %q once on", got)
 	}
 }

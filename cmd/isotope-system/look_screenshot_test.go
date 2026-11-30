@@ -14,8 +14,11 @@ import (
 // The Look & feel page on COSMIC, in COSMIC's dark theme with its header
 // bar, at the window's opening size: testdata/look-dock.png (Isotope's
 // style), look-style-picker.png (Change… opened), look-custom-confirm.png
-// (a changed panel and a dock size of XL, then Isotope picked) and
-// the first in Italian, i18n-it-look.png. Same harness as
+// (a changed panel and a dock size of XL, then Isotope picked),
+// look-effects.png (scrolled to WINDOW EFFECTS, some effects changed),
+// look-effects-off.png (the effects off, at the page's end: their rows
+// faded, the dock's not) and the first
+// in Italian, i18n-it-look.png. Same harness as
 // native_screenshot_test.go; `go test -tags nox11,novulkan -run
 // TestLookScreenshots ./cmd/isotope-system/ -update` rewrites them.
 func TestLookScreenshots(t *testing.T) {
@@ -47,6 +50,21 @@ func TestLookScreenshots(t *testing.T) {
 		waitQuestion(t, u, "Replace your panel settings?")
 		compare(t, "look-custom-confirm", render(t, u, sz))
 	})
+	effects := func(t *testing.T, name string, scroll int, user map[string]string) {
+		u, p := shot(t, user)
+		render(t, u, sz) // lays the page out once, so the list can scroll
+		p.list.Position.First, p.list.Position.Offset = 0, scroll
+		compare(t, name, render(t, u, sz))
+	}
+	t.Run("effects", func(t *testing.T) {
+		effects(t, "look-effects", lookEffectsScroll, map[string]string{
+			effectsDir + "/close":  "Burn",
+			effectsDir + "/wobbly": "true",
+		})
+	})
+	t.Run("effects-off", func(t *testing.T) {
+		effects(t, "look-effects-off", 100000, map[string]string{effectsDir + "/enabled": "false"})
+	})
 	t.Run("it", func(t *testing.T) {
 		t.Cleanup(func() { i18n.SetLanguage() })
 		if i18n.SetLanguage("it") != "it" {
@@ -56,3 +74,6 @@ func TestLookScreenshots(t *testing.T) {
 		compare(t, "i18n-it-look", render(t, u, sz))
 	})
 }
+
+// lookEffectsScroll scrolls the page to the WINDOW EFFECTS heading.
+const lookEffectsScroll = 496

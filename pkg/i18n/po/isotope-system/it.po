@@ -96,6 +96,7 @@ msgstr "Disattivo. Ricevi un avviso quando ci sono aggiornamenti e li installi q
 #: cmd/isotope-system/model.go
 #: cmd/isotope-system/page_bluetooth.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/remote.go
 msgid "Turn on"
@@ -110,6 +111,7 @@ msgstr "Attivo. Una volta al giorno, non su una connessione a consumo né con la
 #: cmd/isotope-system/model.go
 #: cmd/isotope-system/page_bluetooth.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/remote.go
 msgid "Turn off"
@@ -2542,6 +2544,7 @@ msgid "It asks for no files, network, display or devices"
 msgstr "Non chiede file, rete, schermo o dispositivi"
 
 #: cmd/isotope-system/page_backup.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 msgid "Off"
 msgstr "Disattivo"
@@ -3413,6 +3416,62 @@ msgid "Large"
 msgstr "Grande"
 
 #: cmd/isotope-system/page_look.go
+msgid "Fast"
+msgstr "Veloce"
+
+#: cmd/isotope-system/page_look.go
+msgid "Normal"
+msgstr "Normale"
+
+#: cmd/isotope-system/page_look.go
+msgid "Slow"
+msgstr "Lenta"
+
+#: cmd/isotope-system/page_look.go
+msgid "Grow from the app icon"
+msgstr "Cresci dall'icona dell'app"
+
+#: cmd/isotope-system/page_look.go
+msgid "Fade"
+msgstr "Dissolvenza"
+
+#: cmd/isotope-system/page_look.go
+msgid "None"
+msgstr "Nessuno"
+
+#: cmd/isotope-system/page_look.go
+msgid "Shrink and fade"
+msgstr "Riduci e dissolvi"
+
+#: cmd/isotope-system/page_look.go
+msgid "Burn"
+msgstr "Brucia"
+
+#: cmd/isotope-system/page_look.go
+msgid "Genie"
+msgstr "Genio"
+
+#: cmd/isotope-system/page_look.go
+msgid "Scale"
+msgstr "Scala"
+
+#: cmd/isotope-system/page_look.go
+msgid "Spring"
+msgstr "Molla"
+
+#: cmd/isotope-system/page_look.go
+msgid "Linear"
+msgstr "Lineare"
+
+#: cmd/isotope-system/page_look.go
+msgid "Soft"
+msgstr "Morbida"
+
+#: cmd/isotope-system/page_look.go
+msgid "Firm"
+msgstr "Rigida"
+
+#: cmd/isotope-system/page_look.go
 #, go-format
 msgid "Could not read the panel styles: %v"
 msgstr "Impossibile leggere gli stili del pannello: %v"
@@ -3428,6 +3487,14 @@ msgstr "Impostata su un'altra dimensione nelle Impostazioni di COSMIC."
 #: cmd/isotope-system/page_look.go
 msgid "Cannot open COSMIC Settings"
 msgstr "Impossibile aprire le Impostazioni di COSMIC"
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the window effects"
+msgstr "Impossibile modificare gli effetti delle finestre"
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot restore the defaults"
+msgstr "Impossibile ripristinare i valori predefiniti"
 
 #: cmd/isotope-system/page_look.go
 msgid "Choose a style"
@@ -3497,6 +3564,59 @@ msgstr "Le app nella dock e le opzioni del pannello in alto sono nelle Impostazi
 #: cmd/isotope-system/page_look.go
 msgid "COSMIC Settings…"
 msgstr "Impostazioni di COSMIC…"
+
+#: cmd/isotope-system/page_look.go
+#: cmd/isotope-system/page_network.go
+msgid "On"
+msgstr "Attivo"
+
+#: cmd/isotope-system/page_look.go
+msgid "Window effects"
+msgstr "Effetti delle finestre"
+
+#: cmd/isotope-system/page_look.go
+msgid "Speed"
+msgstr "Velocità"
+
+#: cmd/isotope-system/page_look.go
+msgid "Open a window"
+msgstr "Apertura di una finestra"
+
+#: cmd/isotope-system/page_look.go
+msgid "Close a window"
+msgstr "Chiusura di una finestra"
+
+#: cmd/isotope-system/page_look.go
+msgid "Minimize"
+msgstr "Riduci a icona"
+
+#: cmd/isotope-system/page_look.go
+msgid "Maximize"
+msgstr "Ingrandisci"
+
+#: cmd/isotope-system/page_look.go
+msgid "Wobbly windows"
+msgstr "Finestre gommose"
+
+#: cmd/isotope-system/page_look.go
+msgid "Stiffness"
+msgstr "Rigidità"
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock"
+msgstr "Dock"
+
+#: cmd/isotope-system/page_look.go
+msgid "Magnify icons"
+msgstr "Ingrandisci le icone"
+
+#: cmd/isotope-system/page_look.go
+msgid "Magnified size"
+msgstr "Dimensione ingrandita"
+
+#: cmd/isotope-system/page_look.go
+msgid "Restore the defaults"
+msgstr "Ripristina i valori predefiniti"
 
 #: cmd/isotope-system/page_network.go
 msgid "Mobile broadband"
@@ -3703,10 +3823,6 @@ msgstr "%s · connessa"
 #: cmd/isotope-system/page_network.go
 msgid "No VPN is set up."
 msgstr "Nessuna VPN configurata."
-
-#: cmd/isotope-system/page_network.go
-msgid "On"
-msgstr "Attivo"
 
 #: cmd/isotope-system/page_network.go
 #, go-format

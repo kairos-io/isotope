@@ -11,6 +11,7 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/widget"
 
 	"github.com/kairos-io/isotope/pkg/cosmicconfig"
@@ -61,6 +62,105 @@ var (
 	}
 )
 
+const effectsConfig = "io.kairos.Isotope.Effects"
+
+// effectsContext is the window effects' cosmic-config, which the patched
+// cosmic-comp watches: the user's file under ~/.config/cosmic, else the
+// system default.
+func effectsContext(home string) cosmicconfig.Context {
+	return cosmicconfig.Context{Name: effectsConfig, Version: "v1", Home: home,
+		SystemDirs: []string{cosmicSystemDir}}
+}
+
+// effectsUserDir is where the user's effect keys are. The page never
+// removes it: cosmic-comp watches it, and a watch on a removed directory
+// sees no more changes.
+func effectsUserDir(home string) string {
+	return filepath.Join(home, ".config", "cosmic", effectsConfig, "v1")
+}
+
+// effectDefaults are the effect keys and the values the page shows when
+// neither the user nor the system has the key: the image's defaults.
+var effectDefaults = map[string]string{
+	"enabled": "true", "speed": "Normal",
+	"open": "ZoomFromIcon", "close": "ShrinkFade", "minimize": "Genie", "maximize": "Spring",
+	"wobbly": "false", "wobbly_stiffness": "0.5",
+	"magnify": "false", "magnify_size": "1.6",
+}
+
+// The cards of the effect settings. Stiffness and the magnified size are
+// numbers in the config; the page offers three of each.
+var (
+	effSpeeds = []lookOption{
+		{"Fast", i18n.Mark("Fast")},
+		{"Normal", i18n.Mark("Normal")},
+		{"Slow", i18n.Mark("Slow")},
+	}
+	effOpen = []lookOption{
+		{"ZoomFromIcon", i18n.Mark("Grow from the app icon")},
+		{"Fade", i18n.Mark("Fade")},
+		{"None", i18n.Mark("None")},
+	}
+	effClose = []lookOption{
+		{"ShrinkFade", i18n.Mark("Shrink and fade")},
+		{"Fade", i18n.Mark("Fade")},
+		{"Burn", i18n.Mark("Burn")},
+		{"None", i18n.Mark("None")},
+	}
+	effMinimize = []lookOption{
+		{"Genie", i18n.Mark("Genie")},
+		{"Scale", i18n.Mark("Scale")},
+		{"None", i18n.Mark("None")},
+	}
+	effMaximize = []lookOption{
+		{"Spring", i18n.Mark("Spring")},
+		{"Linear", i18n.Mark("Linear")},
+	}
+	effStiffness = []lookOption{
+		{"0.25", i18n.Mark("Soft")},
+		{"0.5", i18n.Mark("Medium")},
+		{"0.75", i18n.Mark("Firm")},
+	}
+	effMagnify = []lookOption{
+		{"1.3", i18n.Mark("Small")},
+		{"1.6", i18n.Mark("Medium")},
+		{"2.0", i18n.Mark("Large")},
+	}
+)
+
+// sameValue tells whether two RON values are the same: the same text, or
+// the same number (0.5 and 0.50).
+func sameValue(a, b string) bool {
+	a, b = strings.TrimSpace(a), strings.TrimSpace(b)
+	if a == b {
+		return true
+	}
+	x, ok1 := cosmicconfig.Float(a)
+	y, ok2 := cosmicconfig.Float(b)
+	return ok1 && ok2 && x == y
+}
+
+// readEffects is every effect key's value: the user's, else the system's,
+// else the page's default.
+func readEffects(home string) map[string]string {
+	c := effectsContext(home)
+	out := make(map[string]string, len(effectDefaults))
+	for k, def := range effectDefaults {
+		out[k] = def
+		if raw, _, err := c.Read(k); err == nil && strings.TrimSpace(raw) != "" {
+			out[k] = strings.TrimSpace(raw)
+		}
+	}
+	return out
+}
+
+func ronBool(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}
+
 // execRunner runs a command for cosmiclayout.ApplyLayout.
 type execRunner struct{}
 
@@ -71,7 +171,8 @@ func (execRunner) Run(ctx context.Context, name string, args ...string) ([]byte,
 // lookPage: the dock and the panel of COSMIC (the style, which is one of
 // the panel layouts Isotope Welcome offers, the dock's hiding and its
 // size), written to the user's own cosmic-config files, which cosmic-panel
-// follows live. Only on COSMIC; a later section adds the window effects.
+// follows live, and the window effects, Isotope's own cosmic-config, which
+// the patched cosmic-comp follows live. Only on COSMIC.
 type lookPage struct {
 	u    *UI
 	list widget.List
@@ -83,12 +184,26 @@ type lookPage struct {
 	size     [3]widget.Clickable
 	settings widget.Clickable
 
+	// WINDOW EFFECTS.
+	effToggle  widget.Clickable
+	effSpeed   [3]widget.Clickable
+	effOpen    [3]widget.Clickable
+	effClose   [4]widget.Clickable
+	effMin     [3]widget.Clickable
+	effMax     [2]widget.Clickable
+	wobToggle  widget.Clickable
+	stiff      [3]widget.Clickable
+	magToggle  widget.Clickable
+	magSize    [3]widget.Clickable
+	effRestore widget.Clickable
+
 	// Under u.mu.
 	loaded   bool
 	layouts  []cosmiclayout.Layout
-	current  string // the layout the user's config matches, "" for Custom
-	autohide string // the dock's autohide value, "" when it cannot be read
-	dockSize string // the dock's size value, likewise
+	current  string            // the layout the user's config matches, "" for Custom
+	autohide string            // the dock's autohide value, "" when it cannot be read
+	dockSize string            // the dock's size value, likewise
+	effects  map[string]string // every effect key's value (readEffects)
 	readErr  string
 	busy     bool
 }
@@ -155,9 +270,11 @@ func (p *lookPage) reload(job func()) {
 		cur := cosmiclayout.CurrentLayoutIgnoring(home, ls, styleIgnores)
 		c := dockContext(home)
 		ah, sz := dockValue(c, "autohide"), dockValue(c, "size")
+		eff := readEffects(home)
 		u.mu.Lock()
 		p.loaded, p.busy = true, false
 		p.layouts, p.current, p.autohide, p.dockSize = ls, cur, ah, sz
+		p.effects = eff
 		p.readErr = ""
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			p.readErr = i18n.Tf("Could not read the panel styles: %v", err)
@@ -265,6 +382,121 @@ func (p *lookPage) Update(gtx layout.Context) {
 			u.tell(i18n.T("Cannot open COSMIC Settings"), err.Error())
 		}
 	}
+	p.updateEffects(gtx)
+}
+
+// updateEffects handles WINDOW EFFECTS' clicks. With the effects off, the
+// effect rows ignore theirs (each click is still taken, so it does not
+// fire later); the dock's magnify rows do not depend on them.
+func (p *lookPage) updateEffects(gtx layout.Context) {
+	on := p.effectsOn()
+	if p.effToggle.Clicked(gtx) {
+		p.setEffect("enabled", ronBool(!on))
+	}
+	choose := func(clicks []widget.Clickable, key string, opts []lookOption, enabled bool) {
+		for i, o := range opts {
+			if clicks[i].Clicked(gtx) && enabled {
+				p.setEffect(key, o.ID)
+			}
+		}
+	}
+	choose(p.effSpeed[:], "speed", effSpeeds, on)
+	choose(p.effOpen[:], "open", effOpen, on)
+	choose(p.effClose[:], "close", effClose, on)
+	choose(p.effMin[:], "minimize", effMinimize, on)
+	choose(p.effMax[:], "maximize", effMaximize, on)
+	if p.wobToggle.Clicked(gtx) && on {
+		p.setEffect("wobbly", ronBool(!p.effectBool("wobbly")))
+	}
+	choose(p.stiff[:], "wobbly_stiffness", effStiffness, on)
+	if p.magToggle.Clicked(gtx) {
+		p.setEffect("magnify", ronBool(!p.effectBool("magnify")))
+	}
+	choose(p.magSize[:], "magnify_size", effMagnify, true)
+	if p.effRestore.Clicked(gtx) {
+		p.restoreEffects()
+	}
+}
+
+// effectValue is key's value as read, the default before the first read.
+func (p *lookPage) effectValue(key string) string {
+	p.u.mu.Lock()
+	defer p.u.mu.Unlock()
+	if v, ok := p.effects[key]; ok {
+		return v
+	}
+	return effectDefaults[key]
+}
+
+// effectBool is a bool key; a value that is not a bool is false.
+func (p *lookPage) effectBool(key string) bool {
+	v, _ := cosmicconfig.Bool(p.effectValue(key))
+	return v
+}
+
+// effectsOn tells whether the window effects are on.
+func (p *lookPage) effectsOn() bool { return p.effectBool("enabled") }
+
+// effectIndex is key's picked card among opts, -1 for none (a value the
+// page does not offer).
+func (p *lookPage) effectIndex(key string, opts []lookOption) int {
+	v := p.effectValue(key)
+	for i, o := range opts {
+		if sameValue(v, o.ID) {
+			return i
+		}
+	}
+	return -1
+}
+
+// setEffect sets key to value, unless it is the value already: it writes
+// only that file, or removes the user's key when value is the system
+// default.
+func (p *lookPage) setEffect(key, value string) {
+	u := p.u
+	u.mu.Lock()
+	if p.busy || !p.loaded || sameValue(p.effects[key], value) {
+		u.mu.Unlock()
+		return
+	}
+	p.busy = true
+	u.mu.Unlock()
+	home := p.home()
+	p.reload(func() {
+		if err := writeKey(effectsContext(home), key, value, false); err != nil {
+			u.tell(i18n.T("Cannot change the window effects"), err.Error())
+		}
+	})
+}
+
+// restoreEffects removes every user file of the effects, so the system's
+// defaults show again. It keeps the directory (see effectsUserDir).
+func (p *lookPage) restoreEffects() {
+	u := p.u
+	u.mu.Lock()
+	if p.busy || !p.loaded {
+		u.mu.Unlock()
+		return
+	}
+	p.busy = true
+	u.mu.Unlock()
+	dir := effectsUserDir(p.home())
+	p.reload(func() {
+		es, err := os.ReadDir(dir)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			u.tell(i18n.T("Cannot restore the defaults"), err.Error())
+			return
+		}
+		for _, e := range es {
+			if e.IsDir() {
+				continue
+			}
+			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				u.tell(i18n.T("Cannot restore the defaults"), err.Error())
+				return
+			}
+		}
+	})
 }
 
 // openPicker lists the styles in a dialog, the one in use picked (the
@@ -349,15 +581,20 @@ func (p *lookPage) setDock(key, value string) {
 // writeDock writes the dock's key, or removes the user's key (and the
 // directories it leaves empty) when value is the system default.
 func writeDock(home, key, value string) error {
-	c := dockContext(home)
+	return writeKey(dockContext(home), key, value, true)
+}
+
+// writeKey writes c's key, or removes the user's key when value is the
+// system default; prune also removes the directories that leaves empty.
+func writeKey(c cosmicconfig.Context, key, value string, prune bool) error {
 	def, err := os.ReadFile(filepath.Join(cosmicSystemDir, c.Name, c.Version, key))
-	if err != nil || strings.TrimSpace(string(def)) != value {
+	if err != nil || !sameValue(string(def), value) {
 		return c.Write(key, value)
 	}
-	if err := c.Remove(key); err != nil {
+	if err := c.Remove(key); err != nil || !prune {
 		return err
 	}
-	dir := filepath.Join(home, ".config", "cosmic", c.Name)
+	dir := filepath.Join(c.Home, ".config", "cosmic", c.Name)
 	_ = os.Remove(filepath.Join(dir, c.Version))
 	_ = os.Remove(dir)
 	return nil
@@ -532,5 +769,75 @@ func (p *lookPage) dockSection(c *col) {
 	c.add(u.buttons(guikit.Action{Click: &p.settings, Kind: guikit.ButtonSecondary, Label: i18n.T("COSMIC Settings…")}))
 }
 
-// effectsSection is WINDOW EFFECTS, which the effects work adds.
-func (p *lookPage) effectsSection(c *col) {}
+// dimmed is w, disabled and faded when off.
+func dimmed(w layout.Widget, off bool) layout.Widget {
+	if !off {
+		return w
+	}
+	return func(gtx layout.Context) layout.Dimensions {
+		defer paint.PushOpacity(gtx.Ops, 0.45).Pop()
+		return w(gtx.Disabled())
+	}
+}
+
+// effectsSection is WINDOW EFFECTS: the switch, the speed, the effect of
+// each window event, wobbly windows, the dock's magnified icons and
+// Restore the defaults. With the effects off, the effect rows are
+// disabled; the dock's are not (cosmic-panel draws them, not the
+// compositor).
+func (p *lookPage) effectsSection(c *col) {
+	u := p.u
+	u.mu.Lock()
+	loaded, busy := p.loaded, p.busy
+	u.mu.Unlock()
+	if !loaded {
+		return
+	}
+	on := p.effectsOn()
+	onOff := func(v bool) (sub, toggle string) {
+		if v {
+			return i18n.T("On"), i18n.T("Turn off")
+		}
+		return i18n.T("Off"), i18n.T("Turn on")
+	}
+	opts := func(list []lookOption) (titles, subs []string) {
+		for _, o := range list {
+			titles, subs = append(titles, i18n.T(o.Name)), append(subs, "")
+		}
+		return titles, subs
+	}
+	choice := func(name, key string, clicks []widget.Clickable, list []lookOption, off bool) {
+		t, s := opts(list)
+		c.gap(20)
+		c.add(dimmed(p.label(name), off))
+		c.gap(8)
+		c.add(dimmed(p.cards(clicks, t, s, p.effectIndex(key, list), busy), off))
+	}
+	c.gap(32)
+	c.add(u.caps(i18n.T("Window effects")))
+	c.gap(14)
+	sub, toggle := onOff(on)
+	c.add(u.group(u.actionRow("look-effects", i18n.T("Window effects"), sub, nil,
+		guikit.Action{Click: &p.effToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy})))
+	choice(i18n.T("Speed"), "speed", p.effSpeed[:], effSpeeds, !on)
+	choice(i18n.T("Open a window"), "open", p.effOpen[:], effOpen, !on)
+	choice(i18n.T("Close a window"), "close", p.effClose[:], effClose, !on)
+	choice(i18n.T("Minimize"), "minimize", p.effMin[:], effMinimize, !on)
+	choice(i18n.T("Maximize"), "maximize", p.effMax[:], effMaximize, !on)
+	c.gap(20)
+	sub, toggle = onOff(p.effectBool("wobbly"))
+	c.add(dimmed(u.group(u.actionRow("look-wobbly", i18n.T("Wobbly windows"), sub, nil,
+		guikit.Action{Click: &p.wobToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy || !on})), !on))
+	choice(i18n.T("Stiffness"), "wobbly_stiffness", p.stiff[:], effStiffness, !on)
+
+	c.gap(32)
+	c.add(u.caps(i18n.T("Dock")))
+	c.gap(14)
+	sub, toggle = onOff(p.effectBool("magnify"))
+	c.add(u.group(u.actionRow("look-magnify", i18n.T("Magnify icons"), sub, nil,
+		guikit.Action{Click: &p.magToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy})))
+	choice(i18n.T("Magnified size"), "magnify_size", p.magSize[:], effMagnify, false)
+
+	c.gap(24)
+	c.add(u.buttons(guikit.Action{Click: &p.effRestore, Kind: guikit.ButtonSecondary, Label: i18n.T("Restore the defaults"), Disabled: busy}))
+}
