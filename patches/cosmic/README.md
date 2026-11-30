@@ -31,7 +31,10 @@ texture through one effect shader; and the first effect, a new window that
 grows from its dock icon or fades in; it applies after 0001) and
 `cosmic-comp/0003-isotope-close-effects.patch` (a closing window is captured
 to a texture before its surface goes and shrinks and fades, fades, or burns
-away from the bottom up; it applies after 0002).
+away from the bottom up; it applies after 0002) and
+`cosmic-comp/0004-isotope-genie.patch` (a minimized window pours into its
+dock icon through a funnel and pours back out when it is restored; it
+applies after 0003).
 
 The cosmic-comp patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,
