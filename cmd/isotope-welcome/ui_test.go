@@ -15,7 +15,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // recorder is a Hooks that keeps what the UI asked for, and closes the

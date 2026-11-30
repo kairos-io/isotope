@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/flatpak"
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/flatpak"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // The Apps page against fakeApps, a user installation in memory with

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/cosmictheme"
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // The window in both of Isotope's modes, on every page, at its opening

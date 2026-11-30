@@ -6,8 +6,8 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The FINGERPRINTS section of the Users page: the user's own enrolled

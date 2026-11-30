@@ -14,7 +14,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 // TestPreview renders every page to ISOTOPE_SYSTEM_PREVIEW/<page>.png,

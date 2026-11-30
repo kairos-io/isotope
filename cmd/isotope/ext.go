@@ -42,7 +42,7 @@ import (
 // hadronLayersCatalog, the catalog Kairos itself defaults to, so a name both
 // publish installs Isotope's build.
 const (
-	isotopeCatalog      = "https://kairos-community.github.io/isotope/extensions.json"
+	isotopeCatalog      = "https://kairos-io.github.io/isotope/extensions.json"
 	hadronLayersCatalog = "https://kairos-io.github.io/hadron-layers/releases.json"
 )
 

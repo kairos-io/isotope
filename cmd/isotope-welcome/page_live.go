@@ -17,9 +17,9 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 func init() {

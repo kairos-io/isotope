@@ -123,10 +123,10 @@ func TestUpgradeThroughTheDaemon(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("code %d, stderr %q", code, errOut)
 	}
-	if f.applied[0] != "ghcr.io/kairos-community/isotope:sway-v0.2.0" || f.applied[1] != digestA || f.applied[2] != "" {
+	if f.applied[0] != "ghcr.io/kairos-io/isotope:sway-v0.2.0" || f.applied[1] != digestA || f.applied[2] != "" {
 		t.Fatalf("Apply got %v", f.applied)
 	}
-	for _, want := range []string{"ghcr.io/kairos-community/isotope", digestA, "sway", "v0.2.0", "trusted", "pulling", "Reboot now?"} {
+	for _, want := range []string{"ghcr.io/kairos-io/isotope", digestA, "sway", "v0.2.0", "trusted", "pulling", "Reboot now?"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q: %s", want, out)
 		}
@@ -275,7 +275,7 @@ func TestUnlabelledImageThroughTheRealService(t *testing.T) {
 	if code != exitOK || !strings.Contains(out, "is installed") {
 		t.Fatalf("yes: code %d, out %q, stderr %q", code, out, errOut)
 	}
-	want := "oci:quay.io/kairos-community/isotope@" + dg[thirdParty]
+	want := "oci:quay.io/kairos-io/isotope@" + dg[thirdParty]
 	if got := b.calls(); len(got) != 1 || got[0] != want {
 		t.Fatalf("upgrades %q, want [%q]", got, want)
 	}

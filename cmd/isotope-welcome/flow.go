@@ -3,7 +3,7 @@ package main
 import (
 	"slices"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // PageID names one page of the welcome flow.

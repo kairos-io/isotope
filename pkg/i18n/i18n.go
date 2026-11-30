@@ -32,7 +32,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kairos-community/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/isotope/pkg/i18n/gettext"
 )
 
 //go:embed po/*/*.po

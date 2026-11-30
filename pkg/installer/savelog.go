@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // InstallLogPath is where the graphical installer keeps the whole install

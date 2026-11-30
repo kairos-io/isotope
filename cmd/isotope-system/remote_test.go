@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/remotedesktop"
+	"github.com/kairos-io/isotope/pkg/remotedesktop"
 )
 
 // fakeRemote is `isotope remote-desktop` for the page.

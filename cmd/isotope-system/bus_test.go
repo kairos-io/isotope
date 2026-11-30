@@ -8,7 +8,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 func v(x any) dbus.Variant { return dbus.MakeVariant(x) }

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 func TestCheckPassword(t *testing.T) {

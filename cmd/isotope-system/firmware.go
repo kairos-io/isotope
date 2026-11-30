@@ -9,9 +9,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/fwupd"
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/fwupd"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The FIRMWARE section of the Updates page: fwupd's updatable devices, the

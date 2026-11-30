@@ -17,7 +17,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // Cua MCP tool names the adapter calls, kept as constants so tests assert on

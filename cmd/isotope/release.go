@@ -1,6 +1,6 @@
 package main
 
-import "github.com/kairos-community/isotope/pkg/isorelease"
+import "github.com/kairos-io/isotope/pkg/isorelease"
 
 // The release file and the release tags live in isorelease, which Isotope
 // Settings imports too. These names keep the rest of this package as it

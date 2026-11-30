@@ -22,8 +22,8 @@ type Release struct {
 	Flavor        string // sway, i3, cosmic, niri, agent or server
 	Version       string // the isotope release tag, e.g. v0.1.0
 	HadronVersion string // the Hadron base release, e.g. v0.6.3
-	ImageRepo     string // e.g. ghcr.io/kairos-community/isotope
-	GitHubRepo    string // e.g. kairos-community/isotope
+	ImageRepo     string // e.g. ghcr.io/kairos-io/isotope
+	GitHubRepo    string // e.g. kairos-io/isotope
 	// GPU is the image line: GPUFull or GPUVM. Releases up to v0.0.7 wrote
 	// no GPU key; Load reads them as GPUFull (see Line).
 	GPU string

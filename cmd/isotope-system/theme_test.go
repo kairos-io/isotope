@@ -9,7 +9,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // cosmicTestDir is the Isotope COSMIC theme as the image ships it.

@@ -7,7 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 var errFake = errors.New("boom")

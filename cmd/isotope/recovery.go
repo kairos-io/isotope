@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
 )
 
 // Recovery keys of the disk encryption, run as root by isotope-updated for

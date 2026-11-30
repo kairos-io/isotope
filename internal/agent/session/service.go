@@ -46,8 +46,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
-	"github.com/kairos-community/isotope/internal/agent/cua"
+	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/cua"
 )
 
 // DefaultOSConcurrency is the number of shell/file calls the broker runs

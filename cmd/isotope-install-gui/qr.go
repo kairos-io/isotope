@@ -6,7 +6,7 @@ import (
 	"gioui.org/layout"
 	"rsc.io/qr"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // qrCode draws text as a QR code (error correction M) in a white square of

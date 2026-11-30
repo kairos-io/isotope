@@ -41,7 +41,7 @@ import guide
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SITE)
-REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-community/isotope")
+REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/isotope")
 REPO_URL = f"https://github.com/{REPO}"
 LATEST_URL = f"{REPO_URL}/releases/latest"
 

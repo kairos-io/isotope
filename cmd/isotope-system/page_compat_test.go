@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // fakeGlibc is `isotope glibc` for the page: a status, and the calls.

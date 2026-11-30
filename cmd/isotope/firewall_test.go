@@ -14,7 +14,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 // fwFake is the machine under the firewall methods: temporary files, a

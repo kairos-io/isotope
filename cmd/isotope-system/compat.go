@@ -20,7 +20,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // Glibc is `isotope glibc`, for the Compatibility page.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/kairos-community/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/isotope/pkg/i18n/gettext"
 )
 
 const fixtureIT = `msgid ""

@@ -14,8 +14,8 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 // windowFixture is the fixture in window mode with the live session's

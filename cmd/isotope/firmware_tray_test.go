@@ -11,7 +11,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/fwupd"
+	"github.com/kairos-io/isotope/pkg/fwupd"
 )
 
 type firmwareNote struct{ summary, body, label string }

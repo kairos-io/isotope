@@ -21,7 +21,7 @@ COPY internal/agent/ internal/agent/
 # buildinfo.Version/buildinfo.CuaRevision), not from package main.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath \
-    -ldflags="-s -w -X github.com/kairos-community/isotope/internal/agent/buildinfo.Version=${VERSION} -X github.com/kairos-community/isotope/internal/agent/buildinfo.CuaRevision=${CUA_COMMIT}" \
+    -ldflags="-s -w -X github.com/kairos-io/isotope/internal/agent/buildinfo.Version=${VERSION} -X github.com/kairos-io/isotope/internal/agent/buildinfo.CuaRevision=${CUA_COMMIT}" \
     -o /out/isotope-agent ./cmd/isotope-agent
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS agent-native

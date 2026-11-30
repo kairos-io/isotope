@@ -6,7 +6,7 @@
 # It runs as root and asks no polkit: the session is gone by then.
 [Unit]
 Description=Unmount the network shares of user %i at logout
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 BindsTo=user@%i.service
 After=user@%i.service
 # Stopping at shutdown is fine too, and it must not hold the shutdown.

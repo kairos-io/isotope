@@ -10,7 +10,7 @@
 #
 #   jobs:
 #     agent-ui-e2e:
-#       uses: kairos-community/isotope/.github/workflows/reusable-agent-ui-e2e.yml@main
+#       uses: kairos-io/isotope/.github/workflows/reusable-agent-ui-e2e.yml@main
 #       with:
 #         agent_iso_url: https://.../isotope-agent-v0.1.0-amd64.iso
 #         agent_iso_sha256: 3f2a...
@@ -40,7 +40,7 @@ on:
         required: true
         type: string
       isotope_ref:
-        description: Git ref of kairos-community/isotope to take the harness from.
+        description: Git ref of kairos-io/isotope to take the harness from.
         required: true
         type: string
       test_command:
@@ -90,7 +90,7 @@ jobs:
       - name: Check out Isotope at the requested ref
         uses: actions/checkout@v7
         with:
-          repository: kairos-community/isotope
+          repository: kairos-io/isotope
           ref: ${{ inputs.isotope_ref }}
           path: isotope
           persist-credentials: false

@@ -3,8 +3,8 @@ package main
 import (
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The install flow of the Updates and the Desktop & image pages, as the

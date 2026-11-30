@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // stepWeights are the expected shares of the install's time each of Steps

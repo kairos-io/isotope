@@ -45,7 +45,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // gtkStatePath is where the GTK fixture atomically persists its own counters.

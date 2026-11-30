@@ -19,7 +19,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // Profile is one A2DP profile of a Bluetooth card.

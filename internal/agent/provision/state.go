@@ -35,7 +35,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/auth"
 )
 
 // Default locations for the persistent state dir and the ephemeral runtime

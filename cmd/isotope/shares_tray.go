@@ -7,7 +7,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // The tray mounts the saved shares marked "mount at login" when the session

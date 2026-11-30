@@ -38,7 +38,7 @@ import (
 	"time"
 
 	"github.com/creack/pty"
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // Bounds and defaults fixed by the task brief.

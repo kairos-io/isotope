@@ -79,11 +79,11 @@ docker build --build-arg HADRON_VERSION=$(scripts/bump-hadron.sh --current) --ta
 
 1. builds the `test` stage, then `default`;
 2. makes `<name>.sysext.raw` with AuroraBoot (`auroraboot sysext`);
-3. pushes it to `ghcr.io/kairos-community/isotope:sysext-<name>-<version>-amd64`
+3. pushes it to `ghcr.io/kairos-io/isotope:sysext-<name>-<version>-amd64`
    (the image's own public repository, so nothing new has to be made public);
 4. writes the catalog with `scripts/extensions-catalog.sh`, which lists every
    `sysext-*` tag of the repository pinned by digest, and deploys it to
-   <https://kairos-community.github.io/isotope/extensions.json>.
+   <https://kairos-io.github.io/isotope/extensions.json>.
 
 A pull request runs steps 1 and 2 only.
 

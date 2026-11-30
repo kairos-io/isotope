@@ -11,7 +11,7 @@ func TestPinRoundTrip(t *testing.T) {
 	if got, err := LoadPin(); err != nil || got != "" {
 		t.Fatalf("empty LoadPin = %q, %v", got, err)
 	}
-	const ref = "ghcr.io/kairos-community/isotope@sha256:abc"
+	const ref = "ghcr.io/kairos-io/isotope@sha256:abc"
 	if err := SavePin(ref); err != nil {
 		t.Fatal(err)
 	}

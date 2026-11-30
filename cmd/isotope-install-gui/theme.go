@@ -3,7 +3,7 @@ package main
 import (
 	"gioui.org/font"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // The installer's own text styles; the shared ones are in guikit.

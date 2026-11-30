@@ -15,7 +15,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // The network shares screenshot tests render a few views of the window and

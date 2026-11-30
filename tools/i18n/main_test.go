@@ -9,7 +9,7 @@ import (
 
 const srcA = `package a
 
-import "github.com/kairos-community/isotope/pkg/i18n"
+import "github.com/kairos-io/isotope/pkg/i18n"
 
 var title = i18n.Mark("Updates")
 
@@ -26,7 +26,7 @@ func f(n int, v string) {
 
 const srcB = `package b
 
-import tr "github.com/kairos-community/isotope/pkg/i18n"
+import tr "github.com/kairos-io/isotope/pkg/i18n"
 
 func g() string { return tr.T("Close") }
 `
@@ -46,7 +46,7 @@ func tree(t *testing.T) string {
 		}
 	}
 	write("a/a.go", srcA)
-	write("a/a_test.go", "package a\n\nimport \"github.com/kairos-community/isotope/pkg/i18n\"\n\nvar _ = i18n.T(\"Test only\")\n")
+	write("a/a_test.go", "package a\n\nimport \"github.com/kairos-io/isotope/pkg/i18n\"\n\nvar _ = i18n.T(\"Test only\")\n")
 	write("b/sub/b.go", srcB)
 	write(poDir+"/LINGUAS", "# comment\nit\nes\n")
 	old := domains
@@ -182,7 +182,7 @@ func TestExtractRejectsNonLiterals(t *testing.T) {
 	root := tree(t)
 	os.WriteFile(filepath.Join(root, "a/bad.go"), []byte(`package a
 
-import "github.com/kairos-community/isotope/pkg/i18n"
+import "github.com/kairos-io/isotope/pkg/i18n"
 
 func h(s string) { _ = i18n.Tf(s); _ = i18n.Mark(s) }
 `), 0o644)

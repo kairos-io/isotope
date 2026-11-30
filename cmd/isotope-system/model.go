@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 // lineLabels are the words for the image lines (cmd/isotope/policy.go).

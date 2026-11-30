@@ -16,7 +16,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/auth"
 )
 
 // LoadGatewayConfig reads and decodes a gateway config.json (the file

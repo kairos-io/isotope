@@ -36,7 +36,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // Bounds. See the package doc comment for how default vs. max are applied

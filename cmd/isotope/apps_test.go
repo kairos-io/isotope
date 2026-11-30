@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/flatpak"
+	"github.com/kairos-io/isotope/pkg/flatpak"
 )
 
 // fakeFlatpak is a flatpak script on a temporary PATH that answers from

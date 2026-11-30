@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/isotope/pkg/cosmictheme"
 )
 
 func TestInstallerPaletteIsTheColValues(t *testing.T) {

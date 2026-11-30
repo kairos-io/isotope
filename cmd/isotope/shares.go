@@ -18,7 +18,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // Network shares: isotope-updated mounts an SMB or NFSv4 share for the

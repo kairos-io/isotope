@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // aboutUI is an Isotope System on the About page whose Start records what it
@@ -38,8 +38,8 @@ func TestAboutOpensTheUserGuide(t *testing.T) {
 	p.notes.Click()
 	p.Update(gtxOf(1100, 720))
 	want := [][]string{
-		{"xdg-open", "https://kairos-community.github.io/isotope/guide/"},
-		{"xdg-open", "https://github.com/kairos-community/isotope/releases/tag/v1.0.0"},
+		{"xdg-open", "https://kairos-io.github.io/isotope/guide/"},
+		{"xdg-open", "https://github.com/kairos-io/isotope/releases/tag/v1.0.0"},
 	}
 	if !reflect.DeepEqual(*started, want) {
 		t.Fatalf("started %q, want %q", *started, want)

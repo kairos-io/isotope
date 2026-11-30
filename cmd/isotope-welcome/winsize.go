@@ -1,6 +1,6 @@
 package main
 
-import "github.com/kairos-community/isotope/pkg/guikit"
+import "github.com/kairos-io/isotope/pkg/guikit"
 
 // The window's opening size is guikit.WindowSize, shared with the graphical
 // installer's window mode.

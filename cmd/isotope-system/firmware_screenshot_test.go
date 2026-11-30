@@ -12,7 +12,7 @@ import (
 
 	"gioui.org/gpu/headless"
 
-	"github.com/kairos-community/isotope/pkg/fwupd"
+	"github.com/kairos-io/isotope/pkg/fwupd"
 )
 
 // The Updates page's FIRMWARE section in its states, rendered at 1100x720

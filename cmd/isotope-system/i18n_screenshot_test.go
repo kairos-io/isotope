@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // TestI18nScreenshots renders the Updates page in Italian and Spanish,

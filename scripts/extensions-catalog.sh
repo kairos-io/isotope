@@ -14,7 +14,7 @@
 #
 # Environment:
 #   IMAGE_REPO    the repository the extensions are pushed to
-#                 (default ghcr.io/kairos-community/isotope)
+#                 (default ghcr.io/kairos-io/isotope)
 #   REGISTRY_URL  where its registry API is (default https://<registry host>);
 #                 the test points it at a local fake
 set -euo pipefail
@@ -22,7 +22,7 @@ set -euo pipefail
 out="${1:?usage: $0 OUT.json}"
 cd "$(dirname "$0")/.."
 
-IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kairos-community/isotope}"
+IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kairos-io/isotope}"
 registry_host="${IMAGE_REPO%%/*}"
 repo_path="${IMAGE_REPO#*/}"
 REGISTRY_URL="${REGISTRY_URL:-https://${registry_host}}"

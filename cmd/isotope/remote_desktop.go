@@ -37,8 +37,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
-	"github.com/kairos-community/isotope/pkg/remotedesktop"
+	"github.com/kairos-io/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/remotedesktop"
 )
 
 const remoteDesktopUsage = `Usage: isotope remote-desktop [command]

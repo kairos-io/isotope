@@ -20,9 +20,9 @@ import (
 	"gioui.org/widget"
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // MountedShare is one of the daemon's MountedShares.

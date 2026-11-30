@@ -736,7 +736,7 @@ func TestBusRejectsALongRef(t *testing.T) {
 	b := &fakeBackend{}
 	f := startService(t, NewDaemon(b), &fakeAuth{allow: true})
 
-	long := "ghcr.io/kairos-community/isotope:" + strings.Repeat("a", 512)
+	long := "ghcr.io/kairos-io/isotope:" + strings.Repeat("a", 512)
 	if got := errName(f.call("Inspect", long, false).Err); got != "io.kairos.IsotopeUpdate1.Error.Failed" {
 		t.Fatalf("Inspect of a long ref: %q", got)
 	}

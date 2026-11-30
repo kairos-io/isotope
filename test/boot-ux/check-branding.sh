@@ -96,7 +96,7 @@ FLAVOR="${EXPECTED_FLAVOR:-${EXPECTED%% *}}"
 check "release file names the '$FLAVOR' image line" "grep -qx 'FLAVOR=$FLAVOR' $R"
 check "release file records the Hadron base" "grep -Eq '^HADRON_VERSION=v[0-9]' $R"
 check "release file points at the published image repo" \
-    "grep -qx 'IMAGE_REPO=ghcr.io/kairos-community/isotope' $R"
+    "grep -qx 'IMAGE_REPO=ghcr.io/kairos-io/isotope' $R"
 check "isotope-update is installed and runs" "isotope-update help | grep -q upgrade"
 # Screen lockers run as the user; pam_unix needs this setuid helper to check
 # the password, or nobody can unlock.

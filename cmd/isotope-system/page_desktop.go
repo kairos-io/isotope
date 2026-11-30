@@ -4,9 +4,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 func init() { pageMakers[PageDesktop] = func(u *UI) pageView { return &desktopPage{u: u} } }

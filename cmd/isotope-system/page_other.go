@@ -13,9 +13,9 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 func init() {
@@ -25,7 +25,7 @@ func init() {
 // userGuideURL is the user guide on the website (site/guide/), which the
 // About page's "User guide" button opens. isotope-help names the same
 // address; test/extensions/check-extensions-menu.sh holds the two equal.
-const userGuideURL = "https://kairos-community.github.io/isotope/guide/"
+const userGuideURL = "https://kairos-io.github.io/isotope/guide/"
 
 // aboutPage: the release, the base, the desktop and the machine.
 type aboutPage struct {

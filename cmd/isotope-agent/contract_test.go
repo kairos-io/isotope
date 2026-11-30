@@ -35,14 +35,14 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
-	"github.com/kairos-community/isotope/internal/agent/auth"
-	"github.com/kairos-community/isotope/internal/agent/control"
-	"github.com/kairos-community/isotope/internal/agent/gateway"
-	"github.com/kairos-community/isotope/internal/agent/roothelper"
-	"github.com/kairos-community/isotope/internal/agent/rpc"
-	"github.com/kairos-community/isotope/internal/agent/session"
-	"github.com/kairos-community/isotope/internal/agent/testutil"
+	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/control"
+	"github.com/kairos-io/isotope/internal/agent/gateway"
+	"github.com/kairos-io/isotope/internal/agent/roothelper"
+	"github.com/kairos-io/isotope/internal/agent/rpc"
+	"github.com/kairos-io/isotope/internal/agent/session"
+	"github.com/kairos-io/isotope/internal/agent/testutil"
 )
 
 // ---------------------------------------------------------------------------

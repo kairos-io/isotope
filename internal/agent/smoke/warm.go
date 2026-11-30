@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // RunWarm brings the lazily-started computer-use backend up.

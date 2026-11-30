@@ -7,7 +7,7 @@
 #   scripts/uki-release-keys.sh upload <dir>     the CI keys from <dir> as secrets
 #
 # Env:
-#   REPO          repository for the secrets (default kairos-community/isotope)
+#   REPO          repository for the secrets (default kairos-io/isotope)
 #   DAYS          certificate lifetime for generate (default 3650)
 #   AURORA_IMAGE  AuroraBoot image (default: the Makefile pin)
 #   DRY_RUN=1     upload: print what would be set, set nothing
@@ -20,7 +20,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="${REPO:-kairos-community/isotope}"
+REPO="${REPO:-kairos-io/isotope}"
 DAYS="${DAYS:-3650}"
 AURORA_IMAGE="${AURORA_IMAGE:-$(make -s print-aurora-image)}"
 

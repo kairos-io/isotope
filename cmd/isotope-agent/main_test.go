@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/auth"
-	"github.com/kairos-community/isotope/internal/agent/buildinfo"
-	"github.com/kairos-community/isotope/internal/agent/provision"
+	"github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/buildinfo"
+	"github.com/kairos-io/isotope/internal/agent/provision"
 )
 
 // runArgs drives the dispatch entry point with a fresh set of buffers and

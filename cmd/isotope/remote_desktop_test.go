@@ -13,8 +13,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
-	"github.com/kairos-community/isotope/pkg/remotedesktop"
+	"github.com/kairos-io/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/remotedesktop"
 )
 
 // rdEnv is a sandbox for `isotope remote-desktop`: a session file, a

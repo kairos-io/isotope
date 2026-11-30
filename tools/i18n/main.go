@@ -22,14 +22,14 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/isotope/pkg/i18n/gettext"
 )
 
 // poDir is the catalogs' directory, relative to the repository root.
 const poDir = "pkg/i18n/po"
 
 // importPath is the package whose calls are extracted.
-const importPath = "github.com/kairos-community/isotope/pkg/i18n"
+const importPath = "github.com/kairos-io/isotope/pkg/i18n"
 
 // domain is one catalog: the source directories its messages come from.
 // Each directory is read with its subdirectories, except testdata.

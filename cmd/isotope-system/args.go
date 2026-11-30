@@ -1,6 +1,6 @@
 package main
 
-import "github.com/kairos-community/isotope/pkg/i18n"
+import "github.com/kairos-io/isotope/pkg/i18n"
 
 // Page is one page of the window, and the argument that opens on it:
 // `isotope system PAGE`.

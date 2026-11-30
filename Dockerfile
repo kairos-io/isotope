@@ -5248,7 +5248,7 @@ RUN pip3 install meson ninja pefile
 RUN env -u LDFLAGS -u CFLAGS meson setup buildDir --prefix=/usr --libdir=lib --libexecdir=lib --buildtype=release \
       -Defi_sbat_distro_id=isotope -Defi_sbat_distro_summary=Isotope \
       -Defi_sbat_distro_pkgname=fwupd-efi -Defi_sbat_distro_version=${FWUPD_EFI_VERSION} \
-      -Defi_sbat_distro_url=https://github.com/kairos-community/isotope
+      -Defi_sbat_distro_url=https://github.com/kairos-io/isotope
 RUN DESTDIR=/fwupd-efi ninja -C buildDir install && \
     test -f /fwupd-efi/usr/lib/fwupd/efi/fwupdx64.efi && \
     rm -rf /fwupd-efi/usr/lib/debug && \
@@ -7610,14 +7610,14 @@ RUN echo 'GRUB_ENTRY_NAME="isotope"' >> /etc/kairos-release
 # `agent` for the appliance, which has the one line agent-<tag>. VERSION is the
 # release tag, so a dev build (v0.0.0) never sorts as newer than a real
 # release.
-ARG IMAGE_REPO=ghcr.io/kairos-community/isotope
+ARG IMAGE_REPO=ghcr.io/kairos-io/isotope
 ARG HADRON_VERSION
 ARG DESKTOP
 ARG GPU
 ARG FIRMWARE=false
 RUN case "${GPU}" in full|vm) ;; *) echo "GPU must be full or vm, not '${GPU}'" >&2; exit 1 ;; esac && \
     printf 'FLAVOR=%s\nGPU=%s\nVERSION=%s\nHADRON_VERSION=%s\nIMAGE_REPO=%s\nGITHUB_REPO=%s\nTRUSTED_BOOT=%s\n' \
-      "${DESKTOP}" "${GPU}" "${VERSION}" "${HADRON_VERSION}" "${IMAGE_REPO}" kairos-community/isotope "${TRUSTED_BOOT}" \
+      "${DESKTOP}" "${GPU}" "${VERSION}" "${HADRON_VERSION}" "${IMAGE_REPO}" kairos-io/isotope "${TRUSTED_BOOT}" \
       > /etc/isotope/release
 # The same identity as OCI labels, so isotope-update can tell an Isotope
 # image from any other one without pulling it (the registry config blob carries

@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-community/isotope")
+REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/isotope")
 DOWNLOAD = re.compile(
     rf"^https://github\.com/{re.escape(REPO)}/(releases/latest|releases/download/v[^/]+/isotope-[a-z0-9]+(-vm|-uki)?-v[^/]+-amd64\.iso(\.sha256)?)$"
 )

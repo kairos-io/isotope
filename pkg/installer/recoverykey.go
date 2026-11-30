@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // Recovery key for the Trusted Boot edition. See the Trusted Boot design note

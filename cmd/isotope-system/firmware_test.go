@@ -11,7 +11,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/fwupd"
+	"github.com/kairos-io/isotope/pkg/fwupd"
 )
 
 // fakeFirmware is fwupd for the page: a device list, the updates, and an

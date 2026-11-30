@@ -33,7 +33,7 @@ Open Isotope System and choose **About**. The page shows the version of Isotope,
 
 Report problems on GitHub:
 
-1. Go to the [issues of Isotope on GitHub](https://github.com/kairos-community/isotope/issues).
+1. Go to the [issues of Isotope on GitHub](https://github.com/kairos-io/isotope/issues).
 2. Search for your problem. Someone can have reported it already.
 3. If you do not find it, open a new issue.
 
@@ -48,5 +48,5 @@ Do not put passwords, recovery keys or backup passwords in an issue.
 
 ## Read more
 
-- The [README of Isotope](https://github.com/kairos-community/isotope#readme) has an overview of the project.
-- The [releases](https://github.com/kairos-community/isotope/releases) list what each version changed.
+- The [README of Isotope](https://github.com/kairos-io/isotope#readme) has an overview of the project.
+- The [releases](https://github.com/kairos-io/isotope/releases) list what each version changed.

@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope automatic update
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 # Started by isotope-autoupdate.timer. `isotope update --auto` does nothing
 # unless `isotope update auto on` (or Isotope System) turned automatic
 # updates on. Otherwise it asks isotope-updated to install the newest
