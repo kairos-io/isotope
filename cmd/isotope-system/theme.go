@@ -175,6 +175,13 @@ func watchCosmic(dirs []string, changed func(), stop <-chan struct{}) error {
 				}
 				return
 			}
+			// Stopped while waiting: return before add() makes a removed
+			// directory again (a test's TempDir cleanup removes it after stop).
+			select {
+			case <-stop:
+				return
+			default:
+			}
 			if lostWatch(buf[:got]) {
 				_ = add()
 			}
