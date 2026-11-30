@@ -13,6 +13,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
+	"github.com/kairos-io/isotope/pkg/cosmiclayout"
 	"github.com/kairos-io/isotope/pkg/guikit"
 	"github.com/kairos-io/isotope/pkg/i18n"
 )
@@ -66,6 +67,18 @@ type Hooks struct {
 	// (remote.go); nil leaves the Network page without its REMOTE
 	// DESKTOP section.
 	RemoteDesktop RemoteDesktop
+	// Cosmic is true in a COSMIC session: only there does the navigation
+	// list the Look & feel page.
+	Cosmic bool
+	// Home is the user's home directory, where the Look & feel page reads
+	// and writes ~/.config/cosmic; "" is os.UserHomeDir.
+	Home string
+	// LayoutsDir holds the COSMIC panel layouts; "" is
+	// cosmiclayout.Dir.
+	LayoutsDir string
+	// Runner runs the command a panel layout change needs (pkill -x
+	// cosmic-panel); nil runs it for real.
+	Runner cosmiclayout.Runner
 }
 
 // pageView is one page. Body draws it above the footer; Footer returns the
@@ -89,11 +102,14 @@ type UI struct {
 	hooks Hooks
 	now   func() time.Time
 
-	nav    guikit.NavList
-	page   Page
-	pageAt time.Time
-	pages  map[Page]pageView
-	scale  float32
+	nav guikit.NavList
+	// navPages are the pages the navigation lists, in its order: Pages,
+	// without Look & feel outside COSMIC.
+	navPages []Page
+	page     Page
+	pageAt   time.Time
+	pages    map[Page]pageView
+	scale    float32
 	// menus are the rows' "⋯" menus, by row key (actionRow).
 	menus map[string]*guikit.Overflow
 	// bar is the header bar the window draws on COSMIC; nil elsewhere,
@@ -149,7 +165,7 @@ const narrowWidth = 760
 
 // pageIcons is each page's icon in the navigation.
 var pageIcons = map[Page]guikit.IconName{
-	PageApps: guikit.IconApps, PageUpdates: guikit.IconUpdates, PageDesktop: guikit.IconDesktop,
+	PageApps: guikit.IconApps, PageUpdates: guikit.IconUpdates, PageDesktop: guikit.IconDesktop, PageLook: guikit.IconDesktop,
 	PageExtensions: guikit.IconExtensions, PageBackup: guikit.IconBackup, PageSecurity: guikit.IconSecurity,
 	PageNetwork: guikit.IconNetwork, PageBluetooth: guikit.IconBluetooth, PagePrinters: guikit.IconPrinters,
 	PageUsers: guikit.IconUsers, PageDisks: guikit.IconDisks, PageCompat: guikit.IconCompat, PageAbout: guikit.IconAbout,
@@ -185,6 +201,10 @@ func newUI(sys System, sh *text.Shaper, h Hooks, first Page) *UI {
 		u.hooks.Start = start
 	}
 	for _, p := range Pages {
+		if p == PageLook && !h.Cosmic {
+			continue
+		}
+		u.navPages = append(u.navPages, p)
 		u.nav.Items = append(u.nav.Items, guikit.NavEntry{Name: p.Title(), Icon: pageIcons[p]})
 	}
 	u.jobWatch = append(u.jobWatch, u.installEnded)
@@ -198,12 +218,23 @@ func (u *UI) show(p Page) {
 		u.pageAt = u.now()
 	}
 	u.page = p
-	u.nav.Current = p.index()
+	u.nav.Current = u.navIndex(p)
 	u.navOpen = false
 	if u.bar != nil {
 		u.bar.Title = p.Title()
 	}
 	u.view(p).Shown()
+}
+
+// navIndex is p's row in the navigation, -1 when it is not listed (Look &
+// feel opened outside COSMIC).
+func (u *UI) navIndex(p Page) int {
+	for i, q := range u.navPages {
+		if q == p {
+			return i
+		}
+	}
+	return -1
 }
 
 // ShowPage is the request of another `isotope system PAGE`, from any
@@ -379,7 +410,7 @@ func (u *UI) Layout(gtx layout.Context) layout.Dimensions {
 		dlg.update(gtx, u)
 	} else {
 		if i := u.nav.Clicked(gtx); i >= 0 {
-			u.show(Pages[i])
+			u.show(u.navPages[i])
 		}
 	}
 	v := u.view(u.page)

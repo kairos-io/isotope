@@ -188,6 +188,11 @@ msgid "Desktop & image"
 msgstr "Escritorio e imagen"
 
 #: cmd/isotope-system/args.go
+#: cmd/isotope-system/page_look.go
+msgid "Look & feel"
+msgstr "Aspecto y animaciones"
+
+#: cmd/isotope-system/args.go
 #: cmd/isotope-system/page_extensions.go
 msgid "Extensions"
 msgstr "Extensiones"
@@ -282,6 +287,7 @@ msgstr "La VPN lo pide para conectarse."
 #: cmd/isotope-system/page_compat.go
 #: cmd/isotope-system/page_disks.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/page_printers.go
 #: cmd/isotope-system/page_security.go
@@ -3377,6 +3383,112 @@ msgstr "Leyendo los catálogos…"
 #: cmd/isotope-system/page_extensions.go
 msgid "Nothing more in the catalogs."
 msgstr "No hay nada más en los catálogos."
+
+#: cmd/isotope-system/page_look.go
+msgid "Look & feel settings are for the COSMIC desktop."
+msgstr "La configuración de Aspecto y animaciones es para el escritorio COSMIC."
+
+#: cmd/isotope-system/page_look.go
+msgid "Never"
+msgstr "Nunca"
+
+#: cmd/isotope-system/page_look.go
+msgid "When a window covers it"
+msgstr "Cuando una ventana lo cubre"
+
+#: cmd/isotope-system/page_look.go
+msgid "Always"
+msgstr "Siempre"
+
+#: cmd/isotope-system/page_look.go
+msgid "Small"
+msgstr "Pequeño"
+
+#: cmd/isotope-system/page_look.go
+msgid "Medium"
+msgstr "Mediano"
+
+#: cmd/isotope-system/page_look.go
+msgid "Large"
+msgstr "Grande"
+
+#: cmd/isotope-system/page_look.go
+#, go-format
+msgid "Could not read the panel styles: %v"
+msgstr "No se pudieron leer los estilos del panel: %v"
+
+#: cmd/isotope-system/page_look.go
+msgid "From COSMIC"
+msgstr "De COSMIC"
+
+#: cmd/isotope-system/page_look.go
+msgid "Isotope's own"
+msgstr "El de Isotope"
+
+#: cmd/isotope-system/page_look.go
+msgid "Custom"
+msgstr "Personalizado"
+
+#: cmd/isotope-system/page_look.go
+msgid "Your own settings"
+msgstr "Su propia configuración"
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot open COSMIC Settings"
+msgstr "No se puede abrir la Configuración de COSMIC"
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the dock"
+msgstr "No se puede cambiar el dock"
+
+#: cmd/isotope-system/page_look.go
+msgid "Replace your panel settings?"
+msgstr "¿Reemplazar la configuración del panel?"
+
+#: cmd/isotope-system/page_look.go
+#, go-format
+msgid "The dock and the top panel go back to the %s style. Their current settings are replaced."
+msgstr "El dock y el panel superior vuelven al estilo %s. Su configuración actual se reemplaza."
+
+#: cmd/isotope-system/page_look.go
+msgid "Replace"
+msgstr "Reemplazar"
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the style"
+msgstr "No se puede cambiar el estilo"
+
+#: cmd/isotope-system/page_look.go
+msgid "How the dock, the panel and windows look and move."
+msgstr "Cómo se ven y se mueven el dock, el panel y las ventanas."
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock and panel"
+msgstr "Dock y panel"
+
+#: cmd/isotope-system/page_look.go
+msgid "Reading the dock settings…"
+msgstr "Leyendo la configuración del dock…"
+
+#: cmd/isotope-system/page_look.go
+msgid "Style"
+msgstr "Estilo"
+
+#: cmd/isotope-system/page_look.go
+msgid "Hide the dock"
+msgstr "Ocultar el dock"
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock size"
+msgstr "Tamaño del dock"
+
+#: cmd/isotope-system/page_look.go
+msgid "The apps in the dock and the top panel's options are in COSMIC Settings."
+msgstr "Las aplicaciones del dock y las opciones del panel superior están en la Configuración de COSMIC."
+
+#: cmd/isotope-system/page_look.go
+msgid "COSMIC Settings…"
+msgstr "Configuración de COSMIC…"
 
 #: cmd/isotope-system/page_network.go
 msgid "Mobile broadband"

@@ -39,7 +39,7 @@ func TestLivePagesSayInstallFirst(t *testing.T) {
 	if len(*started) != 1 || len((*started)[0]) != 1 || (*started)[0][0] != "isotope-live-install" {
 		t.Fatalf("the button started %q, want isotope-live-install", *started)
 	}
-	for _, p := range []Page{PageNetwork, PageDisks, PageAbout} {
+	for _, p := range []Page{PageNetwork, PageDisks, PageLook, PageAbout} {
 		if _, ok := u.view(p).(*livePage); ok {
 			t.Fatalf("%s must keep working on the live system", p)
 		}

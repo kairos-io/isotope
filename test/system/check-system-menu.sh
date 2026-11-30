@@ -14,7 +14,8 @@
 #   2. without it (the agent image), Update still opens the terminal flow
 #      and "System" is not listed;
 #   3. the wiring: the Dockerfile builds and copies it for every variant,
-#      the agent removes it, sway, i3 and niri float it, the desktop file.
+#      the agent removes it, sway, i3 and niri float it, the desktop file,
+#      the page names (look among them).
 set -u
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -125,6 +126,11 @@ expect "the agent removes the app" "$(grep -c 'rm -f /usr/bin/isotope-system' /s
 expect "sway floats it" "$(grep -c '^for_window \[app_id="isotope-system"\] floating enable$' /src/rootfs/sway/etc/sway/config)" 1
 expect "i3 floats it" "$(grep -c '^for_window \[class="isotope-system"\] floating enable$' /src/rootfs/i3/etc/i3/config)" 1
 expect "niri floats it" "$(grep -c 'match app-id="^isotope-system\$"' /src/rootfs/niri/etc/niri/config.kdl)" 1
+# The page names `isotope system PAGE` takes: Look & feel (COSMIC only)
+# is "look", listed after Desktop & image, and in isotope's help.
+expect "Isotope System has a look page" "$(grep -c '^	PageLook  *Page = "look"$' /src/cmd/isotope-system/args.go)" 1
+expect "the look page follows desktop" "$(grep -c 'PageDesktop, PageLook, PageExtensions' /src/cmd/isotope-system/args.go)" 1
+expect "isotope's help names the look page" "$(grep -c 'pages: apps, updates, desktop, look,' /src/cmd/isotope/main.go)" 1
 expect "the launchers list it" "$(grep -c '^Exec=isotope-system$' /src/rootfs/common/usr/share/applications/isotope-system.desktop)" 1
 expect "the polkit file declares the backup action" "$(grep -c '<action id="io.kairos.isotope-update.backup">' /src/rootfs/common/usr/share/polkit-1/actions/io.kairos.isotope-update.policy)" 1
 for a in users restore firewall; do
