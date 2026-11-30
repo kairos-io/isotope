@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/isotope/pkg/i18n/gettext"
 )
 
 // call is how each marker function's arguments are read: the index of the

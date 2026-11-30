@@ -309,7 +309,7 @@ func TestFetchReleasesTrustedBootNeedsAUKIManifest(t *testing.T) {
 		{false, []string{"v0.3.0", "v0.2.9", "v0.2.8", "v0.2.7"}}, // any manifest, as before
 		{true, []string{"v0.2.9"}},
 	} {
-		got, err := FetchReleases(context.Background(), "kairos-community/isotope", c.trustedBoot)
+		got, err := FetchReleases(context.Background(), "kairos-io/isotope", c.trustedBoot)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -320,14 +320,14 @@ func TestFetchReleasesTrustedBootNeedsAUKIManifest(t *testing.T) {
 		if !reflect.DeepEqual(tags, c.want) {
 			t.Errorf("trustedBoot=%v: tags %v, want %v", c.trustedBoot, tags, c.want)
 		}
-		latest, err := FetchLatest(context.Background(), "kairos-community/isotope", c.trustedBoot)
+		latest, err := FetchLatest(context.Background(), "kairos-io/isotope", c.trustedBoot)
 		if err != nil || latest.Tag != c.want[0] {
 			t.Errorf("trustedBoot=%v: latest %+v, %v; want %s", c.trustedBoot, latest, err, c.want[0])
 		}
 	}
 	// Nothing with a uki manifest: a Trusted Boot system has no update.
 	fakeGitHubReleases(t, "", `[{"tag_name":"v0.3.0","assets":[{"name":"isotope-sway-v0.3.0-amd64.iso.build.json","state":"uploaded"}]}]`)
-	if _, err := FetchLatest(context.Background(), "kairos-community/isotope", true); err == nil {
+	if _, err := FetchLatest(context.Background(), "kairos-io/isotope", true); err == nil {
 		t.Error("Trusted Boot: want an error when no release has a uki manifest")
 	}
 }

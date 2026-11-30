@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope remote desktop (wayvnc) for this session
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 # Started and stopped only by `isotope remote-desktop on|off` (also Isotope
 # System's Network page), as the user; never enabled, so it never starts by
 # itself and ends with the session. `serve` checks the desktop (Sway or

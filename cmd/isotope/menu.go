@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // MenuItem is one entry of the tray menu, independent of any tray library, so

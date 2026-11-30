@@ -93,7 +93,7 @@ environment. The container runs on Docker, so it needs the installed system
 Isotope System's Compatibility page (isotope system compatibility) has the
 same settings. When to use Flatpak, isotope glibc or Distrobox:
 /usr/share/doc/isotope/glibc-programs.md on this system, or
-https://github.com/kairos-community/isotope/blob/main/docs/glibc-programs.md
+https://github.com/kairos-io/isotope/blob/main/docs/glibc-programs.md
 `
 
 // runOpts says how `isotope glibc run` was started.

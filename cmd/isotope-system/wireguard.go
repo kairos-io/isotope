@@ -19,7 +19,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // wgLine is the error for one line of the file. It never quotes the file:

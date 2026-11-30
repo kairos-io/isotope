@@ -521,7 +521,7 @@ repository.
 ```yaml
 jobs:
   agent-ui-e2e:
-    uses: kairos-community/isotope/.github/workflows/reusable-agent-ui-e2e.yml@main
+    uses: kairos-io/isotope/.github/workflows/reusable-agent-ui-e2e.yml@main
     with:
       agent_iso_url: https://github.com/.../isotope-agent-v0.1.0-amd64.iso
       agent_iso_sha256: 3f2a…            # mandatory; an unverified ISO fails the job

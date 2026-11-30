@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/godbus/dbus/v5"
-	"github.com/kairos-community/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
 	"golang.org/x/sys/unix"
 )
 

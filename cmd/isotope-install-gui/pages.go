@@ -15,9 +15,9 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 // Layout draws one frame.

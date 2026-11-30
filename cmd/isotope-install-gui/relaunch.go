@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 // Keyboard layouts and cage.

@@ -7,8 +7,8 @@ import (
 	"gioui.org/op"
 	"gioui.org/widget"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 func init() { pageMakers[PWelcome] = func(u *UI) page { return &welcomePage{basePage: basePage{u}} } }

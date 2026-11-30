@@ -1,4 +1,4 @@
-module github.com/kairos-community/isotope
+module github.com/kairos-io/isotope
 
 go 1.25.0
 

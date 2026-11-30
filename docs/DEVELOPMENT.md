@@ -251,7 +251,7 @@ and a desktop never installs one: `isotope-update` refuses both, and `switch`
 refuses on a server.
 
 Every release also pushes the upgrade images above to
-`ghcr.io/kairos-community/isotope` (the agent image only after all five
+`ghcr.io/kairos-io/isotope` (the agent image only after all five
 gates pass). `isotope-update` installs those; it only considers tags GitHub
 reports as the latest *published* release. An installed system stays on its
 line: `/etc/isotope/release` records `GPU=full` or `GPU=vm`, and upgrades

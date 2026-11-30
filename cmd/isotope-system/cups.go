@@ -23,7 +23,7 @@ import (
 
 	"github.com/OpenPrinting/goipp"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // Printer is one CUPS queue.

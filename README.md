@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kairos-community/isotope/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kairos-community/isotope?style=flat-square&color=8fd12e&labelColor=141411"></a>
-  <a href="https://github.com/kairos-community/isotope/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/kairos-community/isotope/ci.yml?branch=main&style=flat-square&label=CI&labelColor=141411"></a>
+  <a href="https://github.com/kairos-io/isotope/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kairos-io/isotope?style=flat-square&color=8fd12e&labelColor=141411"></a>
+  <a href="https://github.com/kairos-io/isotope/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/kairos-io/isotope/ci.yml?branch=main&style=flat-square&label=CI&labelColor=141411"></a>
   <img alt="musl" src="https://img.shields.io/badge/libc-musl-b49cf2?style=flat-square&labelColor=141411">
   <img alt="amd64" src="https://img.shields.io/badge/arch-amd64-c6f36b?style=flat-square&labelColor=141411">
 </p>
@@ -94,7 +94,7 @@ installed machine to another desktop and keeps your files.
 
 ## Install
 
-1. **Download an ISO** from the [latest release](https://github.com/kairos-community/isotope/releases/latest).
+1. **Download an ISO** from the [latest release](https://github.com/kairos-io/isotope/releases/latest).
 
    | File | Use it on |
    |---|---|

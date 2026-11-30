@@ -12,7 +12,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/printing"
+	"github.com/kairos-io/isotope/pkg/printing"
 )
 
 // Printers: the CUPS queues an administrator adds, removes and makes the

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // fakeBlue is a Bluetooth for the page tests.

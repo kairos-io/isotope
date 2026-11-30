@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope automatic updates, once a day
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 
 [Timer]
 OnCalendar=daily

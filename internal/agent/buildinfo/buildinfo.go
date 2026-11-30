@@ -9,7 +9,7 @@ import "fmt"
 
 // Version is the isotope-agent build version. Override at link time with
 //
-//	-ldflags "-X github.com/kairos-community/isotope/internal/agent/buildinfo.Version=v1.2.3"
+//	-ldflags "-X github.com/kairos-io/isotope/internal/agent/buildinfo.Version=v1.2.3"
 var Version = "dev"
 
 // CuaRevision is the pinned cua-driver source revision this binary targets. It

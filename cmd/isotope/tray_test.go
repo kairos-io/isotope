@@ -162,7 +162,7 @@ func startTray(t *testing.T, dial func() (daemonClient, error), first, every tim
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	h := &trayHarness{ui: &recUI{}, log: &syncBuf{}}
-	rel := Release{Flavor: "sway", Version: "v0.1.0", ImageRepo: "ghcr.io/kairos-community/isotope", GitHubRepo: "kairos-community/isotope"}
+	rel := Release{Flavor: "sway", Version: "v0.1.0", ImageRepo: "ghcr.io/kairos-io/isotope", GitHubRepo: "kairos-io/isotope"}
 	h.app = newTrayApp(rel, h.ui, dial, h.log)
 	h.app.firstCheck, h.app.interval, h.app.retry = first, every, 5*time.Millisecond
 	// The terminal path; TestTrayOpensIsotopeSystem sets its own.
@@ -230,7 +230,7 @@ func TestTrayChecksThenNotifiesOncePerTag(t *testing.T) {
 	if strings.Contains(notes[0], "terminal") {
 		t.Fatalf("notification still sends the user to a terminal: %q", notes[0])
 	}
-	if f.count("Inspect ghcr.io/kairos-community/isotope:sway-v0.2.0") != 1 {
+	if f.count("Inspect ghcr.io/kairos-io/isotope:sway-v0.2.0") != 1 {
 		t.Fatalf("calls %v: the release image must be inspected once before announcing it", f.calls)
 	}
 }

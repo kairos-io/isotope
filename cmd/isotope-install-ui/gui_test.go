@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 // stubGUI points cage and the GUI at scripts in a temporary directory and

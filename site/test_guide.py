@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check  # noqa: E402
 import guide  # noqa: E402
 
-REPO = "https://github.com/kairos-community/isotope"
+REPO = "https://github.com/kairos-io/isotope"
 
 
 def no_links(target):

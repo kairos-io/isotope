@@ -10,9 +10,9 @@ func TestParseRef(t *testing.T) {
 		reference string
 		repo      string
 	}{
-		{"ghcr.io/kairos-community/isotope:sway-v0.0.5",
-			ImageRef{Host: "ghcr.io", Name: "kairos-community/isotope", Tag: "sway-v0.0.5"},
-			"sway-v0.0.5", "ghcr.io/kairos-community/isotope"},
+		{"ghcr.io/kairos-io/isotope:sway-v0.0.5",
+			ImageRef{Host: "ghcr.io", Name: "kairos-io/isotope", Tag: "sway-v0.0.5"},
+			"sway-v0.0.5", "ghcr.io/kairos-io/isotope"},
 		{"ghcr.io/a/b@sha256:" + hex,
 			ImageRef{Host: "ghcr.io", Name: "a/b", Digest: "sha256:" + hex},
 			"sha256:" + hex, "ghcr.io/a/b"},

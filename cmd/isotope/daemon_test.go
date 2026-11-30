@@ -16,16 +16,16 @@ import (
 )
 
 const (
-	ghcrRepo = "ghcr.io/kairos-community/isotope"
+	ghcrRepo = "ghcr.io/kairos-io/isotope"
 	// thirdParty is served by the same fake registry, but its host makes it a
 	// repository other than the release one, so it is never trusted by name.
-	thirdParty = "quay.io/kairos-community/isotope:custom"
+	thirdParty = "quay.io/kairos-io/isotope:custom"
 	// labelledThirdParty carries the Isotope labels, but it is not in the
 	// release repository: a mirror, or someone's own build.
-	labelledThirdParty = "quay.io/kairos-community/isotope:labelled"
+	labelledThirdParty = "quay.io/kairos-io/isotope:labelled"
 	// labelledUKIThirdParty is labelledThirdParty with trusted-boot=true:
 	// someone's own UKI build, by its labels only (the tag says nothing).
-	labelledUKIThirdParty = "quay.io/kairos-community/isotope:signed"
+	labelledUKIThirdParty = "quay.io/kairos-io/isotope:signed"
 	// daemonReleases is the published list: newest v0.0.6.
 	daemonReleases = `[{"tag_name":"v0.0.5"},{"tag_name":"v0.0.6"},{"tag_name":"v0.0.4"},{"tag_name":"v0.0.7-rc1","prerelease":true}]`
 )
@@ -229,7 +229,7 @@ func TestApplyUsesTheDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := waitState(t, d, StateRebootPending)
-	want := "oci:ghcr.io/kairos-community/isotope@" + dg[ref]
+	want := "oci:ghcr.io/kairos-io/isotope@" + dg[ref]
 	if got := b.calls(); len(got) != 1 || got[0] != want {
 		t.Fatalf("sources %q, want [%q]", got, want)
 	}
@@ -420,7 +420,7 @@ func TestAdvancedOverridesOnlyNotIsotope(t *testing.T) {
 			}
 			if c.refusal == nil {
 				waitState(t, d, StateRebootPending)
-				want := "oci:quay.io/kairos-community/isotope@" + dg[c.ref]
+				want := "oci:quay.io/kairos-io/isotope@" + dg[c.ref]
 				if got := b.calls(); len(got) != 1 || got[0] != want {
 					t.Fatalf("sources %q, want [%q]", got, want)
 				}
@@ -943,7 +943,7 @@ func countingGitHub(t *testing.T) *atomic.Int32 {
 	t.Helper()
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/kairos-community/isotope/releases" {
+		if r.URL.Path != "/repos/kairos-io/isotope/releases" {
 			http.NotFound(w, r)
 			return
 		}

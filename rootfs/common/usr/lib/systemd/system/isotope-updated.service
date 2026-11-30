@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope update service
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 # A stop during an upgrade would kill kairos-agent mid-write through the
 # cgroup. The service exits by itself when idle; shutdown still stops it, and
 # the daemon holds a logind inhibitor while it writes.

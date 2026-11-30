@@ -55,7 +55,7 @@ func TestBuildMenuUpdateAvailable(t *testing.T) {
 
 func TestBuildMenuPinned(t *testing.T) {
 	st := menuStatus(StateUpToDate)
-	st.Pin = "ghcr.io/kairos-community/isotope:sway-v0.0.5"
+	st.Pin = "ghcr.io/kairos-io/isotope:sway-v0.0.5"
 	m := BuildMenu(st, menuReleases, "sway", gpuFull)
 	it, ok := find(m, "install-latest")
 	if !ok || it.Label != "Install latest (v0.0.6)" || !it.Enabled {

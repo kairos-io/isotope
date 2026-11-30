@@ -14,11 +14,11 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/isorelease"
-	"github.com/kairos-community/isotope/pkg/recoverykey"
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // fakeDaemon records the calls and answers from its fields.
@@ -687,7 +687,7 @@ func (f *fakeDisks) Watch() (<-chan struct{}, func(), error) {
 func testSystem(admin bool) System {
 	return System{
 		Release: isorelease.Release{Flavor: "sway", Version: "v1.0.0", HadronVersion: "v0.6.3",
-			ImageRepo: "quay.io/x/isotope", GitHubRepo: "kairos-community/isotope", GPU: isorelease.GPUFull},
+			ImageRepo: "quay.io/x/isotope", GitHubRepo: "kairos-io/isotope", GPU: isorelease.GPUFull},
 		Desktop: "Sway", Admin: admin, Encrypted: true, Kernel: "6.12.0", Hostname: "anna-laptop", User: "anna",
 	}
 }

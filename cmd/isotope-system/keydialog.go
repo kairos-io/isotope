@@ -6,9 +6,9 @@ import (
 
 	"gioui.org/layout"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
 )
 
 // keyCheck is the state of a key dialog: the key it shows once, the group

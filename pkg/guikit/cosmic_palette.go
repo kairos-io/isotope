@@ -3,7 +3,7 @@ package guikit
 import (
 	"image/color"
 
-	"github.com/kairos-community/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/isotope/pkg/cosmictheme"
 )
 
 // CosmicPalette is the palette of a COSMIC theme, so a window looks like

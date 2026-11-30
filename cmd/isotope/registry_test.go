@@ -21,7 +21,7 @@ func mustRef(t *testing.T, s string) ImageRef {
 	return r
 }
 
-const testImage = "ghcr.io/kairos-community/isotope:sway-v1"
+const testImage = "ghcr.io/kairos-io/isotope:sway-v1"
 
 func TestResolveSingleManifest(t *testing.T) {
 	want := fakeImage(t, "isotope", "sway-v1", "amd64", map[string]string{hdLabel: "sway"}, false)
@@ -50,7 +50,7 @@ func TestResolveIndexPicksAmd64(t *testing.T) {
 
 func TestResolveByDigest(t *testing.T) {
 	want := fakeImage(t, "isotope", "sway-v1", "arm64,amd64", map[string]string{hdLabel: "sway"}, true)
-	got, err := Resolve(context.Background(), mustRef(t, "ghcr.io/kairos-community/isotope@"+want))
+	got, err := Resolve(context.Background(), mustRef(t, "ghcr.io/kairos-io/isotope@"+want))
 	if err != nil || got.Digest != want {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -112,7 +112,7 @@ func TestResolveRejectsContentThatIsNotTheDigestPinned(t *testing.T) {
 	reg.image(t, "isotope", "sway-v1", "amd64", nil, false)
 	pinned := "sha256:" + strings.Repeat("b", 64)
 	reg.docs["isotope/manifests/"+pinned] = reg.docs["isotope/manifests/sway-v1"]
-	_, err := Resolve(context.Background(), mustRef(t, "ghcr.io/kairos-community/isotope@"+pinned))
+	_, err := Resolve(context.Background(), mustRef(t, "ghcr.io/kairos-io/isotope@"+pinned))
 	if err == nil {
 		t.Fatal("content that does not hash to the pinned digest was accepted")
 	}

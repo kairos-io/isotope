@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 var fwDev = firewall.Rule{Port: 8080, Proto: "tcp", Note: "dev server"}

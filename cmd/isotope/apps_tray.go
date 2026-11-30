@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/flatpak"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/flatpak"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The tray says when app updates are waiting: with automatic app updates

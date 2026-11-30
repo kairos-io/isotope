@@ -42,10 +42,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
-	appauth "github.com/kairos-community/isotope/internal/agent/auth"
-	"github.com/kairos-community/isotope/internal/agent/control"
-	"github.com/kairos-community/isotope/internal/agent/rpc"
+	"github.com/kairos-io/isotope/internal/agent/api"
+	appauth "github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/control"
+	"github.com/kairos-io/isotope/internal/agent/rpc"
 )
 
 // Defaults for the gateway's operational bounds and behavior.

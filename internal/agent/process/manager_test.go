@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // testConfig returns a Manager config suited to tests: process-group fallback

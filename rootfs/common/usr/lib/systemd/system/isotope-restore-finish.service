@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope: install the apps and extensions of a restored backup
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 # A whole-machine `isotope restore` leaves the lists here and restarts. Now
 # the restored users exist and the network can be up, so the Flatpak apps and
 # system extensions are installed again; the directory is then removed, so

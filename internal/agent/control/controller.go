@@ -30,7 +30,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/kairos-community/isotope/internal/agent/rpc"
+	"github.com/kairos-io/isotope/internal/agent/rpc"
 )
 
 // Broker is the lifecycle subset of a broker the controller drives on pause

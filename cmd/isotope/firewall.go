@@ -18,7 +18,7 @@ import (
 	"github.com/godbus/dbus/v5"
 	"gopkg.in/yaml.v3"
 
-	"github.com/kairos-community/isotope/pkg/firewall"
+	"github.com/kairos-io/isotope/pkg/firewall"
 )
 
 // The firewall: one nftables table, `inet isotope`, loaded at boot by

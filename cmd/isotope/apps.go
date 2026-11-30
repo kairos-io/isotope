@@ -9,7 +9,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/flatpak"
+	"github.com/kairos-io/isotope/pkg/flatpak"
 )
 
 // `isotope apps`: the user's Flatpak apps from Flathub, as Isotope System's

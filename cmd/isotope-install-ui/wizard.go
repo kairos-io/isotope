@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/installer"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/installer"
 )
 
 // The text front end of the wizard. The pages, their order and every check

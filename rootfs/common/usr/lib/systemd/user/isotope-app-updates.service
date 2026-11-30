@@ -1,6 +1,6 @@
 [Unit]
 Description=Isotope automatic app updates
-Documentation=https://github.com/kairos-community/isotope
+Documentation=https://github.com/kairos-io/isotope
 # Started by isotope-app-updates.timer, as the user. `isotope apps update
 # --auto` skips a metered connection, a low battery and a setting that is
 # off, updates the user's Flatpak apps and runtimes from Flathub except an

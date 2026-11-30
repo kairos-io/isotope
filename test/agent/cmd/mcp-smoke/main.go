@@ -26,7 +26,7 @@ package main
 import (
 	"os"
 
-	"github.com/kairos-community/isotope/internal/agent/smoke"
+	"github.com/kairos-io/isotope/internal/agent/smoke"
 )
 
 func main() {

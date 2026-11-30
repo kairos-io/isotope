@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 	"os"
 	"path/filepath"
 	"strings"

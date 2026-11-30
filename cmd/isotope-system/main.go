@@ -17,9 +17,9 @@ import (
 	"gioui.org/unit"
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/cosmictheme"
-	"github.com/kairos-community/isotope/pkg/guikit"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // appID is the window's Wayland app_id and X11 class: the window rules of

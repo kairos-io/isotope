@@ -6,8 +6,8 @@ import (
 	"os/user"
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 // System is what the pages know about the machine without asking a

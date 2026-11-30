@@ -18,7 +18,7 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/kairos-community/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
 )
 
 // snapshotsJSON is what `restic snapshots --json` prints: two snapshots,

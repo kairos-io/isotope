@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 func TestOfferFollowsTheTraysRules(t *testing.T) {

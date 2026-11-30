@@ -20,8 +20,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	appauth "github.com/kairos-community/isotope/internal/agent/auth"
-	"github.com/kairos-community/isotope/internal/agent/rpc"
+	appauth "github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/rpc"
 )
 
 // ---------------------------------------------------------------------------

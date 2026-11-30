@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/fwupd"
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/fwupd"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The tray says when a device has a firmware update: fwupd (pkg/fwupd, as

@@ -8,7 +8,7 @@
 -->
 <policyconfig>
   <vendor>Isotope</vendor>
-  <vendor_url>https://github.com/kairos-community/isotope</vendor_url>
+  <vendor_url>https://github.com/kairos-io/isotope</vendor_url>
 
   <action id="io.kairos.isotope-update.apply">
     <description>Install or cancel an Isotope system update</description>

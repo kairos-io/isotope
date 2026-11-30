@@ -3,7 +3,7 @@ package installer
 import (
 	"strings"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // Step is one phase of the kairos-agent install, identified by a stable substring

@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/isorelease"
+	"github.com/kairos-io/isotope/pkg/isorelease"
 )
 
 // Exit codes. `check` exits exitUpdate when an update is available, so a script

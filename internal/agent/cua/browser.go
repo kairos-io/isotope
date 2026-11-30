@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/api"
 )
 
 // This file implements the browser tool over Cua's `page` tool.

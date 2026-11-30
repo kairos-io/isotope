@@ -7,7 +7,7 @@ import (
 
 	"gioui.org/gpu/headless"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // TestI18nScreenshots renders pages in Italian, which runs 20-30% longer

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // Scales are the display scales the Accessibility page offers.

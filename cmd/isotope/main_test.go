@@ -32,7 +32,7 @@ func fakeGitHubReleases(t *testing.T, tag, releases string) {
 	body := withManifests(t, releases)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/repos/kairos-community/isotope/releases":
+		case "/repos/kairos-io/isotope/releases":
 			if r.URL.Query().Get("per_page") != "100" {
 				http.Error(w, "want per_page=100", http.StatusBadRequest)
 				return
@@ -119,14 +119,14 @@ func newFakeRegistry(t *testing.T, private bool, published ...string) *fakeReg {
 				return
 			}
 			fmt.Fprint(w, `{"token":"anon"}`)
-		case strings.HasPrefix(r.URL.Path, "/v2/kairos-community/isotope/"):
+		case strings.HasPrefix(r.URL.Path, "/v2/kairos-io/isotope/"):
 			if r.Header.Get("Authorization") != "Bearer anon" {
 				w.Header().Set("WWW-Authenticate", fmt.Sprintf(
-					`Bearer realm="%s/token",service="ghcr.io",scope="repository:kairos-community/isotope:pull"`, srv.URL))
+					`Bearer realm="%s/token",service="ghcr.io",scope="repository:kairos-io/isotope:pull"`, srv.URL))
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
-			key := strings.TrimPrefix(r.URL.Path, "/v2/kairos-community/")
+			key := strings.TrimPrefix(r.URL.Path, "/v2/kairos-io/")
 			if d, ok := reg.docs[key]; ok {
 				w.Header().Set("Content-Type", d.contentType)
 				if !reg.omitDigest {
@@ -271,7 +271,7 @@ func TestUpgradeRunsKairosAgentWithTheFlavorImage(t *testing.T) {
 		t.Fatalf("code %d, stderr %q", code, errOut)
 	}
 	got, _ := os.ReadFile(argv)
-	want := "upgrade\n--source\noci:ghcr.io/kairos-community/isotope:agent-v0.2.0\n"
+	want := "upgrade\n--source\noci:ghcr.io/kairos-io/isotope:agent-v0.2.0\n"
 	if string(got) != want {
 		t.Fatalf("kairos-agent argv = %q, want %q", got, want)
 	}

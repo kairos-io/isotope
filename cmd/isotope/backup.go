@@ -28,7 +28,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/kairos-community/isotope/pkg/recoverykey"
+	"github.com/kairos-io/isotope/pkg/recoverykey"
 )
 
 // backupPaths are the places a backup reads and a restore writes. A struct,

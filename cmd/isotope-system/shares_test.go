@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/shares"
+	"github.com/kairos-io/isotope/pkg/shares"
 )
 
 // fakeShareStore is the saved list and the keyring, in memory.

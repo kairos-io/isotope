@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/kairos-community/isotope/pkg/i18n"
+	"github.com/kairos-io/isotope/pkg/i18n"
 )
 
 // The live session's language, from --choices, is the window's language.

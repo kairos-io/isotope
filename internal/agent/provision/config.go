@@ -26,7 +26,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/kairos-community/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/auth"
 )
 
 // Defaults for the fields of a isotope_agent section left unset across every

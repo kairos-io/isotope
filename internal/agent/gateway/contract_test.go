@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/api"
-	"github.com/kairos-community/isotope/internal/agent/control"
+	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/isotope/internal/agent/control"
 )
 
 // fixture bundles a gateway with its two fake brokers and credentials.

@@ -30,7 +30,7 @@ repository, and `openssl`:
 ```sh
 scripts/uki-release-keys.sh generate ~/isotope-uki-keys
 scripts/uki-release-keys.sh upload ~/isotope-uki-keys
-gh variable set TRUSTED_BOOT_RELEASE --body true --repo kairos-community/isotope
+gh variable set TRUSTED_BOOT_RELEASE --body true --repo kairos-io/isotope
 ```
 
 Then copy `~/isotope-uki-keys` to two offline places (an encrypted USB stick

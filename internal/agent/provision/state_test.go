@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-community/isotope/internal/agent/auth"
+	"github.com/kairos-io/isotope/internal/agent/auth"
 )
 
 // sha256Digest returns the "sha256:<hex>" digest of a complete bearer string,

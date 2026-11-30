@@ -8,7 +8,7 @@ import (
 const hex64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func policyRel() Release {
-	return Release{Flavor: "sway", Version: "v0.0.3", ImageRepo: "ghcr.io/kairos-community/isotope", GitHubRepo: "kairos-community/isotope"}
+	return Release{Flavor: "sway", Version: "v0.0.3", ImageRepo: "ghcr.io/kairos-io/isotope", GitHubRepo: "kairos-io/isotope"}
 }
 
 func policyInfo(t *testing.T, ref string, labels map[string]string) ImageInfo {

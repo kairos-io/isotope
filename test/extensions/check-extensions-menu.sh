@@ -83,8 +83,8 @@ printf '# x\nBasics\tSuper + F1\tThis help\n' > "$T/sheet"
 expect "isotope-help lists isotope ext" "$(ISOTOPE_SHORTCUTS="$T/sheet" "$repo/rootfs/common/usr/bin/isotope-help" --text | grep -c 'isotope ext')" 2
 rm "$B/isotope-ext"
 expect "isotope-help hides isotope ext without it (agent)" "$(ISOTOPE_SHORTCUTS="$T/sheet" "$repo/rootfs/common/usr/bin/isotope-help" --text | grep -c 'isotope ext')" 0
-expect "isotope-help names the user guide under its title" "$(ISOTOPE_SHORTCUTS="$T/sheet" "$repo/rootfs/common/usr/bin/isotope-help" --text | sed -n 2p)" "User guide: https://kairos-community.github.io/isotope/guide/"
-expect "the About page opens the guide the sheet names" "$(sed -n 's/^const userGuideURL = "\(.*\)"$/\1/p' "$repo/cmd/isotope-system/page_other.go")" "https://kairos-community.github.io/isotope/guide/"
+expect "isotope-help names the user guide under its title" "$(ISOTOPE_SHORTCUTS="$T/sheet" "$repo/rootfs/common/usr/bin/isotope-help" --text | sed -n 2p)" "User guide: https://kairos-io.github.io/isotope/guide/"
+expect "the About page opens the guide the sheet names" "$(sed -n 's/^const userGuideURL = "\(.*\)"$/\1/p' "$repo/cmd/isotope-system/page_other.go")" "https://kairos-io.github.io/isotope/guide/"
 expect "isotope-help still ends with the update rows" "$(ISOTOPE_SHORTCUTS="$T/sheet" "$repo/rootfs/common/usr/bin/isotope-help" --text | tail -n 1 | grep -c 'isotope upgrade')" 1
 
 # --- wiring -----------------------------------------------------------------
@@ -95,7 +95,7 @@ expect "the polkit file declares the extensions action" "$(grep -c '<action id="
 expect "the Kairos config ignores extension signatures" "$(grep -c '^  ignore_signatures: true$' /src/rootfs/common/etc/kairos/90_isotope_extensions.yaml)" 1
 expect "the default catalog list names Isotope's catalog, then hadron-layers" \
     "$(grep '^catalog=' /src/rootfs/common/etc/isotope/extensions.conf | tr '\n' ' ')" \
-    "catalog=https://kairos-community.github.io/isotope/extensions.json catalog=https://kairos-io.github.io/hadron-layers/releases.json "
+    "catalog=https://kairos-io.github.io/isotope/extensions.json catalog=https://kairos-io.github.io/hadron-layers/releases.json "
 expect "the agent image removes isotope-ext and the extension config" \
     "$(grep -c 'rm -f /usr/bin/isotope-ext /etc/isotope/extensions.conf /etc/kairos/90_isotope_extensions.yaml /system/oem/93_isotope_extensions.yaml' /src/Dockerfile.agent)" 1
 

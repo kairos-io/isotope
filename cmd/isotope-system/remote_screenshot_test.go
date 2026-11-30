@@ -15,7 +15,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/remotedesktop"
+	"github.com/kairos-io/isotope/pkg/remotedesktop"
 )
 
 // The remote desktop screenshot tests render the Network page's REMOTE

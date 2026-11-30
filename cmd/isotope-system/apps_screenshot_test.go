@@ -15,8 +15,8 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
-	"github.com/kairos-community/isotope/pkg/flatpak"
-	"github.com/kairos-community/isotope/pkg/guikit"
+	"github.com/kairos-io/isotope/pkg/flatpak"
+	"github.com/kairos-io/isotope/pkg/guikit"
 )
 
 // The Apps page's screenshots, compared with testdata/apps-*.png within a

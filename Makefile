@@ -130,7 +130,7 @@ CACHE_NAME = $(DESKTOP)$(if $(filter full,$(GPU)),-full)
 # place of the llvm stage. The tag from `make print-llvm-tag` is a hash of the
 # Hadron release and the llvm stage text, so a stale image is never used: any
 # change to either gives a new tag. Release builds publish it as
-# ghcr.io/kairos-community/isotope:<print-llvm-tag>, which a local
+# ghcr.io/kairos-io/isotope:<print-llvm-tag>, which a local
 # build can use too.
 LLVM_IMAGE ?=
 ifdef LLVM_IMAGE
@@ -235,7 +235,7 @@ iso: image
 # The image is built on hadron-trusted, the Hadron base without dracut (a UKI
 # carries the whole image as its initramfs). UKI_FROM skips the desktop build:
 # it re-runs only the kairos stage, with TRUSTED_BOOT=true, on a published
-# image such as ghcr.io/kairos-community/isotope:sway-vm-v0.0.8. Changes
+# image such as ghcr.io/kairos-io/isotope:sway-vm-v0.0.8. Changes
 # to rootfs/common/ in this tree are then not in the ISO, only the kairos stage's.
 KEYS_DIR  ?= build/uki-keys
 UKI_IMAGE ?= $(DESKTOP)-desktop:uki
