@@ -1,4 +1,4 @@
-From 078d9b3bba40625cbab776fe5136d792ce8d7577 Mon Sep 17 00:00:00 2001
+From 8f6167028d66d5bdedcb3ccc422d8d8aaf2846a1 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 23:36:36 +0000
 Subject: [PATCH] Isotope: genie minimize and restore
@@ -37,7 +37,10 @@ COSMIC's animation.
   once, as upstream (input at once), and the genie draws it there in
   reverse. A restore during a minimize, and a minimize during a restore,
   continue from the current fold (no jump); a minimize replaces an open
-  effect. A window closed while its genie runs: a restoring one gets the
+  effect. A minimize or restore with another style (the setting changed
+  meanwhile) ends a running genie, so it never draws over upstream's
+  animation. Each minimize freezes its own image: a later genie never
+  draws an earlier one's. A window closed while its genie runs: a restoring one gets the
   close effect from its layout; a minimizing one goes at once. A window
   mapped minimized gets no genie. In the overview a minimizing window goes
   at once.
@@ -52,33 +55,65 @@ Made against cosmic-comp epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- src/backend/render/effects/element.rs  |  47 ++--
- src/backend/render/effects/genie.rs    | 328 +++++++++++++++++++++++++
- src/backend/render/effects/mod.rs      | 214 +++++++++++++++-
- src/backend/render/mod.rs              | 102 +++++++-
+ src/backend/render/effects/element.rs  |  79 ++++--
+ src/backend/render/effects/genie.rs    | 341 +++++++++++++++++++++++++
+ src/backend/render/effects/mod.rs      | 308 +++++++++++++++++++++-
+ src/backend/render/mod.rs              | 107 +++++++-
  src/backend/render/shaders/effect.frag |  38 ++-
  src/shell/layout/floating/mod.rs       |   9 +
  src/shell/layout/tiling/mod.rs         |  36 ++-
- src/shell/mod.rs                       | 142 ++++++++++-
+ src/shell/mod.rs                       | 149 ++++++++++-
  src/shell/workspace.rs                 |   4 +
- 9 files changed, 882 insertions(+), 38 deletions(-)
+ 9 files changed, 1031 insertions(+), 40 deletions(-)
  create mode 100644 src/backend/render/effects/genie.rs
 
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
-index bc7a91f..ce6c11b 100644
+index bc7a91f..d385a8a 100644
 --- a/src/backend/render/effects/element.rs
 +++ b/src/backend/render/effects/element.rs
-@@ -128,6 +128,9 @@ struct CachedImage {
+@@ -128,6 +128,41 @@ struct CachedImage {
      commit: CommitCounter,
      texture: Option<GlesTexture>,
      used: Instant,
-+    /// For an effect that freezes the image ([`WindowEffect::freezes_image`]):
-+    /// the image's rectangle, once rendered; later frames draw it again.
-+    frozen: Option<Rectangle<i32, Physical>>,
++    /// For an effect that freezes the image ([`WindowEffect::frozen_image`]):
++    /// that effect's image id and the image's rectangle, once rendered;
++    /// later frames of the same effect draw it again.
++    frozen: Option<(u64, Rectangle<i32, Physical>)>,
++}
++
++/// The rectangle of the frozen image `cached` to draw again for an effect
++/// that wants the frozen image `wanted`: only the image that same effect
++/// rendered, never one an earlier effect on the window left in the cache.
++pub fn reuse_frozen(
++    cached: Option<(u64, Rectangle<i32, Physical>)>,
++    wanted: Option<u64>,
++) -> Option<Rectangle<i32, Physical>> {
++    let (id, geo) = cached?;
++    (Some(id) == wanted).then_some(geo)
++}
++
++/// Whether this renderer's GL context already holds `effect`'s frozen image
++/// of `key`: the window's elements are then not needed for the frame.
++pub fn has_frozen_image<R>(renderer: &R, key: &WindowKey, effect: &dyn WindowEffect) -> bool
++where
++    R: AsGlowRenderer,
++{
++    let wanted = effect.frozen_image();
++    if wanted.is_none() {
++        return false;
++    }
++    let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
++        .egl_context()
++        .user_data();
++    user_data.get::<ImageCache>().is_some_and(|cache| {
++        cache.borrow().get(key).is_some_and(|image| {
++            image.texture.is_some() && reuse_frozen(image.frozen, wanted).is_some()
++        })
++    })
  }
  
  type ImageCache = RefCell<HashMap<WindowKey, CachedImage>>;
-@@ -431,13 +434,11 @@ where
+@@ -431,13 +466,11 @@ where
      R::TextureId: Send + Clone + 'static,
      CosmicMappedRenderElement<R>: RenderElement<R>,
  {
@@ -86,7 +121,7 @@ index bc7a91f..ce6c11b 100644
 -        return Ok(None);
 -    };
 -    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
-+    let freezes = effect.freezes_image();
++    let freezes = effect.frozen_image();
 +    let image = image_geometry(elements, scale);
  
      // The shader and the cached image, if any.
@@ -95,13 +130,13 @@ index bc7a91f..ce6c11b 100644
          let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
              .egl_context()
              .user_data();
-@@ -452,23 +453,36 @@ where
+@@ -452,23 +485,36 @@ where
                  program,
                  image.id,
                  image.commit,
 -                image.texture.filter(|tex| tex.size() == buffer_size),
 +                image.texture,
-+                image.frozen.filter(|_| freezes),
++                reuse_frozen(image.frozen, freezes),
              ),
 -            None => (program, Id::new(), CommitCounter::default(), None),
 +            None => (program, Id::new(), CommitCounter::default(), None, None),
@@ -143,20 +178,20 @@ index bc7a91f..ce6c11b 100644
      commit.increment();
      Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
          .egl_context()
-@@ -483,6 +497,7 @@ where
+@@ -483,6 +529,7 @@ where
                  commit,
                  texture: Some(texture.clone()),
                  used: now,
-+                frozen: freezes.then_some(geo),
++                frozen: freezes.map(|id| (id, geo)),
              },
          );
  
 diff --git a/src/backend/render/effects/genie.rs b/src/backend/render/effects/genie.rs
 new file mode 100644
-index 0000000..aff88e0
+index 0000000..0c6bc4d
 --- /dev/null
 +++ b/src/backend/render/effects/genie.rs
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,341 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! The genie: a window that minimizes pours into its dock icon through a
@@ -168,7 +203,10 @@ index 0000000..aff88e0
 +//! its parameters and [`genie_source`] runs it; `genie()` in `effect.frag`
 +//! is the same code in GLSL, on the same `extra` slots. Keep them in sync.
 +
-+use std::time::{Duration, Instant};
++use std::{
++    sync::atomic::{AtomicU64, Ordering},
++    time::{Duration, Instant},
++};
 +
 +use smithay::utils::{Physical, Point, Rectangle, Size};
 +
@@ -385,6 +423,14 @@ index 0000000..aff88e0
 +    /// Minimize only: the window left its layout, and is drawn by the
 +    /// shell at this render location (output-local physical pixels).
 +    detached: Option<Point<i32, Physical>>,
++    /// This genie's own id for its frozen image (minimize only).
++    image: u64,
++}
++
++/// A new id for a genie's frozen image.
++fn next_image_id() -> u64 {
++    static NEXT: AtomicU64 = AtomicU64::new(1);
++    NEXT.fetch_add(1, Ordering::Relaxed)
 +}
 +
 +impl Genie {
@@ -402,6 +448,7 @@ index 0000000..aff88e0
 +            direction: GenieDirection::Minimize,
 +            icon,
 +            detached: Some(location),
++            image: next_image_id(),
 +        }
 +    }
 +
@@ -427,6 +474,7 @@ index 0000000..aff88e0
 +            direction: GenieDirection::Restore,
 +            icon,
 +            detached: None,
++            image: 0,
 +        }
 +    }
 +
@@ -481,15 +529,15 @@ index 0000000..aff88e0
 +    /// A minimizing window pours away as it was when it started: the
 +    /// client may resize it meanwhile (a maximized window is unmaximized as
 +    /// it minimizes).
-+    fn freezes_image(&self) -> bool {
-+        self.direction == GenieDirection::Minimize
++    fn frozen_image(&self) -> Option<u64> {
++        (self.direction == GenieDirection::Minimize).then_some(self.image)
 +    }
 +}
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
-index 23f9d72..6e8b5ab 100644
+index 23f9d72..6665c80 100644
 --- a/src/backend/render/effects/mod.rs
 +++ b/src/backend/render/effects/mod.rs
-@@ -25,13 +25,14 @@ use std::{
+@@ -25,19 +25,20 @@ use std::{
  
  use smithay::{
      output::Output,
@@ -505,7 +553,14 @@ index 23f9d72..6e8b5ab 100644
  pub mod open;
  
  pub use element::{
-@@ -87,6 +88,27 @@ pub trait WindowEffect: Send + Sync {
+     ClosingImage, ClosingLayer, EFFECT_SHADER, EffectElement, EffectShader, EffectStates,
+     capture_closing, compile_effect_shader, drain_effect_states, drains_effect_states,
+-    prune_images, push_closing, push_effect,
++    has_frozen_image, prune_images, push_closing, push_effect, reuse_frozen,
+ };
+ 
+ /// The key an effect is registered under: the window's (or stack's)
+@@ -87,6 +88,29 @@ pub trait WindowEffect: Send + Sync {
      /// The app's icon rectangle at `now` (output-local physical pixels),
      /// or `None` when no dock reports one.
      fn set_icon(&mut self, _now: Instant, _icon: Option<Rectangle<f64, Physical>>) {}
@@ -523,17 +578,58 @@ index 23f9d72..6e8b5ab 100644
 +    fn detached_location(&self) -> Option<Point<i32, Physical>> {
 +        None
 +    }
-+    /// Whether the window's image is rendered once, at the effect's first
-+    /// frame, and drawn from that texture after (per GL context). For a
-+    /// window that is going away (minimizing), whose client may still
-+    /// resize it: it pours away as it was.
-+    fn freezes_image(&self) -> bool {
-+        false
++    /// `Some(id)` when the window's image is rendered once, at the effect's
++    /// first frame, and drawn from that texture after (per GL context).
++    /// `id` is unique to this effect, so a later effect never draws an
++    /// image an earlier one froze. For a window that is going away
++    /// (minimizing), whose client may still resize it: it pours away as it
++    /// was.
++    fn frozen_image(&self) -> Option<u64> {
++        None
 +    }
  }
  
  /// The inputs of `effect.frag` that an effect sets. Rectangles are
-@@ -1244,4 +1266,194 @@ mod tests {
+@@ -386,6 +410,38 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+                 .any(|(c, _)| &c.key == key && !c.effect.done(now))
+     }
+ 
++    /// A window minimizes or is restored: with the genie (`genie` builds
++    /// it from the fold of the minimize or restore it cuts short, if any;
++    /// `None` when this window gets none, a fullscreen one), it replaces
++    /// the window's effect. Otherwise (another style, or no genie) a
++    /// running genie of the window ends now, so it never draws over
++    /// upstream's animation or a window back in its layout; other effects
++    /// stay.
++    pub fn set_minimize_effect(
++        &mut self,
++        key: K,
++        style: genie::MinimizeStyle,
++        now: Instant,
++        genie: impl FnOnce(Option<f32>) -> Option<Box<dyn WindowEffect>>,
++    ) {
++        let fold = self
++            .running(&key, now)
++            .and_then(|effect| effect.minimize_fold(now));
++        let effect = if style == genie::MinimizeStyle::Genie {
++            genie(fold)
++        } else {
++            None
++        };
++        match effect {
++            Some(effect) => self.start(key, effect),
++            None => {
++                if fold.is_some() {
++                    self.cancel_running(&key);
++                }
++            }
++        }
++    }
++
+     /// Ends the effect running on the live window `key` (not a closing
+     /// one). Returns whether one ran.
+     pub fn cancel_running(&mut self, key: &K) -> bool {
+@@ -1244,4 +1300,252 @@ mod tests {
          assert_eq!(cell(2.0), 2.0 * BURN_NOISE_CELL);
          assert_eq!(cell(1.25), 1.25 * BURN_NOISE_CELL);
      }
@@ -727,9 +823,67 @@ index 23f9d72..6e8b5ab 100644
 +        // Nothing below the window.
 +        assert!(genie_source(&extra, (500.0, 1001.0)).is_none());
 +    }
++
++    #[test]
++    fn style_change_cancels_running_genie() {
++        let t0 = Instant::now();
++        let t1 = t0 + Duration::from_millis(150);
++        let key = Key::new(1);
++        let restore = |fold: Option<f32>| -> Option<Box<dyn WindowEffect>> {
++            Some(Box::new(Genie::restore(t1, GENIE, icon(), fold.unwrap_or(1.0))))
++        };
++        let minimize = |fold: Option<f32>| -> Option<Box<dyn WindowEffect>> {
++            Some(Box::new(Genie::minimize(t1, GENIE, icon(), (0, 0).into(), fold.unwrap_or(0.0))))
++        };
++        for style in [MinimizeStyle::Upstream, MinimizeStyle::Instant] {
++            // Minimized with the genie, restored with another style.
++            let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++            effects.start(key.clone(), Box::new(minimizing(t0, icon())));
++            effects.set_minimize_effect(key.clone(), style, t1, restore);
++            assert!(effects.running(&key, t1).is_none(), "{style:?}: minimize genie left running");
++
++            // Restored with the genie, minimized with another style.
++            effects.start(key.clone(), Box::new(Genie::restore(t0, GENIE, icon(), 1.0)));
++            effects.set_minimize_effect(key.clone(), style, t1, minimize);
++            assert!(effects.running(&key, t1).is_none(), "{style:?}: restore genie left running");
++
++            // Another effect (an open) is not a genie: it stays.
++            effects.start(key.clone(), Box::new(open(OpenEffect::Fade, t0, None)));
++            effects.set_minimize_effect(key.clone(), style, t1, minimize);
++            assert!(effects.running(&key, t1).is_some(), "{style:?}: open effect cut");
++        }
++
++        // With the genie it replaces the running one, from its fold.
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        effects.start(key.clone(), Box::new(minimizing(t0, icon())));
++        let fold = effects.running(&key, t1).unwrap().minimize_fold(t1).unwrap();
++        effects.set_minimize_effect(key.clone(), MinimizeStyle::Genie, t1, restore);
++        let now = effects.running(&key, t1).expect("restore genie runs");
++        assert!(now.detached_location().is_none(), "it is the restore");
++        assert!((now.minimize_fold(t1).unwrap() - fold).abs() < 1e-3);
++        // No genie for this window (fullscreen): a running one still ends.
++        effects.set_minimize_effect(key.clone(), MinimizeStyle::Genie, t1, |_| None);
++        assert!(effects.running(&key, t1).is_none());
++    }
++
++    #[test]
++    fn new_genie_does_not_reuse_old_frozen_image() {
++        let t0 = Instant::now();
++        let first = minimizing(t0, icon());
++        let second = minimizing(t0 + Duration::from_millis(300), icon());
++        let (a, b) = (first.frozen_image().unwrap(), second.frozen_image().unwrap());
++        assert_ne!(a, b, "each minimize has its own frozen image");
++        assert!(Genie::restore(t0, GENIE, icon(), 1.0).frozen_image().is_none());
++
++        let old = Rectangle::<i32, Physical>::new((10, 20).into(), (300, 200).into());
++        assert_eq!(reuse_frozen(Some((a, old)), Some(a)), Some(old), "same genie: reused");
++        assert_eq!(reuse_frozen(Some((a, old)), Some(b)), None, "a new genie renders again");
++        assert_eq!(reuse_frozen(Some((a, old)), None), None, "not for an unfrozen effect");
++        assert_eq!(reuse_frozen(None, Some(b)), None);
++    }
  }
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 4083e87..425fa4b 100644
+index 4083e87..a235508 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -17,7 +17,7 @@ use crate::{
@@ -815,7 +969,7 @@ index 4083e87..425fa4b 100644
                  workspace.render(
                      renderer,
                      last_active_seat,
-@@ -1666,3 +1708,57 @@ where
+@@ -1666,3 +1708,62 @@ where
  
      res.map(|res| (res, elements))
  }
@@ -849,6 +1003,11 @@ index 4083e87..425fa4b 100644
 +            continue;
 +        };
 +        let mut elements = Vec::new();
++        // Its image is frozen after the first frame: nothing to render.
++        if effects::has_frozen_image(renderer, &key, effect) {
++            effects::push_effect(renderer, output, &key, effect, now, elements, scale, push);
++            continue;
++        }
 +        let mut lower = Vec::new();
 +        mapped.push_render_elements(
 +            renderer,
@@ -1111,12 +1270,15 @@ index fce1a56..883ea5f 100644
                      .map(|desc| desc.node != node_id && desc.stack_window.is_none())
                      .unwrap_or(true)
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index c987d66..c2b45bf 100644
+index c987d66..707109a 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
-@@ -82,6 +82,7 @@ use crate::{
+@@ -80,8 +80,9 @@ use crate::{
+     backend::render::{
+         animations::spring::{Spring, SpringParams},
          effects::{
-             ClosingLayer, ClosingWindow, Effects,
+-            ClosingLayer, ClosingWindow, Effects,
++            ClosingLayer, ClosingWindow, Effects, WindowEffect,
              close::{CloseKind, MAX_CLOSING, burn_seed, close_effect, wants_close_effect},
 +            genie::{GENIE_DURATION, Genie, MinimizeStyle, genie_icon, minimize_style},
              open::{MapKind, open_effect, same_app_icon, wants_open_effect},
@@ -1173,15 +1335,11 @@ index c987d66..c2b45bf 100644
          if let Some((set, mapped)) = self.workspaces.sets.values_mut().find_map(|set| {
              let mapped = set
                  .sticky_layer
-@@ -4791,8 +4800,16 @@ impl Shell {
+@@ -4791,8 +4800,12 @@ impl Shell {
                  .cloned();
              mapped.map(|m| (set, m))
          }) {
-+            let genie = set
-+                .sticky_layer
-+                .element_geometry(&mapped)
-+                .filter(|_| style == MinimizeStyle::Genie)
-+                .map(|geometry| minimize_genie(&self.effects, &mapped, &set.output, geometry, now));
++            let geometry = set.sticky_layer.element_geometry(&mapped);
              let to = minimize_rectangle(&set.output, &mapped.active_window());
              let geo = set.sticky_layer.unmap(&mapped, Some(to)).unwrap();
 +            if style != MinimizeStyle::Upstream {
@@ -1190,37 +1348,35 @@ index c987d66..c2b45bf 100644
              set.minimized_windows.push(MinimizedWindow::Floating {
                  window: mapped.clone(),
                  previous: FloatingRestoreData {
-@@ -4802,6 +4819,9 @@ impl Shell {
+@@ -4802,6 +4815,12 @@ impl Shell {
                      was_snapped: None,
                  },
              });
-+            if let Some(genie) = genie {
-+                self.effects.start(mapped.key(), Box::new(genie));
-+            }
++            let config = self.effects.config().clone();
++            self.effects
++                .set_minimize_effect(mapped.key(), style, now, |fold| {
++                    let geometry = geometry?;
++                    Some(minimize_genie(&config, &mapped, &set.output, geometry, now, fold))
++                });
          } else if let Some((workspace, window)) =
              self.workspaces.sets.values_mut().find_map(|set| {
                  set.workspaces.iter_mut().find_map(|workspace| {
-@@ -4814,9 +4834,34 @@ impl Shell {
+@@ -4814,9 +4833,35 @@ impl Shell {
                  })
              })
          {
-+            // Fullscreen windows keep upstream's animation.
-+            let genie = workspace
++            // Fullscreen windows keep upstream's animation (no genie).
++            let target = workspace
 +                .mapped()
 +                .find(|m| m.windows().any(|(s, _)| &s == surface))
-+                .filter(|_| {
-+                    style == MinimizeStyle::Genie
-+                        && !workspace
-+                            .get_fullscreen_surfaces()
-+                            .any(|f| &f.surface == surface)
-+                })
-+                .and_then(|mapped| {
-+                    let geometry = workspace.element_geometry(mapped)?;
-+                    Some((
-+                        mapped.key(),
-+                        minimize_genie(&self.effects, mapped, workspace.output(), geometry, now),
-+                    ))
-+                });
++                .cloned();
++            let fullscreen = workspace
++                .get_fullscreen_surfaces()
++                .any(|f| &f.surface == surface);
++            let geometry = target
++                .as_ref()
++                .filter(|_| !fullscreen)
++                .and_then(|mapped| workspace.element_geometry(mapped));
              let to = minimize_rectangle(workspace.output(), &window);
              if let Some(minimized) = workspace.minimize(surface, to) {
 +                if style != MinimizeStyle::Upstream
@@ -1229,13 +1385,19 @@ index c987d66..c2b45bf 100644
 +                    workspace.floating_layer.cancel_animation(mapped);
 +                }
                  workspace.minimized_windows.push(minimized);
-+                if let Some((key, genie)) = genie {
-+                    self.effects.start(key, Box::new(genie));
++                if let Some(mapped) = target {
++                    let config = self.effects.config().clone();
++                    let output = workspace.output();
++                    self.effects
++                        .set_minimize_effect(mapped.key(), style, now, |fold| {
++                            let geometry = geometry?;
++                            Some(minimize_genie(&config, &mapped, output, geometry, now, fold))
++                        });
 +                }
              }
          }
      }
-@@ -4847,7 +4892,16 @@ impl Shell {
+@@ -4847,7 +4892,18 @@ impl Shell {
                  window.set_active(surface);
              }
              set.sticky_layer
@@ -1246,14 +1408,16 @@ index c987d66..c2b45bf 100644
 +            if style != MinimizeStyle::Upstream {
 +                set.sticky_layer.cancel_animation(&window);
 +            }
-+            if style == MinimizeStyle::Genie {
-+                let genie = restore_genie(&self.effects, &window, &set.output, Instant::now());
-+                self.effects.start(window.key(), Box::new(genie));
-+            }
++            let config = self.effects.config().clone();
++            let now = Instant::now();
++            self.effects
++                .set_minimize_effect(window.key(), style, now, |fold| {
++                    Some(restore_genie(&config, &window, &set.output, now, fold))
++                });
          } else {
              let Some((workspace, window)) = self.workspaces.spaces_mut().find_map(|w| {
                  w.minimized_windows
-@@ -4863,7 +4917,20 @@ impl Shell {
+@@ -4863,7 +4919,24 @@ impl Shell {
                  window.mapped().unwrap().set_active(surface);
              }
              let from = minimize_rectangle(workspace.output(), &window.active_window());
@@ -1263,19 +1427,23 @@ index c987d66..c2b45bf 100644
 +            let style = minimize_style(self.effects.config());
 +            let restored = window.mapped().cloned();
 +            let unminimized = workspace.unminimize(window, from, seat);
-+            if let Some(mapped) = restored.filter(|_| style != MinimizeStyle::Upstream) {
-+                workspace.floating_layer.cancel_animation(&mapped);
-+                if style == MinimizeStyle::Genie {
-+                    let genie =
-+                        restore_genie(&self.effects, &mapped, workspace.output(), Instant::now());
-+                    self.effects.start(mapped.key(), Box::new(genie));
++            if let Some(mapped) = restored {
++                if style != MinimizeStyle::Upstream {
++                    workspace.floating_layer.cancel_animation(&mapped);
 +                }
++                let config = self.effects.config().clone();
++                let now = Instant::now();
++                let output = workspace.output();
++                self.effects
++                    .set_minimize_effect(mapped.key(), style, now, |fold| {
++                        Some(restore_genie(&config, &mapped, output, now, fold))
++                    });
 +            }
 +            if let Some((surface, restore, _)) = unminimized {
                  toplevel_leave_output(&surface, &workspace.output);
                  toplevel_leave_workspace(&surface, &workspace.handle);
                  self.remap_unfullscreened_window(surface, restore, loop_handle);
-@@ -5684,6 +5751,55 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
+@@ -5684,6 +5757,54 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
          .map(|icon| icon.as_logical().to_f64().to_physical(scale))
  }
  
@@ -1288,44 +1456,43 @@ index c987d66..c2b45bf 100644
 +}
 +
 +/// Isotope: the genie of `mapped`, which minimizes from `geometry` (where
-+/// its layout draws it) on `output`; from the fold of a restore genie it
-+/// may cut short.
++/// its layout draws it) on `output`; from `fold`, that of a restore genie
++/// it cuts short.
 +fn minimize_genie(
-+    effects: &Effects,
++    config: &crate::config::effects::EffectsConfig,
 +    mapped: &CosmicMapped,
 +    output: &Output,
 +    geometry: Rectangle<i32, Local>,
 +    now: Instant,
-+) -> Genie {
++    fold: Option<f32>,
++) -> Box<dyn WindowEffect> {
 +    let scale = output.current_scale().fractional_scale();
 +    let location = geometry.loc.as_logical().to_physical_precise_round(scale)
 +        - mapped.geometry().loc.to_physical_precise_round(scale);
-+    let fold = effects
-+        .running(&mapped.key(), now)
-+        .and_then(|effect| effect.minimize_fold(now))
-+        .unwrap_or(0.0);
-+    Genie::minimize(
++    Box::new(Genie::minimize(
 +        now,
-+        effects.config().duration(GENIE_DURATION),
++        config.duration(GENIE_DURATION),
 +        genie_target(output, &mapped.active_window()),
 +        location,
-+        fold,
-+    )
++        fold.unwrap_or(0.0),
++    ))
 +}
 +
-+/// Isotope: the genie of `mapped`, restored on `output`; from the fold of a
-+/// minimize genie it may cut short.
-+fn restore_genie(effects: &Effects, mapped: &CosmicMapped, output: &Output, now: Instant) -> Genie {
-+    let fold = effects
-+        .running(&mapped.key(), now)
-+        .and_then(|effect| effect.minimize_fold(now))
-+        .unwrap_or(1.0);
-+    Genie::restore(
++/// Isotope: the genie of `mapped`, restored on `output`; from `fold`, that
++/// of a minimize genie it cuts short.
++fn restore_genie(
++    config: &crate::config::effects::EffectsConfig,
++    mapped: &CosmicMapped,
++    output: &Output,
++    now: Instant,
++    fold: Option<f32>,
++) -> Box<dyn WindowEffect> {
++    Box::new(Genie::restore(
 +        now,
-+        effects.config().duration(GENIE_DURATION),
++        config.duration(GENIE_DURATION),
 +        genie_target(output, &mapped.active_window()),
-+        fold,
-+    )
++        fold.unwrap_or(1.0),
++    ))
 +}
 +
  /// Isotope: renders `mapped` (its surfaces, decorations and shadow, as the
