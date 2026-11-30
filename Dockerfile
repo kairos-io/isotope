@@ -6892,6 +6892,8 @@ RUN go mod download
 COPY pkg/installer/ pkg/installer/
 COPY pkg/guikit/ pkg/guikit/
 COPY pkg/cosmictheme/ pkg/cosmictheme/
+COPY pkg/cosmiclayout/ pkg/cosmiclayout/
+COPY pkg/cosmicconfig/ pkg/cosmicconfig/
 COPY pkg/i18n/ pkg/i18n/
 COPY cmd/isotope-welcome/ cmd/isotope-welcome/
 # The tests read the app list and the shortcut sheets from the rootfs trees.

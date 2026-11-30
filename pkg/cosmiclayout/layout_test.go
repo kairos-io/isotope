@@ -1,10 +1,11 @@
-package main
+package cosmiclayout
 
 import (
 	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -225,4 +226,33 @@ func TestApplyOtherLayoutStillCopies(t *testing.T) {
 	if fixtureLayout(t, "bottom-panel").IsSystem() {
 		t.Error("bottom-panel reported as the system layout")
 	}
+}
+
+// fakeRunner records the commands it is given; a command whose line contains
+// a key of fail exits 1.
+type fakeRunner struct {
+	fail  []string
+	calls []string
+}
+
+func (f *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	l := strings.Join(append([]string{name}, args...), " ")
+	f.calls = append(f.calls, l)
+	for _, s := range f.fail {
+		if strings.Contains(l, s) {
+			return nil, &exec.ExitError{}
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeRunner) called() []string { return append([]string(nil), f.calls...) }
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

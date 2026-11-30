@@ -1,4 +1,7 @@
-package main
+// Package cosmiclayout reads and applies the COSMIC panel layouts the image
+// ships, the ones cosmic-initial-setup offers. It is pure Go, so both Isotope
+// Welcome and Isotope System use it.
+package cosmiclayout
 
 import (
 	"bytes"
@@ -15,9 +18,16 @@ import (
 	"time"
 )
 
-// CosmicLayoutsDir is where the image ships the panel layouts of
+// Dir is where the image ships the panel layouts of
 // cosmic-initial-setup (src/page/layout.rs:68).
-const CosmicLayoutsDir = "/usr/share/cosmic-layouts"
+const Dir = "/usr/share/cosmic-layouts"
+
+// Runner is the one exec seam ApplyLayout needs. Isotope Welcome's Runner
+// satisfies it.
+type Runner interface {
+	// Run runs name to the end and returns its standard output.
+	Run(ctx context.Context, name string, args ...string) ([]byte, error)
+}
 
 // Layout is one panel layout: a directory with a layout.kdl (id and
 // names), an icon.png and one directory per cosmic-config id to install
