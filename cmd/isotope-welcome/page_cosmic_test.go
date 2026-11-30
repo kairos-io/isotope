@@ -61,7 +61,7 @@ func TestLayoutPageContinueAppliesAndRestartsPanel(t *testing.T) {
 func TestLayoutPageUnchangedChoiceLeavesThePanel(t *testing.T) {
 	r := &fakeRunner{}
 	u, p := layoutUI(t, r)
-	cosmiclayout.cosmiclayout.ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel"))
+	cosmiclayout.ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel"))
 	p.current, p.selected = "bottom-panel", "bottom-panel"
 	p.Continue()
 	if len(r.called()) != 0 || u.flow.Current() != PWorkflow {

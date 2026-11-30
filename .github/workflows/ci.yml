@@ -114,8 +114,8 @@ jobs:
         env:
           ISOTOPE_REQUIRE_MKSQUASHFS: "1"
         run: |
-          go vet ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/...
-          go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/...
+          go vet ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
+          go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
 
       - name: install-ui tests
         run: |
@@ -144,7 +144,7 @@ jobs:
       # theme reader it maps (pkg/cosmictheme): pure Go, no GPU.
       - name: guikit tests
         run: |
-          test -z "$(gofmt -l pkg/guikit pkg/cosmictheme)"
+          test -z "$(gofmt -l pkg/guikit pkg/cosmictheme pkg/cosmicconfig pkg/cosmiclayout)"
           go vet ./pkg/guikit/... ./pkg/cosmictheme/... && go test ./pkg/guikit/... ./pkg/cosmictheme/...
 
       - name: install-gui tests
