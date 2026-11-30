@@ -28,7 +28,10 @@ watches Isotope's window effect settings, the cosmic-config context
 `cosmic-comp/0002-isotope-effect-framework.patch` (the window effect
 framework: a window with a running effect is drawn from an offscreen
 texture through one effect shader; and the first effect, a new window that
-grows from its dock icon or fades in; it applies after 0001).
+grows from its dock icon or fades in; it applies after 0001) and
+`cosmic-comp/0003-isotope-close-effects.patch` (a closing window is captured
+to a texture before its surface goes and shrinks and fades, fades, or burns
+away from the bottom up; it applies after 0002).
 
 The cosmic-comp patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,
