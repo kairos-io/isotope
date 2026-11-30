@@ -1,4 +1,4 @@
-From 77135a58ffbfd334b3f9d7d9dcb9b7bb01eba3a2 Mon Sep 17 00:00:00 2001
+From 60352d6868fa255d602d608d579054a6688de3fe Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 22:23:01 +0000
 Subject: [PATCH] Isotope: window effects, and an open effect
@@ -53,11 +53,11 @@ Made against cosmic-comp epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- src/backend/kms/surface/mod.rs              |  32 +-
- src/backend/render/effects/element.rs       | 386 +++++++++++
- src/backend/render/effects/mod.rs           | 679 ++++++++++++++++++++
- src/backend/render/effects/open.rs          | 205 ++++++
- src/backend/render/mod.rs                   |  18 +-
+ src/backend/kms/surface/mod.rs              |  31 +-
+ src/backend/render/effects/element.rs       | 393 ++++++++++
+ src/backend/render/effects/mod.rs           | 789 ++++++++++++++++++++
+ src/backend/render/effects/open.rs          | 205 +++++
+ src/backend/render/mod.rs                   |  29 +-
  src/backend/render/shaders/effect.frag      |  85 +++
  src/backend/winit.rs                        |   8 +-
  src/backend/x11.rs                          |   8 +-
@@ -70,14 +70,14 @@ Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
  src/shell/mod.rs                            | 103 ++-
  src/shell/workspace.rs                      |   5 +-
  src/wayland/handlers/toplevel_management.rs |  31 +-
- 17 files changed, 1693 insertions(+), 37 deletions(-)
+ 17 files changed, 1820 insertions(+), 37 deletions(-)
  create mode 100644 src/backend/render/effects/element.rs
  create mode 100644 src/backend/render/effects/mod.rs
  create mode 100644 src/backend/render/effects/open.rs
  create mode 100644 src/backend/render/shaders/effect.frag
 
 diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
-index cbc8938..684ea97 100644
+index cbc8938..06cc22b 100644
 --- a/src/backend/kms/surface/mod.rs
 +++ b/src/backend/kms/surface/mod.rs
 @@ -3,7 +3,7 @@
@@ -130,7 +130,7 @@ index cbc8938..684ea97 100644
              if let Some((_, workspace)) = shell.workspaces.active(output) {
                  let seat = shell.seats.last_active();
                  if let Some(fullscreen_surface) = workspace.get_fullscreen(seat) {
-@@ -1311,7 +1319,21 @@ impl SurfaceThreadState {
+@@ -1311,7 +1319,20 @@ impl SurfaceThreadState {
          self.timings.draw_done(&self.clock);
  
          match res {
@@ -139,10 +139,9 @@ index cbc8938..684ea97 100644
 +                // Isotope: the surfaces drawn inside window effects, for the
 +                // frame callbacks, presentation feedback and preferred scale.
 +                let mut effect_states = RenderElementStates::default();
-+                effects::drain_effect_states(
-+                    self.mirroring.as_ref().unwrap_or(&self.output),
-+                    &mut effect_states,
-+                );
++                if effects::drains_effect_states(self.mirroring.is_some()) {
++                    effects::drain_effect_states(&self.output, &mut effect_states);
++                }
 +                for (id, state) in effect_states.states {
 +                    if let Some(states) = pre_postprocess_data.states.as_mut() {
 +                        states.states.entry(id.clone()).or_insert(state);
@@ -155,10 +154,10 @@ index cbc8938..684ea97 100644
                  let feedback = if !frame_result.is_empty && self.mirroring.is_none() {
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
 new file mode 100644
-index 0000000..fd3eee0
+index 0000000..1cddd0a
 --- /dev/null
 +++ b/src/backend/render/effects/element.rs
-@@ -0,0 +1,386 @@
+@@ -0,0 +1,393 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! The drawing side of the window effects: a window's elements go to an
@@ -337,6 +336,13 @@ index 0000000..fd3eee0
 +            states.states.entry(id).or_insert(state);
 +        }
 +    }
++}
++
++/// Whether a surface's frame takes the effect states of its output: not a
++/// mirror's, which renders the source output's elements on another thread;
++/// the source surface's next frame takes what the mirror collected too.
++pub fn drains_effect_states(mirroring: bool) -> bool {
++    !mirroring
 +}
 +
 +/// Merges the effect states collected for `output` into its frame's
@@ -547,10 +553,10 @@ index 0000000..fd3eee0
 +}
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
 new file mode 100644
-index 0000000..9225f05
+index 0000000..f37f55e
 --- /dev/null
 +++ b/src/backend/render/effects/mod.rs
-@@ -0,0 +1,679 @@
+@@ -0,0 +1,789 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Isotope's window effects.
@@ -585,7 +591,7 @@ index 0000000..9225f05
 +
 +pub use element::{
 +    EFFECT_SHADER, EffectElement, EffectShader, EffectStates, compile_effect_shader,
-+    drain_effect_states, prune_images, push_effect,
++    drain_effect_states, drains_effect_states, prune_images, push_effect,
 +};
 +
 +/// The key an effect is registered under: the window's (or stack's)
@@ -616,10 +622,13 @@ index 0000000..9225f05
 +    /// space as `geo`. The shader runs for every pixel of it, so it must
 +    /// hold everything the effect shows, and should hold little else.
 +    fn bounds(&self, p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical>;
-+    /// Advances the effect's own state (springs, physics). Called once per
-+    /// main-loop iteration by [`Effects::retain_running`]; most effects are
-+    /// pure functions of time and need nothing here.
-+    fn tick(&mut self, _now: Instant) {}
++    /// Advances the effect's own state (springs, physics) by `dt`, the
++    /// time since this effect's previous tick (zero at the first). Called
++    /// once per main-loop iteration by [`Effects::retain_running`]; an
++    /// iteration skipped while a render thread held the effect is caught up
++    /// by the next `dt`, so integrate by `dt`. Most effects are pure
++    /// functions of time and need nothing here.
++    fn tick(&mut self, _dt: Duration, _now: Instant) {}
 +    /// Called from the render path each time the effect was drawn into a
 +    /// frame (from any thread: use atomics).
 +    fn drawn(&self, _now: Instant) {}
@@ -697,10 +706,11 @@ index 0000000..9225f05
 +    1.0 - (1.0 - p.clamp(0.0, 1.0)).powi(3)
 +}
 +
-+/// The running effects at one moment, for a render path that cannot hold
-+/// the shell's lock (the move grab). Holding it only delays the effects'
-+/// own state changes ([`WindowEffect::tick`], [`WindowEffect::set_icon`])
-+/// to the next main-loop iteration.
++/// Some running effects at one moment, for a render path that cannot hold
++/// the shell's lock (the move grab: only the grabbed window's). Holding it
++/// only delays those effects' own state changes ([`WindowEffect::tick`],
++/// [`WindowEffect::set_icon`]) to the next main-loop iteration, which
++/// catches up.
 +pub struct EffectSnapshot<K = WindowKey> {
 +    running: Vec<(K, Arc<dyn WindowEffect>)>,
 +}
@@ -724,9 +734,24 @@ index 0000000..9225f05
 +/// snapshot can draw them without the shell's lock; the registry changes
 +/// an effect only while no snapshot holds it.
 +pub struct Effects<K = WindowKey> {
-+    by_window: HashMap<K, Arc<dyn WindowEffect>>,
-+    closing: Vec<ClosingWindow<K>>,
++    by_window: HashMap<K, Running>,
++    /// The closing windows, with their last tick.
++    closing: Vec<(ClosingWindow<K>, Option<Instant>)>,
 +    config: EffectsConfig,
++}
++
++/// A window's effect, with its last tick.
++struct Running {
++    effect: Arc<dyn WindowEffect>,
++    ticked: Option<Instant>,
++}
++
++/// The time since `ticked` (zero the first time), and `ticked` moved to
++/// `now`.
++fn tick_dt(ticked: &mut Option<Instant>, now: Instant) -> Duration {
++    let dt = ticked.map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
++    *ticked = Some(now);
++    dt
 +}
 +
 +impl<K: Eq + Hash + IsAlive> Effects<K> {
@@ -754,7 +779,13 @@ index 0000000..9225f05
 +
 +    /// Starts `effect` on the window `key`, replacing the one it ran.
 +    pub fn start(&mut self, key: K, effect: Box<dyn WindowEffect>) {
-+        self.by_window.insert(key, Arc::from(effect));
++        self.by_window.insert(
++            key,
++            Running {
++                effect: Arc::from(effect),
++                ticked: None,
++            },
++        );
 +    }
 +
 +    /// The windows whose effect waits for the app's icon rectangle.
@@ -764,7 +795,7 @@ index 0000000..9225f05
 +    {
 +        self.by_window
 +            .iter()
-+            .filter(|(_, effect)| effect.wants_icon())
++            .filter(|(_, running)| running.effect.wants_icon())
 +            .map(|(key, _)| key.clone())
 +            .collect()
 +    }
@@ -777,7 +808,11 @@ index 0000000..9225f05
 +        now: Instant,
 +        icon: Option<Rectangle<f64, Physical>>,
 +    ) -> bool {
-+        match self.by_window.get_mut(key).map(Arc::get_mut) {
++        match self
++            .by_window
++            .get_mut(key)
++            .map(|running| Arc::get_mut(&mut running.effect))
++        {
 +            Some(Some(effect)) => {
 +                effect.set_icon(now, icon);
 +                true
@@ -787,17 +822,23 @@ index 0000000..9225f05
 +        }
 +    }
 +
-+    /// The effects running at `now`; empty (no allocation) when none runs.
-+    pub fn snapshot(&self, now: Instant) -> EffectSnapshot<K>
++    /// The effects of `keys` running at `now`; empty (no allocation) when
++    /// none of them runs.
++    pub fn snapshot_of<'a>(
++        &self,
++        keys: impl IntoIterator<Item = &'a K>,
++        now: Instant,
++    ) -> EffectSnapshot<K>
 +    where
-+        K: Clone,
++        K: Clone + 'a,
 +    {
 +        EffectSnapshot {
-+            running: self
-+                .by_window
-+                .iter()
-+                .filter(|(_, effect)| !effect.done(now))
-+                .map(|(key, effect)| (key.clone(), effect.clone()))
++            running: keys
++                .into_iter()
++                .filter_map(|key| {
++                    let running = self.by_window.get(key)?;
++                    (!running.effect.done(now)).then(|| (key.clone(), running.effect.clone()))
++                })
 +                .collect(),
 +        }
 +    }
@@ -805,7 +846,7 @@ index 0000000..9225f05
 +    /// Ends the effect on `key` now. Returns whether one ran.
 +    pub fn cancel(&mut self, key: &K) -> bool {
 +        let closing = self.closing.len();
-+        self.closing.retain(|c| &c.key != key);
++        self.closing.retain(|(c, _)| &c.key != key);
 +        self.by_window.remove(key).is_some() || self.closing.len() != closing
 +    }
 +
@@ -819,14 +860,16 @@ index 0000000..9225f05
 +    pub fn running(&self, key: &K, now: Instant) -> Option<&dyn WindowEffect> {
 +        self.by_window
 +            .get(key)
-+            .map(|effect| effect.as_ref())
++            .map(|running| running.effect.as_ref())
 +            .filter(|effect| !effect.done(now))
 +    }
 +
 +    /// Whether any effect still runs at `now`.
 +    pub fn active(&self, now: Instant) -> bool {
-+        self.by_window.values().any(|effect| !effect.done(now))
-+            || self.closing.iter().any(|c| !c.effect.done(now))
++        self.by_window
++            .values()
++            .any(|running| !running.effect.done(now))
++            || self.closing.iter().any(|(c, _)| !c.effect.done(now))
 +    }
 +
 +    /// Ticks the running effects and drops the done ones and those of
@@ -834,13 +877,17 @@ index 0000000..9225f05
 +    /// can draw one more frame without them.
 +    pub fn retain_running(&mut self, now: Instant) -> bool {
 +        let before = self.len();
-+        self.by_window.retain(|key, effect| key.alive() && !effect.done(now));
-+        self.closing.retain(|c| !c.effect.done(now));
-+        for effect in self.by_window.values_mut().filter_map(Arc::get_mut) {
-+            effect.tick(now);
++        self.by_window
++            .retain(|key, running| key.alive() && !running.effect.done(now));
++        self.closing.retain(|(c, _)| !c.effect.done(now));
++        for running in self.by_window.values_mut() {
++            // Held by a snapshot: skip; the next tick's dt covers this one.
++            if let Some(effect) = Arc::get_mut(&mut running.effect) {
++                effect.tick(tick_dt(&mut running.ticked, now), now);
++            }
 +        }
-+        for c in &mut self.closing {
-+            c.effect.tick(now);
++        for (c, ticked) in &mut self.closing {
++            c.effect.tick(tick_dt(ticked, now), now);
 +        }
 +        self.len() != before
 +    }
@@ -849,7 +896,7 @@ index 0000000..9225f05
 +    pub fn keys(&self) -> impl Iterator<Item = &K> {
 +        self.by_window
 +            .keys()
-+            .chain(self.closing.iter().map(|c| &c.key))
++            .chain(self.closing.iter().map(|(c, _)| &c.key))
 +    }
 +
 +    pub fn is_empty(&self) -> bool {
@@ -1166,7 +1213,7 @@ index 0000000..9225f05
 +        assert!(effects.active(t0 + OPEN * 2), "a pending effect keeps frames coming");
 +        assert_eq!(effects.waiting_for_icon(), vec![Key::new(1)]);
 +        // A snapshot holds the effects; the registry still drives them.
-+        let snapshot = effects.snapshot(t0);
++        let snapshot = effects.snapshot_of([&Key::new(1)], t0);
 +        assert!(snapshot.get(&Key::new(1)).is_some());
 +        assert!(snapshot.get(&Key::new(3)).is_none());
 +        snapshot.get(&Key::new(1)).unwrap().drawn(t0);
@@ -1202,6 +1249,75 @@ index 0000000..9225f05
 +        let mut next = RenderElementStates::default();
 +        collector.drain_into(&mut next);
 +        assert!(next.states.is_empty());
++    }
++
++    /// An effect that adds up the time its ticks were given.
++    struct Springy(Arc<std::sync::Mutex<Duration>>);
++
++    impl WindowEffect for Springy {
++        fn progress(&self, _now: Instant) -> f32 {
++            0.5
++        }
++        fn done(&self, _now: Instant) -> bool {
++            false
++        }
++        fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms {
++            EffectUniforms {
++                kind: KIND_WOBBLY,
++                progress: p,
++                from: rect(geo),
++                to: rect(geo),
++                extra: [0.0; 16],
++            }
++        }
++        fn bounds(&self, _p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
++            geo
++        }
++        fn tick(&mut self, dt: Duration, _now: Instant) {
++            *self.0.lock().unwrap() += dt;
++        }
++    }
++
++    #[test]
++    fn tick_after_skip_catches_up() {
++        let t0 = Instant::now();
++        let ms = Duration::from_millis;
++        let total = Arc::new(std::sync::Mutex::new(Duration::ZERO));
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        effects.start(Key::new(1), Box::new(Springy(total.clone())));
++        effects.retain_running(t0);
++        assert_eq!(*total.lock().unwrap(), Duration::ZERO, "the first tick starts the count");
++        effects.retain_running(t0 + ms(16));
++        assert_eq!(*total.lock().unwrap(), ms(16));
++        // A render thread holds the effect: this iteration's tick is skipped...
++        let snapshot = effects.snapshot_of([&Key::new(1)], t0);
++        effects.retain_running(t0 + ms(32));
++        assert_eq!(*total.lock().unwrap(), ms(16));
++        drop(snapshot);
++        // ...and the next one gets the whole time since the last tick.
++        effects.retain_running(t0 + ms(48));
++        assert_eq!(*total.lock().unwrap(), ms(48));
++    }
++
++    #[test]
++    fn snapshot_holds_only_the_asked_windows() {
++        let t0 = Instant::now();
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        effects.start(Key::new(1), Box::new(open(OpenEffect::Fade, t0, None)));
++        effects.start(Key::new(2), Box::new(open(OpenEffect::Fade, t0, None)));
++        let snapshot = effects.snapshot_of([&Key::new(2), &Key::new(9)], t0);
++        assert!(snapshot.get(&Key::new(1)).is_none());
++        assert!(snapshot.get(&Key::new(2)).is_some());
++        // The window not in the snapshot still gets its state changes.
++        assert!(effects.set_icon(&Key::new(1), t0, None));
++        assert!(!effects.set_icon(&Key::new(2), t0, None));
++        assert!(effects.snapshot_of(std::iter::empty(), t0).get(&Key::new(2)).is_none());
++    }
++
++    #[test]
++    fn only_the_source_surface_drains_effect_states() {
++        assert!(element::drains_effect_states(false));
++        assert!(!element::drains_effect_states(true), "a mirror leaves them to the source");
 +    }
 +
 +    #[test]
@@ -1442,7 +1558,7 @@ index 0000000..7a938f2
 +    }
 +}
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
-index 9ad6158..aab3fb9 100644
+index 9ad6158..d1bf3f2 100644
 --- a/src/backend/render/mod.rs
 +++ b/src/backend/render/mod.rs
 @@ -17,6 +17,7 @@ use crate::{
@@ -1487,16 +1603,27 @@ index 9ad6158..aab3fb9 100644
                  push(CosmicElement::MoveGrab(RescaleRenderElement::from_element(
                      elem,
                      focal_point
-@@ -744,6 +749,8 @@ where
+@@ -744,6 +749,19 @@ where
      let theme = shell_ref.theme().clone();
      let blur_strength = (theme.cosmic().frosted as u8 + 1) as usize;
      let scale = output.current_scale().fractional_scale();
-+    // Isotope: the window effects, for the move grab's window.
-+    let effect_snapshot = shell_ref.effects.snapshot(Instant::now());
++    // Isotope: the effects of the windows being moved, for the move grab.
++    let grabbed = if shell_ref.effects.is_empty() {
++        Vec::new()
++    } else {
++        seats
++            .iter()
++            .filter_map(|seat| {
++                let grab = seat.user_data().get::<SeatMoveGrabState>()?.lock().unwrap();
++                grab.as_ref().map(|grab| grab.element().key())
++            })
++            .collect::<Vec<_>>()
++    };
++    let effect_snapshot = shell_ref.effects.snapshot_of(&grabbed, Instant::now());
      // we don't want to hold a shell lock across `cursor_elements`,
      // that is prone to deadlock with the main-thread on some grabs.
      std::mem::drop(shell_ref);
-@@ -759,8 +766,10 @@ where
+@@ -759,8 +777,10 @@ where
          cursor_mode,
          element_filter == ElementFilter::ExcludeWorkspaceOverview,
          scanout_node,
@@ -1507,7 +1634,7 @@ index 9ad6158..aab3fb9 100644
  
      let shell = shell.read();
      let overview = shell.overview_mode();
-@@ -833,6 +842,7 @@ where
+@@ -833,6 +853,7 @@ where
          )
      };
  
@@ -1515,7 +1642,7 @@ index 9ad6158..aab3fb9 100644
      render_input_order::<()>(&shell, output, previous, current, element_filter, |stage| {
          match stage {
              Stage::ZoomUI => {
-@@ -1023,6 +1033,7 @@ where
+@@ -1023,6 +1044,7 @@ where
                      alpha,
                      theme.cosmic(),
                      scanout_node,
@@ -1523,7 +1650,7 @@ index 9ad6158..aab3fb9 100644
                      &mut |elem| {
                          if let Some(elem) = crop_to_output(elem.into()) {
                              elements.push(elem.into())
-@@ -1061,6 +1072,7 @@ where
+@@ -1061,6 +1083,7 @@ where
                      active_hint,
                      theme.cosmic(),
                      scanout_node,
@@ -1531,7 +1658,7 @@ index 9ad6158..aab3fb9 100644
                      &mut |elem| {
                          if let Some(elem) = crop_to_output(elem) {
                              elements.push(CosmicElement::Workspace(
-@@ -1079,6 +1091,10 @@ where
+@@ -1079,6 +1102,10 @@ where
          ControlFlow::Continue(())
      })?;
  
