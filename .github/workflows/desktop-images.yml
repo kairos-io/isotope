@@ -473,6 +473,14 @@ jobs:
         shell: bash
         run: test/firmware/check-firmware.sh "${DESKTOP}-desktop:dev"
 
+      # COSMIC window effects: the default settings files, and on COSMIC the
+      # compositor and the dock applet that read them; none on the other
+      # desktops.
+      - name: Check COSMIC window effects
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/cosmic/check-effects.sh "${DESKTOP}-desktop:dev"
+
       # Apps: the daily user timer of automatic app updates and its link,
       # `isotope apps`, the Isotope menu's Install apps entry.
       - name: Check apps

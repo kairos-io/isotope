@@ -354,6 +354,12 @@ jobs:
       - name: Firmware update files
         run: test/firmware/check-firmware.sh --repo
 
+      # COSMIC window effects: the default settings files of the
+      # io.kairos.Isotope.Effects context. The images are checked in
+      # desktop-images.yml and release.yml.
+      - name: COSMIC window effect defaults
+        run: test/cosmic/check-effects.sh --repo
+
       # Apps: the user timer and service of automatic app updates, the link
       # that enables them, the menu entry, the Go stages, the agent's
       # removals. The images are checked in desktop-images.yml and
