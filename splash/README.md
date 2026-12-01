@@ -16,21 +16,46 @@ both halves of the boot:
 
 ## The animation
 
-"One light": the core of the Sengu mark is the only light on the screen.
-It lights first, the hexagon shell takes the light on its inner faces, then
-the sixth side lifts off and two soft shafts of light leave past its ends.
-Under the mark the sengu wordmark (Urbanist SemiBold) fades in, with the
-Kairos credit at the foot. While a disk passphrase is asked the side stays
-seated, and the light gets out once the disk is open. The mark is the brand
-yellow of `theme/palette.toml` (`brand`, `brand_glow`, `brand_deep`), which
-never follows the desktop theme.
+The splash draws the Sengu mark as the boot goes: two slots under a line, one
+filled. The line is drawn first, from the left. The two slots come up under
+it, and the amber starts to rise in the first one. Under the mark the sengu
+wordmark (Urbanist SemiBold) fades in. Then the first slot fills to the top,
+and the version and the Kairos credit come in. While a disk passphrase is
+asked the slot stays a third full, and it fills once the disk is open. The
+mark is the brand amber and cream of `theme/palette.toml` (`brand`,
+`brand_glow`), which never follow the desktop theme.
+
+### The first boot after an update
+
+With `sengu.upgraded` on the kernel command line the splash tells the update
+instead. The old system comes up full in the first slot. It goes to the right,
+its amber drains, and it becomes the open slot: the system that is kept. The
+new system rises in the place it left, and from there the story is the
+ordinary one, so both end on the same mark. Under the version it says
+"UPDATED · THE PREVIOUS SYSTEM IS KEPT", because two squares that change
+places do not explain themselves.
+
+The splash believes the word only on a boot of the active system
+(`cos-img/filename=/cOS/active.img` on the command line): a rollback, the boot
+loader's fallback and the recovery system never look like an update.
+`make test` holds that to the command lines of real boots.
+
+**Nothing sets the word yet.** An ordinary boot must not show an update that
+did not happen, so the story needs a signal that is true for one boot only.
+The plan: `sengu-updated` sets `sengu_upgraded=1` in the GRUB environment when
+an install finishes (it writes `next_entry` there already), and
+`grubmenu.cfg` turns it into `sengu.upgraded` in `extra_active_cmdline`, which
+only the active entry gets, and clears it with `save_env`. That is a change to
+the boot path and needs an upgrade tested in a VM. `--upgrade` shows the story
+without it.
 
 `--render=FILE.ppm --at=SECONDS [--size=WxH]` draws one frame without a
 framebuffer; `make test` checks that a settled frame shows the mark.
 `--slot=0|1|2 --progress=0..1 --digest=... --version=...` preview the row of
 the three system images, which is not wired to the boot yet and is not drawn
-without them. `--bare` draws the scene alone, the ground the GRUB background
-and the lock screen share.
+without them. `--bare` draws the mark on its ground alone, and `--grub` is
+the picture `tools/gen-grub-bg.py` writes for the boot menu. `--line=`,
+`--slots=` and `--fill=` (0 to 1) set a part of the mark by hand.
 
 ## Renderers
 
@@ -41,8 +66,11 @@ and the lock screen share.
   background is `tools/gen-grub-bg.py`'s gradient, so GRUB, the splash and the
   login screen read as one. When a native driver replaces simpledrm mid-boot,
   the splash notices the new geometry and reopens the framebuffer.
-- **Text**: the VGA-16 console animation, for a VT with no framebuffer. It
-  shows the wordmark only: the console cannot draw the mark's triangles.
+- **Text**: the same story in character cells, for a VT with no framebuffer:
+  the mark in block and box-drawing characters (amber and cream are colours
+  11 and 15 of the console palette), then the name, the credit and the
+  version. It has the update story too: the old system's block of cells goes
+  to the right in the dim colour and the open slot is drawn where it stops.
 - **No terminal**: prints `SENGU <version>` and exits.
 
 The version comes from `/etc/kairos/branding/splash/version`, which the
@@ -94,9 +122,9 @@ an agent too. `make test` runs the protocol tests.
     cd splash && make
     ./sengu-splash --render=frame.ppm --size=1920x1080 --at=2.5
 
-`--at` is the animation time in seconds: the core lights at 0.25 s, the
-shell at 0.55 s, the wordmark at 1 s, the side lifts at 1.55 s and the
-information row comes in at 1.95 s. `--prompt=ask`, `--prompt=retry` or
+`--at` is the animation time in seconds: the line is drawn from 0.25 s, the
+slots come up at 0.55 s, the wordmark at 1 s, the first slot fills from
+1.55 s and the information row comes in at 1.95 s. `--prompt=ask`, `--prompt=retry` or
 `--prompt=checking` draws the
 passphrase panel.
 

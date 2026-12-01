@@ -1,5 +1,3 @@
-# The wallpaper renderers. Pinned: the pictures are a function of these
-# versions as well as of the scripts.
-numpy==2.5.3
-scipy==1.18.1
+# The self-built wallpaper's stamp (build_wallpaper.py). Pinned: the picture
+# is a function of this version as well as of the script.
 pillow==12.3.0

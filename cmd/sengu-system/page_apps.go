@@ -1118,8 +1118,8 @@ func (p *appsPage) verified(gtx layout.Context) layout.Dimensions {
 
 // tileColours are the letter tiles of an app without an icon.
 var tileColours = []color.NRGBA{
-	guikit.RGB(0xff9a52), guikit.RGB(0x89dae3), guikit.RGB(0xea8a18), guikit.RGB(0x79b8ed),
-	guikit.RGB(0xd896db), guikit.RGB(0x37be95), guikit.RGB(0x9a9ab0),
+	guikit.RGB(0xff9a52), guikit.RGB(0x86d6dc), guikit.RGB(0xf0883a), guikit.RGB(0x7fb6e8),
+	guikit.RGB(0xd69adb), guikit.RGB(0x4dbf95), guikit.RGB(0xa39b8c),
 }
 
 // icon draws an app's icon, size dp square with round corners, or a tile
@@ -1215,13 +1215,15 @@ func (p *appsPage) searchBody(sn appsSnap, q string) layout.Widget {
 	}
 }
 
-// extTile is a system extension's tile: the hexagon of the Sengu mark.
+// extTile is a system extension's tile: the Sengu mark.
 func (p *appsPage) extTile(gtx layout.Context) layout.Dimensions {
 	px := guikit.Dp(gtx, 44)
 	sz := image.Pt(px, px)
 	guikit.FillRRect(gtx, image.Rectangle{Max: sz}, guikit.Dp(gtx, 11), p.u.Colors().Disabled)
-	off := op.Offset(image.Pt((px-guikit.Dp(gtx, 26))/2, (px-guikit.Dp(gtx, 26))/2)).Push(gtx.Ops)
-	guikit.Mark(gtx, 26, true, 1, 0)
+	// The mark's shapes are centred on 51, 44 of its 100 box.
+	m := guikit.Fdp(gtx, 28)
+	off := op.Offset(image.Pt(int(float32(px)/2-m*0.51+0.5), int(float32(px)/2-m*0.44+0.5))).Push(gtx.Ops)
+	guikit.Mark(gtx, 28, false, 1, 0)
 	off.Pop()
 	return layout.Dimensions{Size: sz}
 }

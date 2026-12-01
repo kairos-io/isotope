@@ -154,15 +154,31 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // continuous machine. 16-color VGA palette only: this runs on the kernel VT
 // (TERM=linux), where truecolor and 256-color values round to the wrong hue.
 // The kernel command line sets the indices from theme/palette.toml:
-// 12 = accent (lime), 14 = glow (light lime), 8 = dim, 15 = text, white-hot,
-// 9 = red (reserved for a real halt).
+// 11 = the brand amber, 15 = text, the brand cream, 8 = dim, 9 = red
+// (reserved for a real halt).
 var (
-	tnLogo  = lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Bold(true)
+	tnLogo  = lipgloss.NewStyle().Foreground(lipgloss.Color("11")).Bold(true)
 	tnHot   = lipgloss.NewStyle().Foreground(lipgloss.Color("15")).Bold(true)
 	tnDim   = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
-	tnAcc   = lipgloss.NewStyle().Foreground(lipgloss.Color("14"))
+	tnAcc   = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
 	haltRed = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Bold(true)
 )
+
+// logoView is the mark and the name under it: the filled slot (the full
+// blocks) in the amber, the line, the open slot and the name in the cream.
+func logoView(indent string) string {
+	var b strings.Builder
+	for _, l := range logo {
+		b.WriteString(indent)
+		rest := strings.TrimLeft(l, "█")
+		if blocks := l[:len(l)-len(rest)]; blocks != "" {
+			b.WriteString(tnLogo.Render(blocks))
+		}
+		b.WriteString(tnHot.Render(rest) + "\n")
+	}
+	b.WriteString("\n" + indent + "    " + tnHot.Render(logoName) + "\n")
+	return b.String()
+}
 
 // progressBar renders [####....] with a bright fill over a dim track.
 func progressBar(pct, width int) string {
@@ -215,9 +231,7 @@ func (m model) view() string {
 
 	var b strings.Builder
 	b.WriteString("\n")
-	for _, l := range logo {
-		b.WriteString("        " + tnLogo.Render(l) + "\n")
-	}
+	b.WriteString(logoView("        "))
 	b.WriteString("\n")
 	if m.done {
 		b.WriteString("        " + tnHot.Render(i18n.T("system installed - rebooting...")) + "\n")

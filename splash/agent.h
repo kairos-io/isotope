@@ -39,6 +39,13 @@ int ask_parse_file(const char *path, ask_t *a);
 /* 1 when NotAfter= is set and lies before now_usec (CLOCK_MONOTONIC). */
 int ask_expired(const ask_t *a, uint64_t now_usec);
 
+/* Whether a kernel command line is the first boot after an update, for the
+   splash's update story: it has the word sengu.upgraded and it boots the
+   active system (cos-img/filename=/cOS/active.img). The previous system
+   (passive.img) and the recovery system (recovery.img or recovery.squashfs,
+   whose root label is COS_SYSTEM) never are, whatever else the line says. */
+int cmdline_update_boot(const char *cmdline);
+
 /* 0 when the asking process is gone (kill(PID, 0) says ESRCH). */
 int ask_alive(const ask_t *a);
 

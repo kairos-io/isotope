@@ -115,59 +115,71 @@ func polygon(gtx layout.Context, pts []f32.Point, scale float32, off f32.Point, 
 	paint.FillShape(gtx.Ops, c, clip.Outline{Path: p.End()}.Op())
 }
 
-// The Sengu mark, M1: a hexagon shell on its point, its sixth side lifted
-// off at the upper right, and a round core. The points are docs/assets/
-// sengu-mark.svg's, in its 512x512 box.
+// The Sengu mark: two slots under a line, one filled. The numbers are
+// docs/assets/sengu-mark.svg's, in its 100x100 box: the line, the filled slot,
+// and the open slot, whose outline is markStroke wide and centred on its
+// rectangle.
 var (
-	markShell = []f32.Point{{X: 423.12, Y: 171.21}, {X: 423.12, Y: 376.01}, {X: 245.76, Y: 478.41},
-		{X: 68.40, Y: 376.01}, {X: 68.40, Y: 171.21}, {X: 245.76, Y: 68.81}, {X: 245.76, Y: 104.29},
-		{X: 99.12, Y: 188.95}, {X: 99.12, Y: 358.28}, {X: 245.76, Y: 442.94}, {X: 392.40, Y: 358.28},
-		{X: 392.40, Y: 188.95}}
-	markLid = []f32.Point{{X: 266.24, Y: 33.34}, {X: 443.60, Y: 135.74}, {X: 412.88, Y: 153.48},
-		{X: 266.24, Y: 68.81}}
-	markCore = f32.Point{X: 245.76, Y: 273.61}
+	markLine   = [4]float32{8, 18, 92, 22}
+	markFilled = [4]float32{8, 30, 46, 68}
+	markOpen   = [4]float32{54, 30, 92, 68}
 )
 
-const markCoreR = 34.82
+const markStroke = 4
 
-// The lid's normal, outwards: a push of 1 moves it this far, in mark units.
-var markPush = f32.Pt(12*0.866, -12*0.5)
-
-// Breath is the splash's breathing of the pushed triangle: a slow sine,
-// 2.4 s a cycle, at time t, from -1 to 1.
+// Breath is the slow breathing of the mark on the welcome and installing
+// pages: a sine, 2.4 s a cycle, at time t, from -1 to 1.
 func Breath(t time.Time) float32 {
 	s := float64(t.UnixMilli()%2400) / 2400
 	return float32(math.Sin(s * 2 * math.Pi))
 }
 
-// Mark draws the Sengu mark in a square of size dp. lit puts the core's
-// light around it, as on the splash; push lifts the sixth side further out
-// (the breathing on the welcome and installing pages). opacity lays it on the
-// desktop colour.
+// markRect fills the rectangle r (mark units) scaled to pixels.
+func markRect(gtx layout.Context, r [4]float32, scale float32, c color.NRGBA) {
+	var p clip.Path
+	p.Begin(gtx.Ops)
+	p.MoveTo(f32.Pt(r[0]*scale, r[1]*scale))
+	p.LineTo(f32.Pt(r[2]*scale, r[1]*scale))
+	p.LineTo(f32.Pt(r[2]*scale, r[3]*scale))
+	p.LineTo(f32.Pt(r[0]*scale, r[3]*scale))
+	p.Close()
+	paint.FillShape(gtx.Ops, c, clip.Outline{Path: p.End()}.Op())
+}
+
+// Mark draws the Sengu mark size dp wide: the line and the open
+// slot in the text colour, the filled slot in the brand amber. lit puts a
+// faint amber light behind the filled slot; push (0..1 and a little more)
+// warms the filled slot towards the amber's light tone, the breathing on the
+// welcome and installing pages. opacity lays it on the desktop colour.
 func Mark(gtx layout.Context, size float32, lit bool, opacity, push float32) layout.Dimensions {
 	px := Fdp(gtx, size)
-	scale := px / 512
-	shell, light := ColAccent, ColGlow
+	scale := px / 100
+	ink, fill := ColText, ColAccent
+	if push > 0 {
+		fill = Over(fill, ColGlow, min(push, 1.2)*0.35)
+	}
 	if opacity < 1 {
-		shell, light = Over(ColDesk2, shell, opacity), Over(ColDesk2, light, opacity)
+		ink, fill = Over(ColDesk2, ink, opacity), Over(ColDesk2, fill, opacity)
 	}
 	if lit {
 		g := size * 0.62
-		o := op.Offset(image.Pt(int(markCore.X*scale-Fdp(gtx, g)/2), int(markCore.Y*scale-Fdp(gtx, g)/2))).Push(gtx.Ops)
-		Glow(gtx, g, ColAccent, 0.35)
+		cx, cy := (markFilled[0]+markFilled[2])/2*scale, (markFilled[1]+markFilled[3])/2*scale
+		o := op.Offset(image.Pt(int(cx-Fdp(gtx, g)/2), int(cy-Fdp(gtx, g)/2))).Push(gtx.Ops)
+		Glow(gtx, g, ColAccent, 0.22)
 		o.Pop()
 	}
-	polygon(gtx, markShell, scale, f32.Pt(0, 0), shell)
-	polygon(gtx, markLid, scale, f32.Pt(markPush.X*push*scale, markPush.Y*push*scale), light)
-	r := markCoreR * scale
-	c := f32.Pt(markCore.X*scale, markCore.Y*scale)
-	var p clip.Path
-	p.Begin(gtx.Ops)
-	p.MoveTo(f32.Pt(c.X+r, c.Y))
-	p.ArcTo(c, c, 2*math.Pi)
-	paint.FillShape(gtx.Ops, light, clip.Outline{Path: p.End()}.Op())
-	s := int(px + 0.5)
-	return layout.Dimensions{Size: image.Pt(s, s)}
+	markRect(gtx, markLine, scale, ink)
+	markRect(gtx, markFilled, scale, fill)
+	// The open slot: four bars, so the corners are square at any size.
+	h := float32(markStroke) / 2
+	o := markOpen
+	markRect(gtx, [4]float32{o[0] - h, o[1] - h, o[2] + h, o[1] + h}, scale, ink)
+	markRect(gtx, [4]float32{o[0] - h, o[3] - h, o[2] + h, o[3] + h}, scale, ink)
+	markRect(gtx, [4]float32{o[0] - h, o[1] + h, o[0] + h, o[3] - h}, scale, ink)
+	markRect(gtx, [4]float32{o[2] - h, o[1] + h, o[2] + h, o[3] - h}, scale, ink)
+	// The mark's box is 100 wide; its shapes end at 70, so the height that
+	// leaves the same space under them as above them is 88.
+	return layout.Dimensions{Size: image.Pt(int(px+0.5), int(px*0.88+0.5))}
 }
 
 // Glow paints a soft round light of colour c, centred in a square of size

@@ -15,7 +15,7 @@
     padding = 12
     horizontal_padding = 14
     frame_width = 2
-    frame_color = "#e9e7c1"
+    frame_color = "#e6d7b9"
     separator_color = frame
     font = Inter Variable 10.5
     icon_theme = Conflux
@@ -29,18 +29,18 @@
     mouse_left_click = do_action, close_current
 
 [urgency_low]
-    background = "#141411"
-    foreground = "#ced0c8"
-    highlight = "#e9e7c1"
+    background = "#14120f"
+    foreground = "#cfc6b4"
+    highlight = "#e6d7b9"
 
 [urgency_normal]
-    background = "#141411"
-    foreground = "#f4f5f2"
-    highlight = "#e9e7c1"
+    background = "#14120f"
+    foreground = "#efe6d4"
+    highlight = "#e6d7b9"
 
 [urgency_critical]
-    background = "#141411"
-    foreground = "#ff7172"
-    highlight = "#ff7172"
-    frame_color = "#ff7172"
+    background = "#14120f"
+    foreground = "#ff7672"
+    highlight = "#ff7672"
+    frame_color = "#ff7672"
     timeout = 0

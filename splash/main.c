@@ -1,9 +1,12 @@
 /* sengu-splash — animated sengu boot splash, installed as
  * /usr/bin/kairos-splash so Kairos runs it in both halves of the boot.
  *
- * The brand direction "One light": the core of the mark is the only light on
- * the screen, the shell takes that light, and the sixth side, lifted off, lets
- * it out. The text renderer further down draws the wordmark only.
+ * The scene is the Sengu mark, drawn as the boot goes: the line, the two
+ * slots under it, and the amber that fills the first slot. On the first boot
+ * after an update (sengu.upgraded on the kernel command line) it tells the
+ * update instead: the old system steps aside into the open slot and the new
+ * one fills the first. The text renderer further down does the same in
+ * character cells.
  *
  * Two renderers:
  *   - graphics (gfx_run): pixels straight into /dev/fb0, the framebuffer every
@@ -54,20 +57,16 @@
 #include "masks.h"
 
 #define FRAME_USEC   33333
-#define MIN_COLS     58
+#define MIN_COLS     44
 #define MIN_ROWS     12
-#define GLITCH_SEC   1.10   /* logo resolves out of glitch over this window */
 
-/* The Sengu ramp, dim -> hot. The kernel VT/framebuffer is a 16-color VGA
-   console, so we use its palette indices, which the kernel command line sets
-   from theme/palette.toml (tools/gen-theme.py, VT_ROLES): 4 and 12 = accent
-   (lime), 8 = dim, 14 = glow (light lime), 15 = text, white-hot. */
-static const uint8_t RAMP[8] = {4, 4, 8, 12, 12, 12, 14, 15};
-#define A_CHROME 1   /* faint HUD brackets / leaders */
-#define A_DIM    2   /* tagline, version */
-#define A_BODY   4   /* logo at rest */
-#define A_BRIGHT 6   /* scanline shoulder */
-#define A_HOT    7   /* scanline crest, glitch sparks, cursor */
+/* The text renderer's colours. The kernel VT is a 16-colour console, so these
+   are its palette indices, which the kernel command line sets from
+   theme/palette.toml (tools/gen-theme.py, VT_ROLES): 8 = dim, 11 = the brand
+   amber, 15 = text, the brand cream. */
+#define A_DIM    8    /* the credit, the version, the hint */
+#define A_AMBER  11   /* the filled slot */
+#define A_CREAM  15   /* the line, the open slot, the name */
 
 static char g_ver[64] = "";
 
@@ -130,54 +129,52 @@ static int utf8_cols(const char *s) {
     return n;
 }
 
-#define ART_ROWS 6
-#define ART_COLS 44
+/* The mark for a console: the line, the filled slot in full blocks, the open
+   slot in box-drawing lines. A character cell is about twice as high as it is
+   wide, so eight columns by four rows is a square. The text installer shows
+   the same rows (cmd/sengu-install-ui/logo.go; its test keeps the two equal). */
+#define ART_ROWS 5
+#define ART_COLS 18
 static const char *ART[ART_ROWS] = {
-"███████╗███████╗███╗   ██╗ ██████╗ ██╗   ██╗",
-"██╔════╝██╔════╝████╗  ██║██╔════╝ ██║   ██║",
-"███████╗█████╗  ██╔██╗ ██║██║  ███╗██║   ██║",
-"╚════██║██╔══╝  ██║╚██╗██║██║   ██║██║   ██║",
-"███████║███████╗██║ ╚████║╚██████╔╝╚██████╔╝",
-"╚══════╝╚══════╝╚═╝  ╚═══╝ ╚═════╝  ╚═════╝ ",
+"▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀",
+"████████  ┌──────┐",
+"████████  │      │",
+"████████  │      │",
+"████████  └──────┘",
 };
-static const char *TAG = "immutable Linux \u00b7 built on Hadron, by Kairos";
-/* In-progress, honest boot phrases — true during early boot, never claiming a
-   service is "ready" before it is. */
-static const char *BOOT[3] = {
-    "waking the machine",
-    "mounting the immutable core",
-    "bringing up the desktop",
-};
+static const char *NAME = "s e n g u";
+static const char *TAG = "built on Hadron, by Kairos";
+static const char *UPDATED = "Updated. The previous system is kept.";
 
-static uint32_t xs(uint32_t *s) { uint32_t x = *s; x ^= x<<13; x ^= x>>17; x ^= x<<5; *s = x?x:0xdeadbeef; return *s; }
-static double   xu(uint32_t *s) { return (xs(s) & 0xFFFFFF) / (double)0x1000000; }
+/* The update story (see "The story" in the graphics part): set by
+   sengu.upgraded on the kernel command line, or by --upgrade for a preview. */
+static int g_upgrade;
 
-/* paint_logo: the SENGU wordmark with a downward CRT scanline (crest = white-
-   hot, shoulders bright cyan) over a steady blue body, plus a glitch-in dissolve
-   while gl>0 (random glyph corruption + 1-col jitter that thins out as gl->0). */
-static const char GLITCH_POOL[] = "#%&/\\|=+<>*!?";
-static void paint_logo(grid_t *g, int top, int left, int scan, int flick,
-                       double gl, uint32_t *rng) {
+/* paint_mark: the mark as far as the story has come. The line is drawn from
+   the left (cols of it), the slots show from `slots` on, and the amber fills
+   the first slot from the bottom (level rows of its four). The part of the
+   first slot the amber has not reached is not drawn. */
+static void paint_mark(grid_t *g, int top, int left, int cols, int slots, int level) {
     for (int r = 0; r < ART_ROWS; r++) {
-        const char *p = ART[r]; int c = 0; char glx[4];
+        const char *p = ART[r]; int c = 0; char gl[4];
         while (*p) {
-            int a = utf8_next(p, glx); if (!a) break;
-            if (!(a == 1 && glx[0] == ' ')) {
-                int d = r - scan; if (d < 0) d = -d;
-                int ci = d == 0 ? A_HOT : d == 1 ? A_BRIGHT : A_BODY;
-                const char *put = glx; char buf[4];
-                if (gl > 0 && xu(rng) < gl * 0.32) {
-                    buf[0] = GLITCH_POOL[xs(rng) % (sizeof(GLITCH_POOL) - 1)];
-                    buf[1] = 0; put = buf; ci = A_HOT;   /* sparks read brightest */
-                }
-                int cc = c;
-                if (gl > 0 && xu(rng) < gl * 0.12) cc += (int)(xs(rng) % 3) - 1;
-                if (flick && ci > 0) ci--;               /* phosphor flicker dip */
-                g_set(g, top + r, left + cc, put, RAMP[ci]);
-            }
+            int a = utf8_next(p, gl); if (!a) break;
+            int block = !strcmp(gl, "\xe2\x96\x88");   /* a full block: the filled slot */
+            int show = r == 0 ? c < cols : (block || slots) && (!block || r > ART_ROWS - 1 - level);
+            if (show && !(a == 1 && gl[0] == ' '))
+                g_set(g, top + r, left + c, gl, block ? A_AMBER : A_CREAM);
             p += a; c++;
         }
     }
+}
+
+/* The old system on its way to the open slot, in the update story: the first
+   slot's block of cells, `shift` columns to the right (0 to 10, where the
+   open slot is), in the dim colour, so it reads as the one that is leaving. */
+static void paint_old(grid_t *g, int top, int left, int shift) {
+    for (int r = 1; r < ART_ROWS; r++)
+        for (int c = 0; c < 8; c++)
+            g_set(g, top + r, left + shift + c, "\xe2\x96\x88", A_DIM);
 }
 
 static void paint_center(grid_t *g, int row, const char *s, uint8_t col) {
@@ -188,15 +185,6 @@ static void paint_center(grid_t *g, int row, const char *s, uint8_t col) {
         g_set(g, row, left + c, gl, col); s += a; c++; }
 }
 
-/* corner brackets framing the block — a faint blue HUD, drawn with the same
-   double-line glyphs the logo proves the VT font renders. */
-static void paint_brackets(grid_t *g, int t, int l, int b, int r, uint8_t col) {
-    g_set(g, t, l,   "╔", col); g_set(g, t, l+1, "═", col); g_set(g, t+1, l, "║", col);
-    g_set(g, t, r,   "╗", col); g_set(g, t, r-1, "═", col); g_set(g, t+1, r, "║", col);
-    g_set(g, b, l,   "╚", col); g_set(g, b, l+1, "═", col); g_set(g, b-1, l, "║", col);
-    g_set(g, b, r,   "╝", col); g_set(g, b, r-1, "═", col); g_set(g, b-1, r, "║", col);
-}
-
 static double now_sec(void) {
     struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + t.tv_nsec / 1e9;
@@ -204,7 +192,7 @@ static double now_sec(void) {
 
 /* Both halves of the boot run one animation: the initramfs half records when
    it started in /run, which survives switch-root, and the booted half picks up
-   the same timeline instead of replaying the glitch-in. CLOCK_MONOTONIC counts
+   the same timeline instead of playing the opening again. CLOCK_MONOTONIC counts
    from boot, so the two processes agree on it. */
 #define TIMELINE "/run/sengu-splash.start"
 static double timeline_start(void) {
@@ -232,8 +220,7 @@ static void flush_grid(const grid_t *cur, grid_t *prev) {
         int w = a.color;
         // Plain 16-color SGR only: 30-37 for 0-7, 90-97 for 8-15. The 256-color
         // form (38;5;N) is not honoured by every early-boot console we render on,
-        // and no forced bold — bold would promote 4 (blue) to 12 (bright blue) and
-        // flatten the dim->hot ramp. 12/14/15 are already bright.
+        // and no forced bold: 8, 11 and 15 are already the bright half.
         if (w != sgr) {
             if (!w) fputs("\033[0m", stdout);
             else printf("\033[0;%dm", w < 8 ? 30 + w : 90 + (w - 8));
@@ -268,14 +255,13 @@ static int text_run(double duration) {
 
     fputs("\033[?1049h\033[?25l\033[2J\033[H", stdout); fflush(stdout);
 
-    int block_h = ART_ROWS + 4;               /* logo + tag + ver + status */
+    int block_h = ART_ROWS + 6;               /* mark, name, credit, version */
     int top     = (rows - block_h) / 2;
     int left    = (cols - ART_COLS) / 2;
-    int tag_row = top + ART_ROWS + 1;
-    int ver_row = top + ART_ROWS + 2;
-    int sts_row = top + ART_ROWS + 3;
-    int fr_l = left - 3, fr_r = left + ART_COLS + 2;
-    int fr_t = top - 1,  fr_b = sts_row + 1;
+    int name_row = top + ART_ROWS + 1;
+    int tag_row = top + ART_ROWS + 3;
+    int ver_row = top + ART_ROWS + 4;
+    int fr_b = ver_row + 1;
 
     /* The text renderer is never a password agent: the console agent's gate
        stops it before the console asks, so reading tty1 here takes no
@@ -295,30 +281,32 @@ static int text_run(double duration) {
             g_hotkey = 0;
         }
 
-        uint32_t rng = (uint32_t)(frame * 2654435761u) ^ 0x9e3779b9u;
         g_clear(&cur);
 
-        int flick = (xu(&rng) < 0.05) ? 1 : 0;                 /* rare CRT flicker */
-        int scan  = ((int)(t * 9.0)) % (ART_ROWS + 4) - 2;     /* sweep down, wrap */
-        double gl = t < GLITCH_SEC ? (1.0 - t / GLITCH_SEC) : 0.0;
-
-        paint_brackets(&cur, fr_t, fr_l, fr_b, fr_r, RAMP[A_CHROME]);
-        paint_logo(&cur, top, left, scan, flick, gl, &rng);
-        paint_center(&cur, tag_row, TAG, RAMP[flick ? A_CHROME : A_DIM]);
-        if (g_ver[0]) paint_center(&cur, ver_row, g_ver, RAMP[A_CHROME]);
-        if (g_hotkey && rows - 2 > fr_b) paint_center(&cur, rows - 2, HINT, RAMP[A_DIM]);
-
-        /* typewritten boot line, cycling through the phrases, blinking cursor */
-        if (t > GLITCH_SEC * 0.5) {
-            double bt = t - GLITCH_SEC * 0.5;
-            int bi = (int)(bt / 1.40); if (bi > 2) bi = 2;
-            const char *msg = BOOT[bi];
-            int shown = (int)((bt - bi * 1.40) * 24.0);
-            int tot = (int)strlen(msg); if (shown > tot) shown = tot; if (shown < 0) shown = 0;
-            int sl = (cols - (tot + 4)) / 2; if (sl < 0) sl = 0;
-            g_set(&cur, sts_row, sl, ">", RAMP[A_DIM]);
-            for (int i = 0; i < shown; i++) { char ch[2] = { msg[i], 0 }; g_set(&cur, sts_row, sl + 2 + i, ch, RAMP[A_BODY]); }
-            if (((int)(t * 2)) & 1) g_set(&cur, sts_row, sl + 2 + shown, "_", RAMP[A_HOT]);
+        /* The graphics renderer's story, in cells: the line, the slots, the
+           amber rising to a third and then to the top, the name, the rest. */
+        int line = (int)(ART_COLS * (t - 0.25) / 0.55 + 0.5);
+        if (line < 0) line = 0;
+        if (g_upgrade) {
+            /* The update story: the old system full, then on its way to the
+               right (ten columns in half a second), then the open slot; the
+               new one rises behind it. */
+            int shift = t < 1.05 ? 0 : t < 1.55 ? (int)((t - 1.05) * 20) : 10;
+            int level = t < 1.30 ? 0 : t < 1.55 ? 1 : t < 1.75 ? 2 : t < 1.95 ? 3 : 4;
+            if (t >= 0.55 && t < 1.05) paint_mark(&cur, top, left, line, 0, 4);
+            else {
+                paint_mark(&cur, top, left, line, t >= 1.55, level);
+                if (t >= 1.05 && t < 1.55) paint_old(&cur, top, left, shift);
+            }
+        } else {
+            int level = t < 0.70 ? 0 : t < 1.55 ? 1 : t < 1.75 ? 2 : t < 1.95 ? 3 : 4;
+            paint_mark(&cur, top, left, line, t >= 0.55, level);
+        }
+        if (t >= 1.00) paint_center(&cur, name_row, NAME, A_CREAM);
+        if (t >= 1.95) {
+            paint_center(&cur, tag_row, g_upgrade ? UPDATED : TAG, A_DIM);
+            if (g_ver[0]) paint_center(&cur, ver_row, g_ver, A_DIM);
+            if (g_hotkey && rows - 2 > fr_b) paint_center(&cur, rows - 2, HINT, A_DIM);
         }
 
         /* Differential renderer: force a periodic full repaint so a stray
@@ -342,22 +330,22 @@ static int text_run(double duration) {
 /* Graphics: draw into a framebuffer.                                        */
 /* ======================================================================== */
 
-/* Brand: Autunite. The yellow is used as light, so most of what is drawn in
+/* Brand: amber and cream on charcoal. Most of what is drawn in
    it is a share of these, added to the ground. Theme greys: Carbon night. */
-#define C_CRUST    0x0c0d0b
-#define C_BASE     0x141411
-#define C_SURFACE  0x1d1d1a
-#define C_OVERLAY  0x2a2b25
-#define C_BORDER   0x393a34
-#define C_MUTED    0x595b52
-#define C_LABEL    0x909287
-#define C_SUBTEXT  0xced0c8
-#define C_HOT      0xf4f5f2
-#define C_BRAND    0xe4de48
-#define C_BGLOW    0xf9f1af
-#define C_BDEEP    0x9f9615
-#define C_ERROR    0xff7172
-#define C_WARN     0xea8a18
+#define C_CRUST    0x0d0c0a
+#define C_BASE     0x14120f
+#define C_SURFACE  0x1c1a16
+#define C_OVERLAY  0x29261f
+#define C_BORDER   0x3a362d
+#define C_MUTED    0x5d574b
+#define C_LABEL    0x958d7d
+#define C_SUBTEXT  0xcfc6b4
+#define C_HOT      0xefe6d4
+#define C_BRAND    0xd9a35b
+#define C_BGLOW    0xefe6d4
+#define C_BDEEP    0x9c6b25
+#define C_ERROR    0xff7672
+#define C_WARN     0xf0883a
 
 /* A draw target: the mmapped framebuffer, or a heap buffer for --render.
    Pixels are composed in an XRGB back buffer and packed into the target's
@@ -368,9 +356,8 @@ typedef struct {
     int w, h, stride, bpp;
     struct fb_bitfield r, g, b;
     uint32_t *back;   /* w*h XRGB */
-    uint32_t *bg;     /* w*h XRGB: the ground with the light on it */
-    float *lm;        /* the light, on every fourth pixel */
-    int lit; double lit_power, lit_lift;   /* what bg was painted for */
+    uint32_t *bg;     /* w*h XRGB: the ground */
+    int lit;          /* bg holds the scene's ground, not the plain crust */
     char id[16];      /* fb_fix_screeninfo.id: which driver owns the device */
     unsigned long smem_start;
 } canvas_t;
@@ -426,8 +413,8 @@ static int canvas_alloc(canvas_t *c) {
 }
 
 static void canvas_free(canvas_t *c) {
-    free(c->back); free(c->bg); free(c->lm);
-    c->back = c->bg = NULL; c->lm = NULL; c->lit = 0;
+    free(c->back); free(c->bg);
+    c->back = c->bg = NULL; c->lit = 0;
     if (c->fd >= 0) {
         if (c->mem) munmap(c->mem, c->len);
         close(c->fd);
@@ -560,12 +547,12 @@ typedef struct {
     double u;            /* one design pixel: the design is drawn for 1080 rows */
     int tu;              /* text unit: 1, or 2 on the double size */
     int trk;             /* letter spacing of the small capitals */
-    double mx, my, mr;   /* the mark: the core's centre and the hexagon's corner radius */
+    double mx, my, mr;   /* the mark: its centre and half its width */
     const wordmark_t *wm;
     int base_y;          /* the wordmark's baseline */
     int seg_w, seg_gap, seg_h, seg_y, lab_y, ver_y, foot_y;
     int title_y, field_w, field_h, field_y, note_y, pver_y;
-    int top, bottom;     /* rows that change while the light stands still */
+    int top, bottom;     /* rows that change from frame to frame */
 } layout_t;
 
 /* ======================================================================== */
@@ -859,111 +846,47 @@ static void prompt_tick(void) {
 }
 
 /* ------------------------------------------------------------------------ */
-/* The scene: one light.
+/* The scene: the mark.
 
-   The core of the mark is the only light on the screen. The shell is a body
-   that takes that light on its inner faces; the sixth side, lifted off, is
-   where the light gets out: two soft shafts leave along the hexagon's top and
-   upper right corners, past the two ends of the lifted side. Nothing here is
-   a picture: it is the mark's own geometry (tools/geom.py: mark M1), evaluated
-   per pixel, so it is the same at any size.
+   Two slots under a line, one filled. Nothing here is a picture: it is the
+   mark's own geometry (docs/assets/sengu-mark.svg), evaluated per pixel, so
+   it is the same at any size.
 
-   Mark units: the hexagon's corner radius is 1, y points up, the core is at
-   0,0. Shell thickness 0.150, lift 0.200, core radius 0.170. */
-#define K30     0.8660254037844386
-#define M_T     0.150
-#define M_LIFT  0.200
-#define M_CORE  0.170
-#define M_AIN   (K30 - M_T)        /* centre to the shell's inner faces */
-#define SHAFT_GAIN   0.36   /* a shaft's light where it leaves the slit */
-#define SHAFT_SPREAD 0.115  /* how fast it widens: the core seen through the slit */
-#define SHAFT_THIN   0.55   /* how fast it thins as it widens */
-#define SHAFT_REACH  6.0    /* and how far it carries, in mark radii */
+   Mark units are the SVG's: a 100 x 100 box, y down. The line is 8..92 by
+   18..22, the filled slot 8..46 by 30..68, the open slot the same size at
+   54..92 with an outline 4 wide centred on its edge. The shapes are centred
+   on 51, 44. */
+#define M_CX 51.0
+#define M_CY 44.0
+#define M_HALF 44.0     /* half of the mark's width, a little over: layout's mr */
 
 typedef struct {
-    double power;    /* 0..1: how bright the core burns */
-    double shell;    /* 0..1: how far the shell has taken the light (0: a dark body with a lit rim) */
-    double lift;     /* 0..1: the sixth side, from seated to fully lifted */
-    double core;     /* 0..1: the core's size as it ignites; 0 draws no core */
-    double flash;    /* 0..1: the lifted side as it lets go */
-    /* derived by scene_derive() */
-    double sx[2], sy[2], ax[2], ay[2], w0, sh;
+    double line;     /* 0..1: how much of the line is drawn, from the left */
+    double slots;    /* 0..1: the two slots as they come up */
+    double fill;     /* 0..1: how far the amber has filled the first slot, from the bottom */
+    double flash;    /* 0..1: the first slot as it becomes full */
+    /* The update story only (old < 0 otherwise). */
+    double old;      /* 0..1: the old system as it comes up, full, in the first slot */
+    double move;     /* 0..1: its way to the open slot, where it is the outline */
 } scene_t;
 
 static double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static double sstep(double a, double b, double v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 static double seg(double t, double start, double len) { return clamp01((t - start) / len); }
 static double ease_out(double p) { p = 1 - p; return 1 - p * p * p; }
-/* Overshoots a little past 1, then settles. */
-static double ease_back(double p) { double k = 1.4; p -= 1; return 1 + p * p * ((k + 1) * p + k); }
 
-/* The two slits. Each is the gap between an end of the shell and an end of
-   the lifted side: one at the top corner, one at the upper right corner,
-   mirror images across the lifted side's normal. The core is wider than a
-   slit, so what leaves is the core's image through a pinhole: a soft cone
-   that starts as narrow as the slit and thins out as it spreads. */
-static void scene_derive(scene_t *s) {
-    double lf = s->lift * M_LIFT, x = lf * .25, y = 1.0 + lf * .4, n = sqrt(x * x + y * y);
-    s->sx[0] = x; s->sy[0] = y; s->ax[0] = x / n; s->ay[0] = y / n;
-    /* mirrored across the line at 60 degrees */
-    s->sx[1] = -.5 * x + K30 * y; s->sy[1] = K30 * x + .5 * y;
-    s->ax[1] = s->sx[1] / n; s->ay[1] = s->sy[1] / n;
-    s->w0 = lf * .25 + .004;
-    s->sh = s->power * s->lift * sqrt(s->lift);
-}
-
-/* Distance from the centre to the hexagon side a point belongs to. */
-static double hexd(double x, double y) {
-    double a = fabs(x), b = fabs(.5 * x + K30 * y), c = fabs(-.5 * x + K30 * y);
-    return a > b ? (a > c ? a : c) : (b > c ? b : c);
-}
-
-/* The amount of the core's light in the air at a point, 0..1 and a little
-   more next to the core. */
-static double light_at(const scene_t *s, double x, double y) {
-    double d2 = x * x + y * y, h = hexd(x, y);
-    double sect = fmin(x, -.5 * x + K30 * y);   /* > 0 in the lifted side's sixth */
-    double lf = s->lift * M_LIFT;
-    /* Inside the shell the light is held; under the lifted side it reaches
-       as far as that side now is. */
-    double hb = M_AIN + M_T * .5 + lf * sstep(-.01, .02, sect);
-    double in = 1 - sstep(hb - M_T * .5, hb + M_T * .5, h);
-    double I = in > 0 ? in * s->power * (.46 * exp(-d2 / (.30 * .30)) + .15 * exp(-d2 / (.60 * .60)) + .030) : 0;
-    double out = sstep(M_AIN, 1.0, h);
-    /* A little light in the air around the mark, so it stands in a room. */
-    I += out * s->power * .026 / (1 + d2 / (2.4 * 2.4));
-    if (s->sh > 0) for (int k = 0; k < 2; k++) {
-        double vx = x - s->sx[k], vy = y - s->sy[k];
-        double along = vx * s->ax[k] + vy * s->ay[k], across = fabs(vx * s->ay[k] - vy * s->ax[k]);
-        if (along <= -.27) continue;   /* the slit itself is lit: the light is on its way through */
-        double wd = s->w0 + (along > 0 ? along : 0) * SHAFT_SPREAD;
-        double e = across / wd;
-        if (e > 3) continue;
-        I += s->sh * SHAFT_GAIN * sstep(-.27, -.13, along) * exp(-e * e) * pow(s->w0 / wd, SHAFT_THIN)
-             / (1 + along * along / (SHAFT_REACH * SHAFT_REACH));
-    }
-    return I;
-}
-
-/* The ground: Carbon base around the mark falling to crust at the edges. */
+/* The ground: the base around the mark falling to crust at the edges. */
 static long g_ground = -1;   /* --ground=rrggbb: one flat colour, for a ground inside a window */
 static void ground_at(const canvas_t *c, const layout_t *l, int x, int y, double *rgb) {
     if (g_ground >= 0) { rgb[0] = g_ground >> 16 & 255; rgb[1] = g_ground >> 8 & 255; rgb[2] = g_ground & 255; return; }
     double dx = (x - l->mx) / c->h, dy = (y - l->my) / c->h;
     double k = sstep(.10, 1.05, sqrt(dx * dx + dy * dy));
-    rgb[0] = 0x14 + (0x0c - 0x14) * k; rgb[1] = 0x14 + (0x0d - 0x14) * k; rgb[2] = 0x11 + (0x0b - 0x11) * k;
+    rgb[0] = (C_BASE >> 16 & 255) + ((C_CRUST >> 16 & 255) - (double)(C_BASE >> 16 & 255)) * k;
+    rgb[1] = (C_BASE >> 8 & 255) + ((C_CRUST >> 8 & 255) - (double)(C_BASE >> 8 & 255)) * k;
+    rgb[2] = (C_BASE & 255) + ((C_CRUST & 255) - (double)(C_BASE & 255)) * k;
 }
 
-/* Add light of strength I. Faint, it is the brand yellow a touch warmer;
-   strong, it goes to the brand's light tone. */
-static void add_light(double *rgb, double I) {
-    double hot = sstep(.30, 1.0, I);
-    rgb[0] += 255 * I * 1.00;
-    rgb[1] += 255 * I * (.885 + .08 * hot);
-    rgb[2] += 255 * I * (.30 + .42 * hot);
-}
-
-/* Round to 8 bits with a little noise, so the dark gradients do not band. */
+/* Round to 8 bits with a little noise, so the dark gradient does not band. */
 static uint32_t quantise(const double *rgb, int x, int y) {
     uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
     h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
@@ -976,107 +899,85 @@ static uint32_t quantise(const double *rgb, int x, int y) {
     return out;
 }
 
-/* Paint the ground and the light into c->bg. Both are smooth away from the
-   mark, so the colour is worked out on every fourth pixel and stretched; the
-   mark's own square is drawn exactly by draw_mark. This runs for every frame
-   while the light is changing, so the inner loop is three additions, a
-   little noise against banding, and a clamp. */
-static float g_noise[64 * 64];
-static void paint_scene(canvas_t *c, const layout_t *l, const scene_t *s) {
-    /* The grid follows the mark's size, so the work is the same on any screen. */
-    int LGRID = l->mr >= 220 ? 8 : l->mr >= 100 ? 4 : 3;
-    int lw = c->w / LGRID + 2, lh = c->h / LGRID + 2;
-    if (!c->lm) c->lm = malloc((size_t)lw * (lh + 1) * 3 * sizeof(float));
-    if (!c->lm) return;
-    if (g_noise[0] == 0) for (int i = 0; i < 64 * 64; i++) {
-        uint32_t h = (uint32_t)i * 2654435761u; h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
-        g_noise[i] = (float)(((h & 1023) + ((h >> 10) & 1023)) / 1023.0 * .5 + 1e-6);   /* triangular, 0..1 */
-    }
-    for (int j = 0; j < lh; j++)
-        for (int i = 0; i < lw; i++) {
-            double rgb[3];
-            ground_at(c, l, i * LGRID, j * LGRID, rgb);
-            add_light(rgb, light_at(s, (i * LGRID - l->mx) / l->mr, -(j * LGRID - l->my) / l->mr));
-            float *n = c->lm + ((size_t)j * lw + i) * 3;
-            n[0] = (float)rgb[0]; n[1] = (float)rgb[1]; n[2] = (float)rgb[2];
-        }
-    float *row = c->lm + (size_t)lh * lw * 3;     /* one stretched row of nodes */
+/* Paint the ground into c->bg. It does not change with the story, so this
+   runs once for a screen. */
+static void paint_scene(canvas_t *c, const layout_t *l) {
     for (int y = 0; y < c->h; y++) {
-        float fy = (float)(y % LGRID) / LGRID;
-        const float *r0 = c->lm + (size_t)(y / LGRID) * lw * 3, *r1 = r0 + lw * 3;
-        for (int i = 0; i < lw * 3; i++) row[i] = r0[i] + (r1[i] - r0[i]) * fy;
         uint32_t *out = c->bg + (size_t)y * c->w;
-        const float *nz = g_noise + (y * 29 & 63) * 64;
-        int x = 0;
-        for (int i = 0; x < c->w; i++) {
-            const float *a = row + i * 3;
-            float r = a[0], g = a[1], b = a[2];
-            float dr = (a[3] - r) / LGRID, dg = (a[4] - g) / LGRID, db = (a[5] - b) / LGRID;
-            for (int k = 0; k < LGRID && x < c->w; k++, x++) {
-                float n = nz[(x + y * 17) & 63], R = r + n, G = g + n, B = b + n;
-                out[x] = (uint32_t)(R > 255 ? 255 : R) << 16 | (uint32_t)(G > 255 ? 255 : G) << 8 | (uint32_t)(B > 255 ? 255 : B);
-                r += dr; g += dg; b += db;
-            }
+        for (int x = 0; x < c->w; x++) {
+            double rgb[3];
+            ground_at(c, l, x, y, rgb);
+            out[x] = quantise(rgb, x, y);
         }
     }
 }
 
-static void over(double *rgb, uint32_t col, double a) {
-    rgb[0] += ((col >> 16 & 255) - rgb[0]) * a;
-    rgb[1] += ((col >> 8 & 255) - rgb[1]) * a;
-    rgb[2] += ((col & 255) - rgb[2]) * a;
+/* Blend col over the back buffer in the rectangle x0..x1, y0..y1 (pixels, not
+   whole ones): each pixel takes the share of it the rectangle covers, so an
+   edge between two pixels is as sharp as the screen allows and a moving edge
+   moves smoothly. */
+static void fill_rect(canvas_t *c, double x0, double y0, double x1, double y1, uint32_t col, double a) {
+    if (a <= 0 || x1 <= x0 || y1 <= y0) return;
+    int ix0 = (int)floor(x0), ix1 = (int)ceil(x1), iy0 = (int)floor(y0), iy1 = (int)ceil(y1);
+    if (ix0 < 0) ix0 = 0;
+    if (iy0 < 0) iy0 = 0;
+    if (ix1 > c->w) ix1 = c->w;
+    if (iy1 > c->h) iy1 = c->h;
+    for (int y = iy0; y < iy1; y++) {
+        double cy = fmin(y + 1, y1) - fmax(y, y0);
+        uint32_t *row = c->back + (size_t)y * c->w;
+        for (int x = ix0; x < ix1; x++) {
+            double cx = fmin(x + 1, x1) - fmax(x, x0);
+            row[x] = mix(row[x], col, cx * cy * a);
+        }
+    }
 }
 
-/* The colour of the shell (lid = 0) or of the lifted side (lid = 1) at u,
-   0 on the face towards the core, 1 on the outside. Unlit it is a graphite
-   body with the core's light on its inner edge; as it takes the light the
-   brand colour spreads from that edge outwards. The lifted side faces the
-   core, so it is the lighter tone: that is why the flat mark has two. */
-static uint32_t body_colour(const scene_t *s, double u, int lid) {
-    uint32_t dark = mix(0x23241f, C_BGLOW, clamp01(s->power * (lid ? 1.0 : .85) * exp(-u * 4.2)));
-    uint32_t full = lid ? mix(mix(C_BGLOW, 0xffffff, .35), C_BGLOW, sstep(0, .45, u))
-                        : mix(mix(C_BRAND, C_BGLOW, .40), C_BRAND, sstep(0, .38, u));
-    uint32_t col = mix(dark, full, clamp01(s->shell * 1.7 - u * .7));
-    return lid ? mix(col, 0xffffff, s->flash * .7) : col;
-}
-
-/* The mark, exactly, over its own square of the screen. */
+/* The mark over its own part of the screen. A mark unit is l->mr / M_HALF
+   pixels; the edges are put on whole pixels, so the slots are square and the
+   line and the outline keep one thickness on every screen. */
 static void draw_mark(canvas_t *c, const layout_t *l, const scene_t *s, double fade) {
-    double px = 1.0 / l->mr, lf = s->lift * M_LIFT, cr = M_CORE * (.30 + .70 * s->core);
-    int x0 = (int)(l->mx - 1.7 * l->mr), x1 = (int)(l->mx + 1.7 * l->mr) + 1;
-    int y0 = (int)(l->my - 1.7 * l->mr), y1 = (int)(l->my + 1.7 * l->mr) + 1;
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > c->w) x1 = c->w;
-    if (y1 > c->h) y1 = c->h;
-    for (int py = y0; py < y1; py++) {
-        for (int pxl = x0; pxl < x1; pxl++) {
-            double x = (pxl + .5 - l->mx) * px, y = -(py + .5 - l->my) * px, rgb[3];
-            double h = hexd(x, y), sect = fmin(x, -.5 * x + K30 * y), solid = 0;
-            ground_at(c, l, pxl, py, rgb);
-            add_light(rgb, light_at(s, x, y) * fade);
-            /* shell: the hexagon band, less the lifted side's sixth */
-            double sd = fmax(fmax(h - K30, M_AIN - h), sect), cov = clamp01(.5 - sd / px);
-            if (cov > 0) { over(rgb, body_colour(s, clamp01((h - M_AIN) / M_T), 0), cov * fade); solid = cov; }
-            /* the lifted side: the same sixth, moved out along its normal */
-            double x2 = x - .5 * lf, y2 = y - K30 * lf, h2 = .5 * x2 + K30 * y2;
-            sd = fmax(fmax(h2 - K30, M_AIN - h2), -fmin(x2, -.5 * x2 + K30 * y2));
-            cov = clamp01(.5 - sd / px);
-            if (cov > 0) { over(rgb, body_colour(s, clamp01((h2 - M_AIN) / M_T), 1), cov * fade); solid = fmax(solid, cov); }
-            if (s->core > 0) {
-                double d = sqrt(x * x + y * y);
-                cov = clamp01(.5 - (d - cr) / px);
-                if (cov > 0) {
-                    uint32_t lit = mix(0xfffef4, C_BGLOW, sstep(.35, 1.0, d / cr));
-                    over(rgb, mix(0x6a6420, lit, sstep(0, .55, s->power)), cov * fade);
-                    solid = fmax(solid, cov);
-                }
-            }
-            uint32_t q = quantise(rgb, pxl, py);
-            if (solid >= 1) q = (uint32_t)(rgb[0] + .5) << 16 | (uint32_t)(rgb[1] + .5) << 8 | (uint32_t)(rgb[2] + .5);
-            c->back[(size_t)py * c->w + pxl] = q;
-        }
+    double k = l->mr / M_HALF, ox = l->mx - M_CX * k, oy = l->my - M_CY * k;
+#define MX(v) floor(ox + (v) * k + .5)
+#define MY(v) floor(oy + (v) * k + .5)
+    double th = floor(4 * k + .5);
+    if (th < 1) th = 1;
+    double a = s->slots * fade;
+    /* the line, drawn from the left */
+    double lx0 = MX(8), lx1 = MX(92), ly = MY(20) - floor(th / 2);
+    fill_rect(c, lx0, ly, lx0 + (lx1 - lx0) * s->line, ly + th, C_BGLOW, fade);
+    /* the first slot: a dark body, and the amber rising in it */
+    double fx0 = MX(8), fx1 = MX(46), fy0 = MY(30), fy1 = MY(68);
+    fill_rect(c, fx0, fy0, fx1, fy1, C_OVERLAY, a);
+    double level = fy1 - (fy1 - fy0) * clamp01(s->fill);
+    fill_rect(c, fx0, level, fx1, fy1, s->flash > .02 ? mix(C_BRAND, C_BGLOW, s->flash * .45) : C_BRAND, a);
+    /* the open slot: four bars, th wide, centred on its edge */
+    double ox0 = MX(54) - floor(th / 2), ox1 = MX(92) - floor(th / 2) + th;
+    double oy0 = MY(30) - floor(th / 2), oy1 = MY(68) - floor(th / 2) + th;
+    if (s->old >= 0) {
+        /* The update story. The old system is one rectangle that goes from
+           the first slot's place to the open slot's: on the way its amber
+           drains and its edge turns into the outline. The open slot is the
+           larger of the two (its outline is centred on the slot's edge), so
+           the rectangle grows by half the outline on each side as it goes;
+           at the end it is the open slot to the pixel. */
+        double p = s->move, q = p * p * (3 - 2 * p), oa = s->old * fade;
+        double x0 = fx0 + (ox0 - fx0) * q, x1 = fx1 + (ox1 - fx1) * q;
+        double y0 = fy0 + (oy0 - fy0) * q, y1 = fy1 + (oy1 - fy1) * q;
+        double drain = clamp01(p * 1.6), edge = clamp01(p * 1.6 - .25);
+        fill_rect(c, x0, y0, x1, y1, C_BRAND, oa * (1 - drain));
+        fill_rect(c, x0, y0, x1, y0 + th, C_BGLOW, oa * edge);
+        fill_rect(c, x0, y1 - th, x1, y1, C_BGLOW, oa * edge);
+        fill_rect(c, x0, y0 + th, x0 + th, y1 - th, C_BGLOW, oa * edge);
+        fill_rect(c, x1 - th, y0 + th, x1, y1 - th, C_BGLOW, oa * edge);
+    } else {
+        fill_rect(c, ox0, oy0, ox1, oy0 + th, C_BGLOW, a);
+        fill_rect(c, ox0, oy1 - th, ox1, oy1, C_BGLOW, a);
+        fill_rect(c, ox0, oy0 + th, ox0 + th, oy1 - th, C_BGLOW, a);
+        fill_rect(c, ox1 - th, oy0 + th, ox1, oy1 - th, C_BGLOW, a);
     }
+#undef MX
+#undef MY
 }
 
 /* Fill a convex polygon of n points grown by radius r, so its corners are
@@ -1115,7 +1016,7 @@ static void fill_round(canvas_t *c, const double *px, const double *py, int n, d
 }
 
 /* A small pool of light on the back buffer: the head of the progress line,
-   the dot of the i, a typed character. */
+   a typed character. */
 static void glow(canvas_t *c, double cx, double cy, double r, uint32_t col, double a) {
     int x0 = (int)(cx - 3 * r), x1 = (int)(cx + 3 * r) + 1, y0 = (int)(cy - 3 * r), y1 = (int)(cy + 3 * r) + 1;
     if (a <= 0 || r <= 0) return;
@@ -1129,13 +1030,10 @@ static void glow(canvas_t *c, double cx, double cy, double r, uint32_t col, doub
         }
 }
 
-/* The wordmark, centred on cx with its baseline on base_y. The dot of the i
-   is the core again: it takes the light when the core does. */
-static void draw_wordmark(canvas_t *c, const wordmark_t *m, int cx, int base_y, double lit, double a) {
+/* The wordmark, centred on cx with its baseline on base_y. */
+static void draw_wordmark(canvas_t *c, const wordmark_t *m, int cx, int base_y, double a) {
     if (a <= 0) return;
     int x0 = cx - m->w / 2, y0 = base_y - m->base, i = 0;
-    uint32_t dot = mix(C_HOT, C_BGLOW, lit);
-    glow(c, x0 + m->tx * .5, y0 + m->ty * .5, m->tx * 1.1, C_BRAND, .22 * lit * a);
     for (int k = 0; k < m->n; k++) {
         int b = m->d[k], n = b < 0x40 ? b + 1 : b >= 0xc0 ? b - 0xbf : 1;
         double cov = b < 0x40 ? 0 : b >= 0xc0 ? 1 : (b - 0x40) / 127.0;
@@ -1143,7 +1041,7 @@ static void draw_wordmark(canvas_t *c, const wordmark_t *m, int cx, int base_y, 
             int mx = (i + j) % m->w, my = (i + j) / m->w, x = x0 + mx, y = y0 + my;
             if (x < 0 || y < 0 || x >= c->w || y >= c->h) continue;
             uint32_t *px = c->back + (size_t)y * c->w + x;
-            *px = mix(*px, mx < m->tx && my < m->ty ? dot : C_HOT, cov * a);
+            *px = mix(*px, C_HOT, cov * a);
         }
         i += n;
     }
@@ -1166,7 +1064,7 @@ static void draw_slots(canvas_t *c, const layout_t *l, double a) {
         for (int k = 0; k < l->seg_w; k++)
             for (int j = 0; j < l->seg_h; j++) {
                 uint32_t *p = c->back + (size_t)(l->seg_y + j) * c->w + x + k;
-                *p = mix(*p, lit ? 0x4a4b43 : C_OVERLAY, a);
+                *p = mix(*p, lit ? C_MUTED : C_OVERLAY, a);
             }
         if (lit) {
             int w = (int)(l->seg_w * clamp01(g_progress) + .5);
@@ -1178,7 +1076,7 @@ static void draw_slots(canvas_t *c, const layout_t *l, double a) {
                 }
         }
         draw_text(c, F_CAPS, name[i], x + (l->seg_w - text_width(F_CAPS, name[i], track)) / 2, l->lab_y, track,
-                  lit ? C_SUBTEXT : 0x6c6e64, a);
+                  lit ? C_SUBTEXT : C_MUTED, a);
     }
 }
 
@@ -1189,7 +1087,7 @@ static void draw_version(canvas_t *c, const layout_t *l, int y, double a) {
     int wv = ver[0] ? text_width(F_SANS, ver, 0) : 0, wd = g_digest[0] ? text_width(F_MONO, g_digest, 0) : 0;
     int x = (c->w - wv - gap - wd) / 2;
     draw_text(c, F_SANS, ver, x, y, 0, C_LABEL, a);
-    draw_text(c, F_MONO, g_digest, x + wv + gap, y, 0, 0x6c6e64, a);
+    draw_text(c, F_MONO, g_digest, x + wv + gap, y, 0, C_MUTED, a);
 }
 
 /* The passphrase: a title, one round field, one line under it. Each typed
@@ -1208,7 +1106,7 @@ static void draw_prompt(canvas_t *c, const layout_t *l, double t) {
     double r = l->field_h * .5, fy = l->field_y + r;
     double bx[2] = { cx - fw * .5 + r, cx + fw * .5 - r }, by[2] = { fy, fy };
     fill_round(c, bx, by, 2, r, bad ? C_ERROR : C_BORDER, bad ? .85 : 1);
-    fill_round(c, bx, by, 2, r - tu, 0x151613, 1);
+    fill_round(c, bx, by, 2, r - tu, C_BASE, 1);
     if (g_pr.st == P_ASK && !g_pr.silent) {
         if (g_pr.echo) {
             /* Echo=1: the asker wants the text shown. Non-ASCII as '*'. */
@@ -1248,13 +1146,14 @@ static void draw_prompt(canvas_t *c, const layout_t *l, double t) {
         draw_center(c, F_SANS, strstr(g_pr.title, "recovery key") ? "Wrong passphrase or recovery key, try again"
                                                                  : "Wrong passphrase, try again", l->note_y, 0, C_ERROR, 1);
     else
-        draw_center(c, F_SANS, "Enter to unlock  \xc2\xb7  Esc to clear", l->note_y, 0, 0x777a6f, 1);
+        draw_center(c, F_SANS, "Enter to unlock  \xc2\xb7  Esc to clear", l->note_y, 0, C_LABEL, 1);
 }
 
-/* --mark=x,y,r in shares of the width, the height and the height: the build
-   uses it to draw the GRUB and lock screen grounds with the same light. */
+/* --mark=x,y,r in shares of the width, the height and the height (the centre
+   of the mark and half its width): the build uses it to draw the GRUB
+   ground. */
 static double g_mark[3];
-static int g_bench;   /* --bench=N with --render: time N frames of the opening, each with the light changed */
+static int g_bench;   /* --bench=N with --render: time N frames of the opening and N of the settled screen */
 
 static layout_t layout(const canvas_t *c) {
     layout_t l; memset(&l, 0, sizeof l);
@@ -1263,10 +1162,10 @@ static layout_t layout(const canvas_t *c) {
     g_tier = c->h >= 1500 ? 2 : c->h >= 900;
     l.tu = g_tier == 2 ? 2 : 1;
     l.trk = g_tier + 2;
-    l.mr = 118 * u; l.mx = c->w * .5; l.my = floor(c->h * .392) + .5;
+    l.mr = 112 * u; l.mx = floor(c->w * .5); l.my = floor(c->h * .400);
     if (g_mark[2] > 0) { l.mx = c->w * g_mark[0]; l.my = c->h * g_mark[1]; l.mr = c->h * g_mark[2]; }
     l.wm = &WORDMARK[c->h < 900 ? 0 : c->h < 1300 ? 1 : c->h < 1900 ? 2 : 3];
-    l.base_y = (int)(l.my + l.mr + 60 * u) + l.wm->base;
+    l.base_y = (int)(l.my + l.mr * (68 - M_CY) / M_HALF + 64 * u) + l.wm->base;
     l.seg_w = (int)(148 * u); l.seg_gap = (int)(14 * u); l.seg_h = u < 1.4 ? 2 : (int)(2 * u);
     l.seg_y = (int)(c->h * .772);
     l.lab_y = l.seg_y + l.seg_h + (int)(13 * u) + face(F_CAPS)->cap;
@@ -1278,72 +1177,82 @@ static layout_t layout(const canvas_t *c) {
     l.field_y = l.title_y + (int)(26 * u);
     l.note_y = l.field_y + l.field_h + (int)(32 * u);
     l.pver_y = l.note_y + (int)(46 * u);
-    l.top = (int)(l.my - 1.7 * l.mr) - 1;
+    l.top = (int)(l.my - l.mr) - 2;
     if (l.top < 0) l.top = 0;
     l.bottom = l.pver_y + 12 * l.tu;
     return l;
 }
 
-/* The story, in seconds. The core lights; the shell takes its light from the
-   inside out; the name comes up. Then the sixth side lifts and the light gets
-   out, and only then the screen says what is booting. While a passphrase is
-   wanted the clock waits just before the lift: the side stays seated and the
-   light stays in, until the disk is open. */
-#define T_CORE   0.25
-#define T_SHELL  0.55
+/* The story, in seconds. The line is drawn; the two slots come up under it
+   and the amber starts to rise in the first one; the name comes up. Then the
+   slot fills to the top, and only then the screen says what is booting. While
+   a passphrase is wanted the clock waits just before that: the slot stays a
+   third full until the disk is open. */
+#define T_LINE   0.25
+#define T_SLOTS  0.55
 #define T_WORD   1.00
-#define T_LIFT   1.55
+#define T_FILL   1.55
 #define T_INFO   1.95
-#define LIFT_SEATED 0.36
+#define FILL_HELD 0.36
+#define T_UP_MOVE 1.00   /* the update story: the old system leaves the first slot */
 
 static scene_t scene_at(double t) {
     scene_t s; memset(&s, 0, sizeof s);
-    s.core = ease_out(seg(t, T_CORE, .45));
-    s.power = .70 * ease_out(seg(t, T_CORE, .95)) + .30 * ease_out(seg(t, T_LIFT, .6));
-    s.shell = sstep(0, 1, seg(t, T_SHELL, .85));
-    s.lift = LIFT_SEATED + (1 - LIFT_SEATED) * ease_back(seg(t, T_LIFT, .60));
-    s.flash = t > T_LIFT ? exp(-(t - T_LIFT) * 3.5) * seg(t, T_LIFT, .12) : 0;
+    s.old = -1;
+    s.line = ease_out(seg(t, T_LINE, .55));
+    s.slots = sstep(0, 1, seg(t, T_SLOTS, .45));
+    s.fill = FILL_HELD * ease_out(seg(t, T_SLOTS + .15, .70)) + (1 - FILL_HELD) * ease_out(seg(t, T_FILL, .60));
+    s.flash = t > T_FILL + .45 ? exp(-(t - T_FILL - .45) * 6) * seg(t, T_FILL + .45, .12) : 0;
+    if (g_upgrade) {
+        /* The update story, on the same clock. The old system comes up full
+           in the first slot, where the running system always is. Then it
+           goes to the right and becomes the open slot, and the new system
+           starts to rise in the place it left. From T_FILL on it is the
+           ordinary story: the slot fills to the top, and a passphrase holds
+           it at a third. So both stories end on the same mark, and a boot
+           that is cut short has still shown which slot is which. */
+        s.old = sstep(0, 1, seg(t, T_SLOTS, .35));
+        s.move = seg(t, T_UP_MOVE, T_FILL - T_UP_MOVE);
+        s.slots = sstep(0, 1, seg(t, T_UP_MOVE, .25));
+        s.fill = FILL_HELD * ease_out(seg(t, T_UP_MOVE + .20, T_FILL - T_UP_MOVE - .20)) + (1 - FILL_HELD) * ease_out(seg(t, T_FILL, .60));
+    }
     return s;
 }
 
-static int g_have_scene;      /* --power= and friends were given */
-static scene_t g_scene_set = { -1, -1, -1, -1, 0, {0, 0}, {0, 0}, {0, 0}, {0, 0}, 0, 0 };
+static int g_have_scene;      /* --line= and friends were given */
+static scene_t g_scene_set = { -1, -1, -1, 0, -1, 0 };
 
 /* One frame at t seconds on the story's clock. fade is 1 for full brightness,
    falling to 0 as the splash hands the screen over. Returns 1 when the whole
-   ground was repainted (the light moved), 0 when only the rows l->top to
-   l->bottom and the foot line changed. */
+   ground was repainted (the first frame on a screen), 0 when only the rows
+   l->top to l->bottom and the foot line changed. */
 static int gfx_frame(canvas_t *c, const layout_t *l, double t, double fade, int frame) {
     (void)frame;
     scene_t s = scene_at(t);
     if (g_have_scene) {
-        if (g_scene_set.power >= 0) s.power = g_scene_set.power;
-        if (g_scene_set.shell >= 0) s.shell = g_scene_set.shell;
-        if (g_scene_set.lift >= 0) s.lift = g_scene_set.lift;
-        if (g_scene_set.core >= 0) s.core = g_scene_set.core;
+        if (g_scene_set.line >= 0) s.line = g_scene_set.line;
+        if (g_scene_set.slots >= 0) s.slots = g_scene_set.slots;
+        if (g_scene_set.fill >= 0) s.fill = g_scene_set.fill;
         s.flash = 0;
     }
-    s.power *= fade;
-    scene_derive(&s);
     int full = 0;
-    if (!c->lit || fabs(s.power - c->lit_power) > .004 || fabs(s.lift - c->lit_lift) > .004) {
-        paint_scene(c, l, &s);
-        c->lit = 1; c->lit_power = s.power; c->lit_lift = s.lift;
+    if (!c->lit) {
+        paint_scene(c, l);
+        c->lit = 1;
         memcpy(c->back, c->bg, (size_t)c->w * c->h * 4);
         full = 1;
     } else {
         clear_rect(c, 0, l->top, c->w, l->bottom - l->top);
         clear_rect(c, 0, l->foot_y - 20 * l->tu, c->w, 30 * l->tu);
     }
-    /* The core breathes slowly while the boot runs, and answers each key. */
+    /* The first slot answers each key with a little light. */
     scene_t m = s;
-    if (t > T_INFO) m.power *= 1 + .025 * sin((t - T_INFO) * 2 * M_PI / 4.5);
-    m.power = clamp01(m.power + .22 * exp(-(t - g_key_at) * 7));
-    draw_mark(c, l, &m, 1);
+    m.flash = clamp01(m.flash + .5 * exp(-(t - g_key_at) * 7));
+    draw_mark(c, l, &m, fade);
     if (g_bare) return full;
 
     double wa = sstep(0, 1, seg(t, T_WORD, .45)) * fade;
-    draw_wordmark(c, l->wm, c->w / 2, l->base_y, s.core, wa);
+    draw_wordmark(c, l->wm, c->w / 2, l->base_y, wa);
 
     if (g_pr.st != P_NONE) {
         draw_prompt(c, l, t);
@@ -1353,11 +1262,13 @@ static int gfx_frame(canvas_t *c, const layout_t *l, double t, double fade, int 
     double ia = sstep(0, 1, seg(t, T_INFO, .45)) * fade;
     if (g_slot >= 0) draw_slots(c, l, ia);
     draw_version(c, l, l->ver_y, ia);
+    /* The update story says in words what the mark just did. */
+    if (g_upgrade) draw_center(c, F_CAPS, "UPDATED  \xc2\xb7  THE PREVIOUS SYSTEM IS KEPT", l->ver_y + (int)(30 * l->u), l->trk, C_LABEL, ia);
     /* The foot line: a note when there is something to say, the key hint
        while D does something, else the family credit. */
     if (g_note[0]) draw_center(c, F_SANS, g_note, l->foot_y, 0, C_WARN, ia);
     else if (g_hotkey) draw_center(c, F_SANS, "Press D for boot details", l->foot_y, 0, C_MUTED, ia);
-    else draw_center(c, F_CAPS, "BUILT ON HADRON  \xc2\xb7  BY KAIROS", l->foot_y, l->trk, 0x4b4d45, ia);
+    else draw_center(c, F_CAPS, "BUILT ON HADRON  \xc2\xb7  BY KAIROS", l->foot_y, l->trk, C_MUTED, ia);
     return full;
 }
 static int g_tty = -1;     /* the VT we switched to graphics mode, if any */
@@ -1385,10 +1296,16 @@ static int gfx_run(double duration) {
     for (int frame = 0; !g_exit; frame++) {
         double now = now_sec(), t = now - t0, run = now - started, fade = 1;
         /* While the passphrase is wanted the story waits just before the
-           lift: the sixth side stays seated until the disk is open. */
-        if (g_pr.st != P_NONE && t - waited >= T_LIFT) waited += now - last;
+           fill: the first slot stays a third full until the disk is open. */
+        if (g_pr.st != P_NONE && t - waited >= T_FILL) waited += now - last;
         last = now;
-        g_clock = t -= waited;
+        t -= waited;
+        /* A second question can come after the clock went on: a wrong
+           passphrase is only known some seconds after it was typed. Take the
+           clock back, so the slot is a third full again while the disk is
+           still locked. */
+        if (g_pr.st != P_NONE && t > T_FILL) { waited += t - T_FILL; t = T_FILL; }
+        g_clock = t;
         if (duration > 0) {
             if (run >= duration) break;
             if (run > duration - fade_s) fade = (duration - run) / fade_s;
@@ -1441,7 +1358,7 @@ static int render_ppm(const char *path, int w, int h, double t, const char *prom
         g_pr.len = 8; memset(g_pr.buf, 'x', 8);
     }
     if (hint) g_hotkey = 1;
-    if (prompt && t > T_LIFT) t = T_LIFT;
+    if (prompt && t > T_FILL) t = T_FILL;
     g_clock = t;
     if (prompt && !strcmp(prompt, "key")) g_key_at = t - .04;
     if (g_bench > 0) {
@@ -1449,7 +1366,7 @@ static int render_ppm(const char *path, int w, int h, double t, const char *prom
         for (int i = 0; i < g_bench; i++) { gfx_frame(&c, &l, .3 + 2.0 * i / g_bench, 1, i); blit(&c, 0, c.h); }
         double b = now_sec();
         for (int i = 0; i < g_bench; i++) { gfx_frame(&c, &l, 6, 1, i); blit(&c, l.top, l.bottom); }
-        printf("%dx%d: %.1f ms a frame while the light changes, %.1f ms once it stands\n", w, h,
+        printf("%dx%d: %.1f ms a frame in the opening, %.1f ms once it stands\n", w, h,
                (b - a) * 1000 / g_bench, (now_sec() - b) * 1000 / g_bench);
     }
     gfx_frame(&c, &l, t, 1, 1);
@@ -1509,24 +1426,24 @@ int main(int argc, char **argv) {
         else if (!strncmp(a, "--digest=", 9)) snprintf(g_digest, sizeof g_digest, "%s", a + 9);
         else if (!strncmp(a, "--version=", 10)) snprintf(g_ver, sizeof g_ver, "%s", a + 10);
         else if (!strncmp(a, "--note=", 7)) snprintf(g_note, sizeof g_note, "%s", a + 7);
-        /* The scene on its own, for the grounds the build draws with the same
-           light (GRUB, the lock screen, the installer's desktop). */
+        /* The mark on its ground, without the name and the text. */
         else if (!strcmp(a, "--bare")) g_bare = 1;
-        /* The GRUB background tools/gen-grub-bg.py writes: the mark asleep, a
-           dark shell lit only on its inner edge. */
+        /* The update story, for --render previews and for a test boot. */
+        else if (!strcmp(a, "--upgrade")) g_upgrade = 1;
+        /* The GRUB background tools/gen-grub-bg.py writes: the whole mark at
+           the left of the screen, where the menu leaves room for it. */
         else if (!strcmp(a, "--grub")) {
             g_bare = 1;
-            g_mark[0] = .29; g_mark[1] = .54; g_mark[2] = .27;
-            g_scene_set.power = .52; g_scene_set.shell = 0; g_scene_set.lift = 1; g_scene_set.core = 1;
+            g_mark[0] = .27; g_mark[1] = .50; g_mark[2] = .14;
+            g_scene_set.line = 1; g_scene_set.slots = 1; g_scene_set.fill = 1;
             g_have_scene = 1;
         }
         else if (!strncmp(a, "--bench=", 8)) g_bench = atoi(a + 8);
         else if (!strncmp(a, "--ground=", 9)) g_ground = strtol(a + 9, NULL, 16);
         else if (!strncmp(a, "--mark=", 7)) sscanf(a + 7, "%lf,%lf,%lf", &g_mark[0], &g_mark[1], &g_mark[2]);
-        else if (!strncmp(a, "--power=", 8)) { g_scene_set.power = atof(a + 8); g_have_scene = 1; }
-        else if (!strncmp(a, "--shell=", 8)) { g_scene_set.shell = atof(a + 8); g_have_scene = 1; }
-        else if (!strncmp(a, "--lift=", 7)) { g_scene_set.lift = atof(a + 7); g_have_scene = 1; }
-        else if (!strncmp(a, "--core=", 7)) { g_scene_set.core = atof(a + 7); g_have_scene = 1; }
+        else if (!strncmp(a, "--line=", 7)) { g_scene_set.line = atof(a + 7); g_have_scene = 1; }
+        else if (!strncmp(a, "--slots=", 8)) { g_scene_set.slots = atof(a + 8); g_have_scene = 1; }
+        else if (!strncmp(a, "--fill=", 7)) { g_scene_set.fill = atof(a + 7); g_have_scene = 1; }
         else if (!strcmp(a, "--agent")) g_agent_mode = 1;
         else if (!strcmp(a, "--no-agent")) g_agent_mode = 0;
         /* Anything else is ignored on purpose: a newer kairos-init may pass a
@@ -1534,6 +1451,18 @@ int main(int argc, char **argv) {
            over that. */
     }
     load_version();
+    /* sengu.upgraded: this is the first boot after an update. Only a boot of
+       the active system can be that: on the previous system (a rollback or
+       the boot loader's fallback) or the recovery system the word is not
+       believed, so those never look like an update (agent.c). */
+    {
+        char buf[4096]; FILE *f = fopen("/proc/cmdline", "r");
+        if (f) {
+            size_t n = fread(buf, 1, sizeof buf - 1, f); fclose(f);
+            buf[n] = 0;
+            if (cmdline_update_boot(buf)) g_upgrade = 1;
+        }
+    }
     if (render) return render_ppm(render, rw, rh, at, prompt, hint);
     /* bootvine has the screen (started in the initramfs, it is still
        following the boot): draw nothing over it. */

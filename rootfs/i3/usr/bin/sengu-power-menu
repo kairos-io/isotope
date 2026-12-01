@@ -18,7 +18,7 @@ sel=$({ [ -z "$lock" ] || printf '%s\t%s\n' Lock 󰌾
     printf '%s\t%s\n' "Log out" 󰍃 Suspend 󰒲 Restart 󰜉 "Power off" 󰐥; } |
     sengu-pick Power "$rows") || exit 0
 case "$sel" in
-    Lock)        sengu-not-live i3lock --ignore-empty-password --show-failed-attempts --color=141411 ;;
+    Lock)        sengu-not-live i3lock --ignore-empty-password --show-failed-attempts --color=14120f ;;
     "Log out")   i3-msg exit ;;
     Suspend)     power suspend ;;
     Restart)     power reboot ;;

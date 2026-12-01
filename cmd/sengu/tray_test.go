@@ -598,11 +598,11 @@ func TestTerminalArgv(t *testing.T) {
 }
 
 func TestIcons(t *testing.T) {
-	// Points of the 512 box of the mark: on the ring's right side, where the
-	// cut around the badge also passes; the badge's centre; and the badge
-	// below its glyph.
+	// Points of the 512 box of the mark: on the right side of the open
+	// slot's outline, where the cut around the badge also passes; the
+	// badge's centre; and the badge below its glyph, which is under the mark.
 	type pt struct{ x, y float64 }
-	ring, centre, badge := pt{407, 286}, pt{404, 404}, pt{404, 492}
+	ring, centre, badge := pt{455, 300}, pt{404, 404}, pt{404, 492}
 	for _, dark := range []bool{true, false} {
 		th := iconThemes[dark]
 		for _, kind := range iconKinds {
@@ -631,7 +631,7 @@ func TestIcons(t *testing.T) {
 					if c := at(ring); c != th.mark {
 						t.Errorf("idle/%v/%d: ring %v, want the mark %v", dark, size, c, th.mark)
 					}
-					if c := at(centre); c.A != 0 {
+					if c := at(badge); c.A != 0 {
 						t.Errorf("idle/%v/%d: a badge is drawn: %v", dark, size, c)
 					}
 					continue

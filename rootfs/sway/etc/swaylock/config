@@ -4,29 +4,29 @@
 # The plain Sengu background, scaled to fill; `color` shows if it is missing.
 image=/usr/share/backgrounds/sengu/sengu-plain-night-1920x1080.png
 scaling=fill
-color=141411
+color=14120f
 font=Inter Variable
 indicator-radius=90
 indicator-thickness=8
 show-failed-attempts
 ignore-empty-password
 
-inside-color=141411
-inside-clear-color=141411
-inside-caps-lock-color=141411
-inside-ver-color=141411
-inside-wrong-color=141411
+inside-color=14120f
+inside-clear-color=14120f
+inside-caps-lock-color=14120f
+inside-ver-color=14120f
+inside-wrong-color=14120f
 
-ring-color=393a34
-ring-clear-color=f4f5f2
-ring-caps-lock-color=ea8a18
-ring-ver-color=e9e7c1
-ring-wrong-color=ff7172
+ring-color=3a362d
+ring-clear-color=efe6d4
+ring-caps-lock-color=f0883a
+ring-ver-color=e6d7b9
+ring-wrong-color=ff7672
 
-key-hl-color=e9e7c1
-bs-hl-color=ff7172
-caps-lock-key-hl-color=ea8a18
-caps-lock-bs-hl-color=ff7172
+key-hl-color=e6d7b9
+bs-hl-color=ff7672
+caps-lock-key-hl-color=f0883a
+caps-lock-bs-hl-color=ff7672
 
 line-color=00000000
 line-clear-color=00000000
@@ -35,11 +35,11 @@ line-ver-color=00000000
 line-wrong-color=00000000
 separator-color=00000000
 
-text-color=f4f5f2
-text-clear-color=f4f5f2
-text-caps-lock-color=ea8a18
-text-ver-color=e9e7c1
-text-wrong-color=ff7172
-layout-text-color=f4f5f2
-layout-bg-color=141411
+text-color=efe6d4
+text-clear-color=efe6d4
+text-caps-lock-color=f0883a
+text-ver-color=e6d7b9
+text-wrong-color=ff7672
+layout-text-color=efe6d4
+layout-bg-color=14120f
 layout-border-color=00000000

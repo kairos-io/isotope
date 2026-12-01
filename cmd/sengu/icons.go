@@ -32,24 +32,24 @@ type iconTheme struct {
 // iconThemes is keyed by dark: true for a dark panel, false for a light one.
 var iconThemes = map[bool]iconTheme{
 	true: {
-		mark: rgb(0xf4f5f2),
+		mark: rgb(0xefe6d4),
 		badge: map[string]color.NRGBA{
-			"update": rgb(0xe9e7c1),
-			"busy":   rgb(0xea8a18),
-			"reboot": rgb(0xd896db),
-			"error":  rgb(0xff7172),
+			"update": rgb(0xe6d7b9),
+			"busy":   rgb(0xf0883a),
+			"reboot": rgb(0xd69adb),
+			"error":  rgb(0xff7672),
 		},
-		glyph: rgb(0x141411),
+		glyph: rgb(0x14120f),
 	},
 	false: {
-		mark: rgb(0x1c1d19),
+		mark: rgb(0x191915),
 		badge: map[string]color.NRGBA{
-			"update": rgb(0x3e3e32),
-			"busy":   rgb(0x832d00),
-			"reboot": rgb(0x6432a9),
-			"error":  rgb(0xb00e50),
+			"update": rgb(0x3d362a),
+			"busy":   rgb(0x8a3200),
+			"reboot": rgb(0x6a35a8),
+			"error":  rgb(0xad1548),
 		},
-		glyph: rgb(0xffffff),
+		glyph: rgb(0xfbf8f1),
 	},
 }
 
@@ -76,40 +76,36 @@ func iconFor(s State) string {
 	return "idle"
 }
 
-// The mark, in the 512 × 512 box of docs/assets/sengu-mark.svg: the open
-// hexagon (ring), the pushed side above it (spark) and the core.
+// The mark, in a 512 × 512 box: the small-size drawing of
+// docs/assets/sengu-mark.svg (two slots under a line, one filled), with a
+// heavier line and outline than the full mark so it holds at 16 to 24 pixels,
+// and centred in the box. One colour: the open slot is told from the filled
+// one by its outline alone.
 var (
-	markRing = [][2]float64{
-		{423.12, 171.21}, {423.12, 376.01}, {245.76, 478.41}, {68.40, 376.01},
-		{68.40, 171.21}, {245.76, 68.81}, {245.76, 104.29}, {99.12, 188.95},
-		{99.12, 358.28}, {245.76, 442.94}, {392.40, 358.28}, {392.40, 188.95},
-	}
-	markSpark = [][2]float64{{266.24, 33.34}, {443.60, 135.74}, {412.88, 153.48}, {266.24, 68.81}}
+	markLine   = [4]float64{40.96, 133.12, 471.04, 163.84} // x0, y0, x1, y1
+	markFilled = [4]float64{40.96, 204.80, 235.52, 399.36}
+	markOpen   = [4]float64{276.48, 204.80, 471.04, 399.36} // outer edge
 )
 
 const (
-	coreX, coreY, coreR = 245.76, 273.61, 34.82
+	markStroke = 30.72 // the open slot's outline, inside its outer edge
 	// The badge sits in the bottom-right corner, inside the box; the cut is
 	// a wider circle around it, so a gap of panel separates badge and mark.
 	badgeX, badgeY, badgeR = 404.0, 404.0, 104.0
 	cutR                   = 132.0
 )
 
-// inPolygon reports whether (x, y) is inside the polygon p (even-odd rule).
-func inPolygon(p [][2]float64, x, y float64) bool {
-	in := false
-	for i, j := 0, len(p)-1; i < len(p); j, i = i, i+1 {
-		xi, yi, xj, yj := p[i][0], p[i][1], p[j][0], p[j][1]
-		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
-			in = !in
-		}
-	}
-	return in
+func inRect(r [4]float64, x, y float64) bool {
+	return x >= r[0] && x < r[2] && y >= r[1] && y < r[3]
 }
 
 // inMark reports whether (x, y), in the 512 box, is on the mark.
 func inMark(x, y float64) bool {
-	return inPolygon(markRing, x, y) || inPolygon(markSpark, x, y) || math.Hypot(x-coreX, y-coreY) < coreR
+	if inRect(markLine, x, y) || inRect(markFilled, x, y) {
+		return true
+	}
+	o, s := markOpen, markStroke
+	return inRect(o, x, y) && !inRect([4]float64{o[0] + s, o[1] + s, o[2] - s, o[3] - s}, x, y)
 }
 
 // segDist is the distance from (x, y) to the segment a-b.

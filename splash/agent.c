@@ -355,3 +355,19 @@ int agent_answer(agent_t *ag, const char *pass) {
     ag->next_scan = 0;   /* look for the next question on the next poll */
     return rc;
 }
+
+/* A whole word of a command line: between spaces, newlines or the ends. */
+static int cmdline_word(const char *cmdline, const char *word) {
+    size_t n = strlen(word);
+    for (const char *p = cmdline; (p = strstr(p, word)) != NULL; p += n) {
+        int start = p == cmdline || p[-1] == ' ' || p[-1] == '\n';
+        int end = p[n] == 0 || p[n] == ' ' || p[n] == '\n';
+        if (start && end) return 1;
+    }
+    return 0;
+}
+
+int cmdline_update_boot(const char *cmdline) {
+    return cmdline != NULL && cmdline_word(cmdline, "sengu.upgraded") &&
+           cmdline_word(cmdline, "cos-img/filename=/cOS/active.img");
+}

@@ -40,14 +40,25 @@ check "grubmenu.cfg preserves any pre-existing extra_cmdline" \
 # loglevel=3 is found raised to 4 in the real root, where kernel errors then
 # print over the splash and the login. sengu-console-level.service applies
 # the command line's value again; the boot details entry passes loglevel=4.
+# kairos-agent finds the menu entries with `--id\s([A-z0-9]*)\s{`
+# (bootentries.go): the id has to be the last word before the brace. An entry
+# it does not find cannot be selected, so `kairos-agent bootentry --select
+# fallback`, and with it `sengu rollback`, fails. The marks' classes are
+# therefore before the id.
+check "kairos-agent finds every menu entry of /etc/cos/grub.cfg by its id" \
+    "[ \"\$(grep -c '^ *menuentry ' /etc/cos/grub.cfg)\" = \"\$(grep -Ec -- '^ *menuentry .*--id [A-Za-z0-9]+ \{\$' /etc/cos/grub.cfg)\" ]"
+check "grubmenu.cfg's entries keep --id as the last option" \
+    "! grep '^ *menuentry ' $G | grep -Evq -- '--id [^ ]+ \{\$'"
+check "the four entries of kairos-init have their marks' classes" \
+    "[ \"\$(grep -Ec -- ' --class sengu-(active|fallback|recovery) --id (cos|fallback|recovery|statereset) \{\$' /etc/cos/grub.cfg)\" = 4 ]"
 check "console level unit is enabled in sysinit" \
     'test -x /usr/libexec/sengu-console-level && test "$(readlink /etc/systemd/system/sysinit.target.wants/sengu-console-level.service)" = /usr/lib/systemd/system/sengu-console-level.service && test -f /usr/lib/systemd/system/sengu-console-level.service'
 check "console level script applies the last loglevel= and only the first field" \
     'd=$(mktemp -d) && echo "quiet loglevel=3 udev.log_level=3 loglevel=4 sengu.bootvine" > $d/c && echo "7 4 1 7" > $d/p && /usr/libexec/sengu-console-level $d/c $d/p && [ "$(cat $d/p)" = 4 ] && echo "console=tty1 rd.udev.log_level=3" > $d/c && echo "7 4 1 7" > $d/p && /usr/libexec/sengu-console-level $d/c $d/p && [ "$(cat $d/p)" = "7 4 1 7" ]'
 check "boot details entry lets kernel errors through (loglevel=4 last)" \
     "grep -q 'loglevel=4 sengu.bootvine\$' $G"
-check "grubmenu.cfg sets the console palette (violet ink, not black)" \
-    "grep -q '^set sengu_vt_palette=\"vt.default_red=0x1a,' $G && grep -q 'extra_cmdline}.*\${sengu_vt_palette}' $G"
+check "grubmenu.cfg sets the console palette (the charcoal ground, not black)" \
+    "grep -q '^set sengu_vt_palette=\"vt.default_red=0x14,' $G && grep -q 'extra_cmdline}.*\${sengu_vt_palette}' $G"
 
 # The installed EFI GRUB's $prefix is (COS_STATE)/grub2. A command.lst in
 # $prefix/<platform> makes rmmod a real command, and /etc/cos/grub.cfg's
@@ -72,16 +83,17 @@ check "grubmenu.cfg loads the theme modules from \$prefix first" \
 # theme's own menu fonts (Inter), from the theme directory.
 check "grubmenu.cfg loads only the theme's fonts" "! grep '^ *loadfont' $G | grep -qv 'themes/sengu/'"
 
-# The desktop wallpaper is sengu-desktop-night.png, a link to the release
-# wallpaper (Sengu 1, Hydrogen) or, on a development build, to the commit
-# wallpaper. The tiles and the plain image are drawn at build time.
+# The desktop wallpaper is sengu-desktop-night.png, a link to the release's
+# artwork, to the brand background when the release has none, or, on a
+# self-built image, to the picture with its commit. The brand background and
+# the plain image are drawn at build time.
 WP=/usr/share/backgrounds/sengu
 check "the desktop wallpaper is a PNG" "[ \"\$(head -c 4 $WP/sengu-desktop-night.png | tail -c 3)\" = PNG ]"
-for w in sengu-tiles-night-3840x2160 sengu-plain-night-1920x1080; do
+for w in sengu-brand-night-3840x2160 sengu-plain-night-1920x1080; do
     check "wallpaper $w.png is a PNG" "[ \"\$(head -c 4 $WP/$w.png | tail -c 3)\" = PNG ]"
 done
 case "${EXPECTED%% *}" in niri|cosmic)
-    check "the day wallpaper is a PNG" "[ \"\$(head -c 4 $WP/sengu-tiles-day-3840x2160.png | tail -c 3)\" = PNG ]" ;;
+    check "the day wallpaper is a PNG" "[ \"\$(head -c 4 $WP/sengu-brand-day-3840x2160.png | tail -c 3)\" = PNG ]" ;;
 esac
 # ly runs on the 16-colour console: no animation, the console's own colours.
 if [ "${EXPECTED%% *}" != cosmic ]; then
