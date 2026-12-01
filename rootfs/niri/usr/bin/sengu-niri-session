@@ -10,4 +10,7 @@
 # The input method variables, only while the fcitx5 extension is merged, for
 # the same reason (zsh users).
 [ -r /etc/profile.d/sengu-input-method.sh ] && . /etc/profile.d/sengu-input-method.sh
+# The session's SSH agent (gcr-ssh-agent), as SSH_AUTH_SOCK, for the same
+# reason.
+[ -r /etc/profile.d/sengu-ssh-agent.sh ] && . /etc/profile.d/sengu-ssh-agent.sh
 exec niri-session "$@"

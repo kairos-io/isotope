@@ -463,6 +463,10 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      - name: Check the SSH agent
+        shell: bash
+        run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
+
       # Printing: CUPS, cups-browsed, Avahi, ipp-usb, Ghostscript and GTK's
       # CUPS backend are there and resolve, the units are linked, cupsd's
       # configuration parses, and the printers live in the persistent
@@ -1101,6 +1105,10 @@ jobs:
       - name: Check automatic updates are off
         shell: bash
         run: test/update/check-autoupdate.sh "$AGENT_IMAGE"
+
+      - name: Check there is no SSH agent
+        shell: bash
+        run: test/keyring/check-ssh-agent.sh "$AGENT_IMAGE"
 
       # The appliance has no firewall (Dockerfile.agent removes it): its MCP
       # gateway's port is configurable and it has no update service.

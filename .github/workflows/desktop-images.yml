@@ -545,6 +545,13 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      # The SSH agent: gcr-ssh-agent's socket, the prompter, SSH_AUTH_SOCK,
+      # and a key added through it to OpenSSH's agent.
+      - name: Check the SSH agent
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
+
       # Printing: CUPS, cups-browsed, Avahi, ipp-usb, Ghostscript and GTK's
       # CUPS backend are there and resolve, the units are linked, cupsd's
       # configuration parses, and the printers live in the persistent
