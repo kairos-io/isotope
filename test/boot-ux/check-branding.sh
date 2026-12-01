@@ -145,7 +145,7 @@ if [ "$FLAVOR" = niri ]; then
     # foot's default TERM=foot has no terminfo in the image; less (the
     # Super+F1 cheat sheet), vim and htop then run in dumb-terminal mode.
     check "foot uses a TERM the image has terminfo for" "grep -qx 'term=xterm-256color' /etc/xdg/foot/foot.ini"
-    check "a default cursor theme is installed" "test -e /usr/share/icons/default/index.theme -a -e /usr/share/icons/Adwaita/cursors/default"
+    check "a default cursor theme is installed" "grep -qx 'Inherits=Bibata-Modern-Classic' /usr/share/icons/default/index.theme && test -e /usr/share/icons/Bibata-Modern-Classic/cursors/default"
     # Noctalia's polkit agent checks the password through this helper.
     check "polkit agent helper is setuid" "test -u /usr/lib/polkit-1/polkit-agent-helper-1"
     check "the GTK portal backend is installed (Flatpak file dialogs)" \

@@ -5604,19 +5604,38 @@ RUN meson setup buildDir --prefix=/usr --libdir=lib --buildtype=release -Dstrip=
 RUN ! ldd /noctalia/usr/bin/noctalia | grep 'not found' && \
     test -f /noctalia/usr/share/noctalia/assets/emoji.json
 
-# The Adwaita cursor theme, cursors only (not the icon set), registered as the
-# system default. Without a cursor theme sway, i3, niri and GTK apps fall back
-# to a bare built-in arrow and no resize or text cursors.
-FROM toolchain AS adwaita-cursors
-# renovate: datasource=gitlab-tags depName=GNOME/adwaita-icon-theme registryUrl=https://gitlab.gnome.org extractVersion=^(?<version>\d+(\.\d+)*)$
-ARG ADWAITA_ICON_THEME_VERSION=51.0
+# The cursor theme on every desktop: Bibata Modern Classic (a dark rounded
+# arrow with a light outline; GPL-3.0, its licence in
+# /usr/share/licenses/bibata-cursor), upstream's prebuilt XCursor release,
+# registered as the system default through /usr/share/icons/default.
+# cosmic-comp (session and login screen), sway, niri, XLibre and Xwayland
+# read XCURSOR_THEME and fall back to that default theme; GTK reads its
+# gsettings cursor-theme (92_sengu-cursor.gschema.override). Without a theme
+# they show a bare built-in arrow with no resize or text cursors. It also
+# carries the X11 names Gio asks for (left_ptr, xterm, hand2...), so the
+# graphical installer uses it directly.
+FROM toolchain AS bibata-cursors
+# renovate: datasource=github-releases depName=ful1e5/Bibata_Cursor extractVersion=^v(?<version>\d+(\.\d+)*)$
+ARG BIBATA_CURSOR_VERSION=2.0.7
+ARG BIBATA_CURSOR_SHA256=7d3495864e5bbef02f5e77de760b2905903b63c71495a78ef6306d19a3b556d8
 WORKDIR /build
-RUN curl --retry-all-errors -fL --retry 5 https://download.gnome.org/sources/adwaita-icon-theme/${ADWAITA_ICON_THEME_VERSION%%.*}/adwaita-icon-theme-${ADWAITA_ICON_THEME_VERSION}.tar.xz -o a.tar.xz && tar -xf a.tar.xz && mv adwaita-icon-theme-* src
-RUN d=/adwaita-cursors/usr/share/icons && mkdir -p $d/Adwaita $d/default && \
-    cp -a src/Adwaita/cursors $d/Adwaita/cursors && \
-    printf '[Icon Theme]\nName=Adwaita\nComment=The Adwaita cursor theme\n' > $d/Adwaita/index.theme && \
-    printf '[Icon Theme]\nInherits=Adwaita\n' > $d/default/index.theme && \
-    test -e $d/Adwaita/cursors/default
+RUN curl --retry-all-errors -fL --retry 5 https://github.com/ful1e5/Bibata_Cursor/releases/download/v${BIBATA_CURSOR_VERSION}/Bibata-Modern-Classic.tar.xz -o b.tar.xz && \
+    echo "${BIBATA_CURSOR_SHA256}  b.tar.xz" | sha256sum -c - && \
+    curl --retry-all-errors -fL --retry 5 https://raw.githubusercontent.com/ful1e5/Bibata_Cursor/v${BIBATA_CURSOR_VERSION}/LICENSE -o LICENSE && \
+    grep -q 'GNU GENERAL PUBLIC LICENSE' LICENSE && \
+    d=/bibata-cursors/usr/share/icons && t=$d/Bibata-Modern-Classic && mkdir -p $t $d/default /bibata-cursors/usr/share/licenses/bibata-cursor && \
+    tar -xf b.tar.xz && cp -a Bibata-Modern-Classic/cursors $t/cursors && \
+    printf '[Icon Theme]\nName=Bibata-Modern-Classic\nComment=Bibata Modern Classic cursors %s\n' "${BIBATA_CURSOR_VERSION}" > $t/index.theme && \
+    printf '[Icon Theme]\nInherits=Bibata-Modern-Classic\n' > $d/default/index.theme && \
+    install -m0644 LICENSE /bibata-cursors/usr/share/licenses/bibata-cursor/LICENSE && \
+    printf 'Bibata Modern Classic %s, by Abdulkaiz Khatri (ful1e5), GPL-3.0.\nUpstream: https://github.com/ful1e5/Bibata_Cursor\n' "${BIBATA_CURSOR_VERSION}" > /bibata-cursors/usr/share/licenses/bibata-cursor/SOURCE && \
+    for n in left_ptr default text xterm pointer hand2 wait watch progress left_ptr_watch grab grabbing \
+             ns-resize ew-resize nwse-resize nesw-resize n-resize s-resize e-resize w-resize \
+             ne-resize nw-resize se-resize sw-resize col-resize row-resize all-scroll fleur \
+             not-allowed crossed_circle crosshair move help; do \
+      test -e $t/cursors/$n || { echo "Bibata has no $n cursor" >&2; exit 1; }; \
+    done && \
+    test -z "$(find -L $t -type l)"
 
 # GSettings schemas for the GTK portal's Settings interface, which is how
 # Flatpak apps learn the colour scheme (org.freedesktop.appearance
@@ -6209,11 +6228,11 @@ COPY --from=nerdfont /nerdfont /
 COPY --from=sengu-fonts /sengu-fonts /
 COPY --from=emoji /emoji /
 COPY --from=sengu-wallpapers /sengu-wallpapers /
-# Fallback icon theme and the Adwaita cursors (system default via
-# /usr/share/icons/default), as on niri.
+# Fallback icon theme and the cursor theme (system default via
+# /usr/share/icons/default), as on every desktop.
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
-COPY --from=adwaita-cursors /adwaita-cursors /
+COPY --from=bibata-cursors /bibata-cursors /
 # Login manager (ly) + its X protocol libs
 COPY --from=libxau /libxau /
 COPY --from=libxcb /libxcb /
@@ -6311,7 +6330,7 @@ COPY --from=emoji /emoji /
 COPY --from=sengu-wallpapers /sengu-wallpapers /
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
-COPY --from=adwaita-cursors /adwaita-cursors /
+COPY --from=bibata-cursors /bibata-cursors /
 COPY --from=ly /ly /
 # Portals, so Flatpak apps get file dialogs and the dark colour scheme. The GTK
 # backend needs a GTK3 with the X11 backend (and its AT-SPI bridge) here.
@@ -6439,6 +6458,9 @@ COPY --from=at-spi2-core /at-spi2-core /
 COPY --from=xdg-desktop-portal-gtk /xdg-desktop-portal-gtk /
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
+# The cursor theme, as on the other desktops: cosmic-comp falls back to the
+# "default" theme, which the COSMIC image did not have.
+COPY --from=bibata-cursors /bibata-cursors /
 COPY --from=musl-locales /musl-locales /
 COPY --from=nerdfont /nerdfont /
 COPY --from=sengu-fonts /sengu-fonts /
@@ -6560,7 +6582,7 @@ COPY --from=sengu-wallpapers /sengu-wallpapers /
 COPY --from=sengu-wallpapers-day /sengu-wallpapers-day /
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
-COPY --from=adwaita-cursors /adwaita-cursors /
+COPY --from=bibata-cursors /bibata-cursors /
 COPY --from=ly /ly /
 
 

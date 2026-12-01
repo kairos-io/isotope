@@ -69,6 +69,29 @@ fi
 
 check "gsettings icon-theme is Conflux" \
     "test \"\$(gsettings get org.gnome.desktop.interface icon-theme)\" = \"'Conflux'\""
+
+# --- Cursors: Bibata Modern Classic on every variant --------------------------
+# cosmic-comp, sway, niri, XLibre and Xwayland read XCURSOR_THEME and fall back
+# to the "default" theme; without one they draw a bare arrow.
+B=/usr/share/icons/Bibata-Modern-Classic
+check "the Bibata cursor theme is installed" "test -f $B/index.theme && test -e $B/cursors/left_ptr"
+check "Bibata has the resize, text, link and busy cursors" \
+    "for n in default text pointer wait progress grab grabbing ns-resize ew-resize nwse-resize nesw-resize not-allowed crosshair; do test -e $B/cursors/\$n || exit 1; done"
+check "every Bibata link resolves" "test -z \"\$(find -L $B -type l)\""
+check "the default cursor theme is Bibata" "grep -qx 'Inherits=Bibata-Modern-Classic' /usr/share/icons/default/index.theme"
+check "Bibata's GPL-3.0 licence is installed" "grep -q 'GNU GENERAL PUBLIC LICENSE' /usr/share/licenses/bibata-cursor/LICENSE"
+check "gsettings cursor-theme is Bibata at 24 px" \
+    "test \"\$(gsettings get org.gnome.desktop.interface cursor-theme)\" = \"'Bibata-Modern-Classic'\" && test \"\$(gsettings get org.gnome.desktop.interface cursor-size)\" = 24"
+check "no Adwaita cursor theme is left behind" "test ! -e /usr/share/icons/Adwaita/cursors"
+case "$DESKTOP" in
+    sway) check "sway sets the Bibata cursors" "grep -qx 'seat \* xcursor_theme Bibata-Modern-Classic 24' /etc/sway/config" ;;
+    i3) check "i3's session sets the Bibata cursors" \
+        "grep -qx 'export XCURSOR_THEME=Bibata-Modern-Classic' /etc/i3-desktop/env && grep -qx 'export XCURSOR_SIZE=24' /etc/i3-desktop/env" ;;
+    niri) check "niri sets the Bibata cursors" \
+        "grep -qx '    xcursor-theme \"Bibata-Modern-Classic\"' /etc/niri/config.kdl && grep -qx '    xcursor-size 24' /etc/niri/config.kdl" ;;
+    cosmic) check "COSMIC (cosmic-comp's XCURSOR_THEME fallback) finds the default theme" \
+        "test -f /usr/share/icons/default/index.theme" ;;
+esac
 # GTK's window buttons go on the left on COSMIC only (its own schema override),
 # as its patched libcosmic does; the tiling variants keep GTK's default.
 if [ "$DESKTOP" != cosmic ]; then
