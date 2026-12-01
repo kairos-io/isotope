@@ -35,6 +35,7 @@ active='grep -rhsv "^[[:space:]]*\(#\|//\)"'
 if [ "$FLAVOR" = agent ]; then
     check "agent: no /usr/bin/sengu-system" '! test -e /usr/bin/sengu-system'
     check "agent: no sengu-system.desktop" '! test -e /usr/share/applications/sengu-system.desktop'
+    check "agent: no sengu-system icon" '! test -e /usr/share/icons/hicolor/scalable/apps/sengu-system.svg'
     check "agent: no mkfs.exfat" '! command -v mkfs.exfat'
     exit "$fail"
 fi
@@ -56,6 +57,9 @@ check "'sengu-system --nonsense' exits 2" \
 # the sengu command.
 check "the desktop file starts sengu-system" \
     'grep -qx "Exec=sengu-system" /usr/share/applications/sengu-system.desktop'
+# Its icon is Sengu's own, in hicolor, which Conflux inherits.
+check "the desktop file's icon is sengu-system, in hicolor" \
+    'grep -qx "Icon=sengu-system" /usr/share/applications/sengu-system.desktop && grep -q "<svg" /usr/share/icons/hicolor/scalable/apps/sengu-system.svg && grep -qx "Inherits=Cosmic,hicolor" /usr/share/icons/Conflux/index.theme && test ! -e /usr/share/icons/Conflux/apps/scalable/sengu-system.svg'
 
 # The window rule, exactly one: COSMIC floats a window by its own rules,
 # none needed.

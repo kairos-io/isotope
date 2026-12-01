@@ -205,6 +205,14 @@ RULES = {
         (r'^<path fill="#{hex}" d="M266\.24 33\.34L', "day.brand_deep"),
         (r'^<circle fill="#{hex}" cx="245\.76" cy="273\.61"', "day.brand_deep"),
     ]),
+    # Sengu System's app icon (sengu-system.desktop): the night mark, as on
+    # the login screen, on a tile in the night base.
+    "rootfs/common/usr/share/icons/hicolor/scalable/apps/sengu-system.svg": ("hash", "hash", [
+        (r'^<rect fill="#{hex}" x="24" y="24"', "base"),
+        (r'^<path fill="#{hex}" d="M423\.12 171\.21L', "brand"),
+        (r'^<path fill="#{hex}" d="M266\.24 33\.34L', "brand_glow"),
+        (r'^<circle fill="#{hex}" cx="245\.76" cy="273\.61"', "brand_glow"),
+    ]),
     # The update tray icon: the mark in the panel's text colour, a badge per
     # daemon state, the badge glyph in on_accent. One set for dark panels
     # (night), then one for light panels (day).
