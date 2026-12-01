@@ -12,7 +12,7 @@ and unchanged in behavior.
 
 ## Context
 
-Hadron Desktop now builds two musl-based graphical variants: Sway/Wayland and
+Sengu now builds two musl-based graphical variants: Sway/Wayland and
 i3 on XLibre. We want a third, deliberately agent-enabled appliance that a
 human can boot in QEMU or on physical hardware, watch and operate locally, and
 also control from an external agent.
@@ -24,7 +24,7 @@ session would violate this requirement.
 
 The design was checked against:
 
-- Hadron Desktop `41d4d6b`, including the XLibre/i3 flavor merged on
+- Sengu `41d4d6b`, including the XLibre/i3 flavor merged on
   2026-07-14.
 - `trycua/cua` commit `3cadb5f82e7d2ed071a2082764276ec872a52135`,
   reviewed on 2026-07-14.
@@ -34,7 +34,7 @@ The design was checked against:
 
 ## Goals
 
-1. Produce a separate `hadron-desktop-agent` ISO; agent control is never
+1. Produce a separate `sengu-agent` ISO; agent control is never
    enabled implicitly in the ordinary desktop images.
 2. Boot an unprivileged `agent` account automatically into a visible XLibre/i3
    session on the real seat.
@@ -292,9 +292,9 @@ boundary and must be treated as root-equivalent.
 The release produces three independent artifacts:
 
 ```text
-hadron-desktop-sway-<version>-amd64.iso
-hadron-desktop-i3-<version>-amd64.iso
-hadron-desktop-agent-<version>-amd64.iso
+sengu-sway-<version>-amd64.iso
+sengu-i3-<version>-amd64.iso
+sengu-agent-<version>-amd64.iso
 ```
 
 The agent artifact is an additive overlay on the XLibre/i3 image. It contains

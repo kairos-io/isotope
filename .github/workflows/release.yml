@@ -30,9 +30,6 @@ env:
   # (cmd/sengu/github.go), so an image pushed here is invisible to users until
   # the release job below has verified and uploaded every asset.
   IMAGE_REPO: ghcr.io/${{ github.repository }}
-  # Sengu was Hadron Desktop. A system installed before the rename runs an
-  # updater that looks for upgrades in the old repository, so every upgrade
-  # image is pushed there too, with the same tag.
   # Every agent VM gate resolves its appliance image through this variable
   # (`test/agent/run.sh` takes `${1:-${AGENT_IMAGE:-agent-desktop:dev}}`, and the
   # Makefile declares `AGENT_IMAGE ?= agent-desktop:dev`), so one value keeps the

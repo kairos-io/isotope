@@ -238,29 +238,3 @@ func TestClassifyServerTrustsServerReleases(t *testing.T) {
 		t.Fatalf("other repo: got %v, want ErrNotSengu", err)
 	}
 }
-
-// Images built before the rename to Sengu carry only the old labels.
-func TestClassifyReadsTheLabelsFromBeforeTheRename(t *testing.T) {
-	labels := map[string]string{"io.kairos.hadron-desktop.flavor": "sway", "io.kairos.hadron-desktop.version": "v9.9.9", "io.kairos.hadron-desktop.gpu": "vm"}
-	v, err := Classify(policyInfo(t, "example.com/other/img:latest", labels), policyRel(), nil)
-	want := Verdict{Flavor: "sway", Version: "v9.9.9", GPU: "vm", Sengu: true}
-	if err != nil || v != want {
-		t.Fatalf("got %+v, %v; want %+v", v, err, want)
-	}
-}
-
-func TestClassifyRefusesAnOldAgentImage(t *testing.T) {
-	labels := map[string]string{"io.kairos.hadron-desktop.flavor": "agent", "io.kairos.hadron-desktop.version": "v9.9.9"}
-	if _, err := Classify(policyInfo(t, "example.com/other/img:latest", labels), policyRel(), nil); !errors.Is(err, ErrAgentImage) {
-		t.Fatalf("err = %v, want ErrAgentImage", err)
-	}
-}
-
-// The new label wins when an image carries both.
-func TestClassifyPrefersTheNewLabel(t *testing.T) {
-	labels := map[string]string{labelFlavor: "i3", "io.kairos.hadron-desktop.flavor": "sway", labelVersion: "v9.9.9"}
-	v, err := Classify(policyInfo(t, "example.com/other/img:latest", labels), policyRel(), nil)
-	if err != nil || v.Flavor != "i3" {
-		t.Fatalf("got %+v, %v; want flavor i3", v, err)
-	}
-}

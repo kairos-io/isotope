@@ -36,7 +36,7 @@ What our `kairos` stage had to change (done in this branch):
 
 - The GRUB colour `sed` on `/etc/cos/grub.cfg` fails on a Trusted Boot build,
   which has no such file. It now runs only when `TRUSTED_BOOT != true`.
-- `/etc/hadron-desktop/release` gets `TRUSTED_BOOT=<true|false>`, so
+- `/etc/sengu/release` gets `TRUSTED_BOOT=<true|false>`, so
   hadron-update can tell which upgrade line the system is on.
 
 The GRUB theme hooks (`09_hadron_grub_theme.yaml`, `10_hadron_grub_env.yaml`)
@@ -49,7 +49,7 @@ image from `build-uki -t container` (an OCI image holding only
 
 ### Cheap build path (no desktop rebuild)
 
-`make UKI_FROM=ghcr.io/kairos-community/hadron-desktop:sway-vm-v0.0.8 uki-iso`
+`make UKI_FROM=ghcr.io/kairos-io/sengu:sway-vm-v0.0.8 uki-iso`
 overrides the Dockerfile's `default` stage with the published image
 (`--build-context default=docker-image://...`) and runs only the `kairos`
 stage with `TRUSTED_BOOT=true`. Re-running kairos-init over a GRUB image works:
@@ -183,7 +183,7 @@ was sway only.) The job needs `build`, runs only when the repository variable
    (no desktop rebuild: only the kairos stage, ~1 min);
 3. an SBOM and a build manifest with `trusted_boot: true`;
 4. `build-uki -t container`, wrapped with the `io.kairos.sengu.*` (and
-   legacy `io.kairos.hadron-desktop.*`) labels plus `trusted-boot=true`,
+   legacy `io.kairos.sengu.*`) labels plus `trusted-boot=true`,
    pushed and cosign-signed as `<flavor>-uki-<tag>`;
 5. reports the largest UKI's size in the job summary;
 6. uploads the ISO as artifact `release-uki-<flavor>`.
@@ -205,7 +205,7 @@ goes into the release notes. Keys and how to create them:
   by today's hadron-update, so this branch is safe). When true, `Line()`
   returns `uki` and `lineTag` gives `<flavor>-uki-<tag>`.
 - `Classify` trusts by name only `<flavor>-uki-<tag>` of a published release;
-  by label, it requires `io.kairos.hadron-desktop.trusted-boot=true`. On a
+  by label, it requires `io.kairos.sengu.trusted-boot=true`. On a
   non-UKI system it refuses any image with that label (the agent would refuse
   it anyway, but the user should get the message from us).
 - The tray hides "Switch desktop", "Switch to the hardware/virtual machine
@@ -222,7 +222,7 @@ before the disk step:
 
 > **Trusted Boot**
 >
-> This computer will only start Hadron Desktop releases signed by the Hadron
+> This computer will only start Sengu releases signed by the Hadron
 > project. Your files are encrypted, and the key is kept in this computer's
 > TPM chip: the disk cannot be read in another computer.
 >
@@ -230,7 +230,7 @@ before the disk step:
 >   way that changes the measurements, the disk may not unlock.
 > - Do not hold the power button to switch off: repeated hard power-offs can
 >   lock the TPM for a while.
-> - Hadron Desktop keeps its whole system in memory: this edition needs at
+> - Sengu keeps its whole system in memory: this edition needs at
 >   least 4 GB of RAM (8 GB for COSMIC).
 > - You cannot switch to another desktop or to the normal edition by an
 >   update. To leave Trusted Boot, reinstall from the normal ISO.

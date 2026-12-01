@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A tray icon in sway, i3, COSMIC and niri that shows, installs and reboots into new Hadron Desktop releases, another release, another desktop variant, or (advanced) any OCI image, with installs allowed for `admin` only through polkit.
+**Goal:** A tray icon in sway, i3, COSMIC and niri that shows, installs and reboots into new Sengu releases, another release, another desktop variant, or (advanced) any OCI image, with installs allowed for `admin` only through polkit.
 
 **Architecture:** One Go module (`update/`, package `main`, one binary `hadron-update`) gains a root D-Bus service (`hadron-update daemon`, bus name `io.kairos.HadronUpdate1`, D-Bus activated) and a session tray (`hadron-update tray`). The daemon owns every network call, the job, the pin and the reboot; the tray and the CLI are clients. The daemon logic sits behind small interfaces so it is unit-tested without root, D-Bus or a network.
 
@@ -14,10 +14,10 @@
 
 - Bus name, object path and interface: `io.kairos.HadronUpdate1`, `/io/kairos/HadronUpdate1`, `io.kairos.HadronUpdate1`.
 - polkit actions: `io.kairos.hadron-update.apply`, `io.kairos.hadron-update.reboot`. The rule returns YES for group `admin`, NO for everyone else. No polkit agent is involved.
-- Default image repository: `ghcr.io/kairos-community/hadron-desktop`; release images are `<repo>:<flavor>-<tag>`.
-- Image labels (new): `io.kairos.hadron-desktop.flavor`, `io.kairos.hadron-desktop.version`, `io.kairos.hadron-desktop.hadron-version`.
+- Default image repository: `ghcr.io/kairos-io/sengu`; release images are `<repo>:<flavor>-<tag>`.
+- Image labels (new): `io.kairos.sengu.flavor`, `io.kairos.sengu.version`, `io.kairos.sengu.hadron-version`.
 - Pin file: `/var/lib/hadron-update/pin` (override `HADRON_UPDATE_PIN_FILE`). Job state dir: `/run/hadron-update/`.
-- Advanced mode is on unless `/etc/hadron-desktop/update.conf` has `advanced=false` (override `HADRON_UPDATE_CONF`).
+- Advanced mode is on unless `/etc/sengu/update.conf` has `advanced=false` (override `HADRON_UPDATE_CONF`).
 - Platform: `linux/amd64` only.
 - Every install runs `kairos-agent upgrade --source oci:<repo>@<digest>` with the digest `Inspect` returned.
 - The agent flavor gets no daemon, no tray and no notify; its CLI keeps today's direct `sudo` path.
@@ -32,7 +32,7 @@
 - An image index with no `linux/amd64` entry, or a single-arch arm64 manifest: must be refused before any install. Test in Task 2.
 - `Apply` while a reboot is pending, or while another job runs: must be refused with a sentence, never queued. Test in Task 6.
 - A release published before the labels existed (`<repo>:sway-v0.0.5`, no labels): must stay installable from "Other releases". Test in Task 4.
-- The system was installed from a third-party image with no `/etc/hadron-desktop/release`: the tray must show "unmanaged image" and stop checking, not crash-loop. Test in Task 9.
+- The system was installed from a third-party image with no `/etc/sengu/release`: the tray must show "unmanaged image" and stop checking, not crash-loop. Test in Task 9.
 
 ---
 
@@ -46,7 +46,7 @@
 - Produces: `type ImageRef struct { Host, Name, Tag, Digest string }`; `func ParseRef(s string) (ImageRef, error)`; `func (r ImageRef) String() string`; `func (r ImageRef) Repo() string` (`host/name`); `func (r ImageRef) Reference() string` (digest if set, else tag).
 
 - [ ] **Step 1: Write the failing test** `TestParseRef`, table-driven:
-  - `ghcr.io/kairos-community/hadron-desktop:sway-v0.0.5` → Host `ghcr.io`, Name `kairos-community/hadron-desktop`, Tag `sway-v0.0.5`
+  - `ghcr.io/kairos-io/sengu:sway-v0.0.5` → Host `ghcr.io`, Name `kairos-io/sengu`, Tag `sway-v0.0.5`
   - `ghcr.io/a/b@sha256:<64 hex>` → Digest `sha256:<64 hex>`, Tag ``
   - `ghcr.io/a/b:t@sha256:<64 hex>` → both set; `Reference()` is the digest
   - `localhost:5000/x:y` → Host `localhost:5000`, Name `x`, Tag `y`
@@ -69,7 +69,7 @@
 
 - [ ] **Step 1: Extend `fakeRegistry`** so a test can publish an image with a chosen platform and labels: `fakeImage(t, name, tag string, arch string, labels map[string]string, index bool)`; it serves GET manifest (and index when `index`), and GET config blob, with `Docker-Content-Digest`.
 - [ ] **Step 2: Write the failing tests** in `registry_test.go`:
-  - `TestResolveSingleManifest`: amd64, labels `{flavor: sway}` → `Digest` equals the served digest, `Labels["io.kairos.hadron-desktop.flavor"] == "sway"`.
+  - `TestResolveSingleManifest`: amd64, labels `{flavor: sway}` → `Digest` equals the served digest, `Labels["io.kairos.sengu.flavor"] == "sway"`.
   - `TestResolveIndexPicksAmd64`: index with arm64 + amd64 → `Digest` is the **index** digest (what kairos-agent pulls), `Labels` come from the amd64 config.
   - `TestResolveRefusesOtherPlatforms`: index with only arm64, and a single arm64 manifest → `errors.Is(err, ErrWrongPlatform)`.
   - `TestResolvePrivate`: token service answers 403 → `errors.Is(err, ErrNeedsCredentials)`.
@@ -149,7 +149,7 @@
   - `TestCheckFindsUpdate` → `StateUpdateAvailable`, `Latest == "v0.0.6"`.
   - `TestCheckPinnedStaysQuiet`: pin set → state `StateUpToDate`, `Status().Latest` still `v0.0.6`.
   - `TestUnmanagedWhenNoReleaseFile` → `StateUnmanaged`, `Check` returns nil and makes no HTTP call.
-  - `TestApplyUsesTheDigest`: backend source == `oci:ghcr.io/kairos-community/hadron-desktop@sha256:…`.
+  - `TestApplyUsesTheDigest`: backend source == `oci:ghcr.io/kairos-io/sengu@sha256:…`.
   - `TestApplyRefusesWhileBusy` → `ErrBusy`; `TestApplyRefusesWhileRebootPending` → `ErrRebootPending`.
   - `TestApplyDigestMismatch`: digest arg differs from a fresh `Resolve` → error, backend not called.
   - `TestApplyPinRules`: latest release → pin cleared; older release → pin = ref; advanced third-party → pin = ref; another flavor's latest → pin cleared; pin written only after the backend returns nil.
@@ -208,7 +208,7 @@
 **Files:**
 - Create: `update/tray.go`, `update/menu.go`, `update/menu_test.go`, `update/icons/` (embedded PNGs: `idle`, `update`, `busy`, `reboot`, `error`, 22 px and 44 px)
 - Modify: `update/main.go` (command `tray`), `update/main.go:256-306` (`notify` becomes `tray --no-icon`, same once-per-tag rule, sends nothing while pinned)
-- Modify: `rootfs-sway/etc/hadron-desktop/session`, `rootfs-i3/…`, `rootfs-cosmic/…`, `rootfs-niri/…` — add `TERMINAL_EXEC=`: sway `foot --app-id=floatterm`, i3 `st -c HadronFloat -e`, niri `foot --app-id=floatterm`, cosmic `cosmic-term -e` (verify the flag in the cosmic-term source pinned in the Dockerfile)
+- Modify: `rootfs-sway/etc/sengu/session`, `rootfs-i3/…`, `rootfs-cosmic/…`, `rootfs-niri/…` — add `TERMINAL_EXEC=`: sway `foot --app-id=floatterm`, i3 `st -c HadronFloat -e`, niri `foot --app-id=floatterm`, cosmic `cosmic-term -e` (verify the flag in the cosmic-term source pinned in the Dockerfile)
 
 **Interfaces:**
 - Consumes: `client` (Task 8), `Status` (Task 6).
@@ -249,12 +249,12 @@
 ### Task 11: Release labels and signatures, docs
 
 **Files:**
-- Modify: `Dockerfile` `kairos` stage (`:3974`) — `LABEL io.kairos.hadron-desktop.flavor="${DESKTOP}" io.kairos.hadron-desktop.version="${VERSION}" io.kairos.hadron-desktop.hadron-version="${HADRON_VERSION}"`; `Dockerfile.agent` sets `flavor="agent"`
+- Modify: `Dockerfile` `kairos` stage (`:3974`) — `LABEL io.kairos.sengu.flavor="${DESKTOP}" io.kairos.sengu.version="${VERSION}" io.kairos.sengu.hadron-version="${HADRON_VERSION}"`; `Dockerfile.agent` sets `flavor="agent"`
 - Modify: `.github/workflows/release.yml` — after each `docker push`, `cosign sign --yes "${IMAGE_REPO}@${digest}"` (install with `sigstore/cosign-installer`, pinned by version); add `id-token: write` to the two pushing jobs
 - Modify: `scripts/release-manifest.sh` — fail if the image's labels disagree with the flavor and tag
 - Modify: `README.md` (updates section), `AGENTS.md` (tray row: drop "until it lands"), `rootfs-*/etc/motd` ("Updates" line mentions the tray)
 
-- [ ] **Step 1: Write the failing check** in `release-manifest.sh`: `docker image inspect --format '{{index .Config.Labels "io.kairos.hadron-desktop.flavor"}}'` must equal `$flavor`, the version label `$release_tag`. Run it on an image built without labels — Expected: exits 1 with a sentence.
+- [ ] **Step 1: Write the failing check** in `release-manifest.sh`: `docker image inspect --format '{{index .Config.Labels "io.kairos.sengu.flavor"}}'` must equal `$flavor`, the version label `$release_tag`. Run it on an image built without labels — Expected: exits 1 with a sentence.
 - [ ] **Step 2: Implement** the labels, the signing step and the doc edits.
 - [ ] **Step 3: Verify** `actionlint` (`docker run --rm -v "$PWD":/repo -w /repo rhysd/actionlint:1.7.7 -no-color`) — Expected: no output; `docker build --target kairos` is not run locally (hours) — say so in the PR; the next fork rehearsal (`git push ci-forks vX-rc.N`) checks labels and signatures end to end.
 - [ ] **Step 4: Commit** `feat(release): label and sign the upgrade images`.

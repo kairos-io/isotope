@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Sengu: one base, every edition. An immutable Linux built on Hadron, by Kairos" width="100%">
+  <img src="docs/assets/banner.svg" alt="Sengu: Linux for people who have other hobbies. An immutable Linux built on Hadron, by Kairos" width="100%">
 </p>
 
 <p align="center">
@@ -29,13 +29,6 @@ One base, every edition: four desktops, a [server](#server-edition) and an
 is compiled from source on [Hadron](https://github.com/kairos-io/hadron), a
 minimal musl-based Linux, and booted by [Kairos](https://kairos.io). There is
 no package manager to break, and no partial upgrade.
-
-> [!NOTE]
-> Sengu was called **Hadron Desktop** until the rename. A machine installed
-> before it keeps updating: its updater finds the new releases under the old
-> image name, and the first boot of a Sengu release moves its settings to
-> the new names. The command is now `sengu`; `sengu-update`,
-> `sengu-ext` and `sengu-recovery` still work.
 
 ## Pick a desktop
 

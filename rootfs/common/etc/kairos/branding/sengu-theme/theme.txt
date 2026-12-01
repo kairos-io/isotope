@@ -35,9 +35,9 @@ terminal-font: "Unifont Regular 16"
 # The wordmark, over the menu column, and under it the variant.
 + image {
     left = 58%
-    top  = 35%-36
-    width  = 201
-    height = 56
+    top  = 35%-27
+    width  = 163
+    height = 47
     file   = "wordmark.tga"
 }
 + label {

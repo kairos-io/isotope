@@ -4,7 +4,7 @@
 
 **Status:** Approved
 
-**Scope:** Add a pinned OpenPGP engine to the shared Hadron desktop image,
+**Scope:** Add a pinned OpenPGP engine to the shared Sengu image,
 replace Hadron's unsigned Flathub setup with signed verification, and make the
 Cua compatibility fixture consume that same trust path. Both Sway and i3 gain
 the verification runtime; neither gains agent services or agent files.

@@ -116,14 +116,6 @@ func TestClassifyTrustedBootByLabel(t *testing.T) {
 	if v, err := Classify(policyInfo(t, "example.com/other/img:latest", ukiLabels), tbRel(), nil); err != nil || v != want {
 		t.Fatalf("got %+v, %v; want %+v", v, err, want)
 	}
-	// The labels from before the rename count too.
-	legacy := map[string]string{
-		legacyLabelPrefix + "flavor": "sway", legacyLabelPrefix + "version": "v0.0.4",
-		legacyLabelPrefix + "trusted-boot": "true",
-	}
-	if v, err := Classify(policyInfo(t, "example.com/other/img:latest", legacy), tbRel(), nil); err != nil || v != want {
-		t.Fatalf("legacy labels: got %+v, %v", v, err)
-	}
 }
 
 // The guards that ran before still win on Trusted Boot.
@@ -147,7 +139,6 @@ func TestClassifyGRUBRefusesUKIImages(t *testing.T) {
 		"uki tag elsewhere":    policyInfo(t, "example.com/other/img:sway-uki-v0.0.4", nil),
 		"trusted-boot label":   policyInfo(t, "example.com/other/img:latest", ukiLabels),
 		"label on release tag": policyInfo(t, rel.ImageRepo+":sway-v0.0.4", ukiLabels),
-		"legacy label":         policyInfo(t, "example.com/other/img:latest", map[string]string{legacyLabelPrefix + "trusted-boot": "true"}),
 	} {
 		if _, err := Classify(info, rel, pub); !errors.Is(err, ErrTrustedBootImage) {
 			t.Errorf("%s: got %v, want ErrTrustedBootImage", name, err)

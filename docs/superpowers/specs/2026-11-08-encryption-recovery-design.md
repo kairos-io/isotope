@@ -106,7 +106,7 @@ label `COS_PERSISTENT_LUKS`. A container with a TPM, PCR or key server key
 is still refused: its key may come back, and erasing it would destroy data
 that can still be read.
 
-How a person uses it: GRUB, "Hadron Desktop recovery", press Enter at the
+How a person uses it: GRUB, "Sengu recovery", press Enter at the
 passphrase prompt, log in, `sudo kairos-agent reset --unattended` (or the
 "state reset (auto)" entry, which runs the same reset on tty1 with no login),
 type the new passphrase twice. `--unattended` only skips the 60 second
@@ -207,7 +207,7 @@ Go unit tests, run with `go test` on `sdk/kcrypt`, `agent/pkg/action`,
   no answer are refused with nothing formatted; `WipeLockedContainer` runs
   `wipefs --all` only on a raw LUKS container.
 
-QEMU with OVMF, no TPM, the released `hadron-desktop-sway-v0.0.7-amd64.iso`
+QEMU with OVMF, no TPM, the released `sengu-sway-v0.0.7-amd64.iso`
 (v0.0.8 and v0.0.9 have no ISO assets). The `kairos` multi-call binary built
 from this branch ran the install from the live ISO (as #63 does, a 0600
 passphrase file in `/run`), and was put into `active.img` and `recovery.img`

@@ -46,7 +46,7 @@
 - [ ] Create `agent/go.mod`:
 
 ```go
-module github.com/mudler/hadron-desktop/agent
+module github.com/kairos-io/sengu/agent
 
 go 1.25.0
 

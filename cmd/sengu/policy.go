@@ -173,21 +173,9 @@ func classifyTrustedBoot(info ImageInfo, rel Release, published []Latest, allowe
 	return Verdict{}, ErrNeedsTrustedBoot
 }
 
-// legacyLabelPrefix is the label prefix from before the rename to Sengu.
-// Images built before it carry only these labels, and an agent image among
-// them must still be refused.
-const (
-	labelPrefix       = "io.kairos.sengu."
-	legacyLabelPrefix = "io.kairos.hadron-desktop."
-)
-
-// label returns the image's label key, or the same label under the old
-// prefix when the image has no label of the new name.
+// label returns the image's label key.
 func label(info ImageInfo, key string) string {
-	if v, ok := info.Labels[key]; ok {
-		return v
-	}
-	return info.Labels[legacyLabelPrefix+strings.TrimPrefix(key, labelPrefix)]
+	return info.Labels[key]
 }
 
 func isPublished(tag string, published []Latest) bool {

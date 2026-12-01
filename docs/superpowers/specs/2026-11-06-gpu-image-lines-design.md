@@ -12,9 +12,9 @@ separate, smaller ISO for VMs.
 
 | Line | Build args | ISO | Upgrade image |
 | --- | --- | --- | --- |
-| full | `GPU=full FIRMWARE=true` | `hadron-desktop-<flavor>-<tag>-amd64.iso` | `:<flavor>-<tag>` |
-| vm | `GPU=vm` | `hadron-desktop-<flavor>-vm-<tag>-amd64.iso` | `:<flavor>-vm-<tag>` |
-| agent | `GPU=vm` (forced in the Makefile) | `hadron-desktop-agent-<tag>-amd64.iso` | `:agent-<tag>` |
+| full | `GPU=full FIRMWARE=true` | `sengu-<flavor>-<tag>-amd64.iso` | `:<flavor>-<tag>` |
+| vm | `GPU=vm` | `sengu-<flavor>-vm-<tag>-amd64.iso` | `:<flavor>-vm-<tag>` |
+| agent | `GPU=vm` (forced in the Makefile) | `sengu-agent-<tag>-amd64.iso` | `:agent-<tag>` |
 
 Nine ISOs per release, each with `.sha256`, SPDX SBOM and build manifest. The
 manifest gains `gpu` and `firmware`. The agent stays a VM appliance on GPU=vm:
@@ -22,8 +22,8 @@ it runs in QEMU with no GPU, and its gates are written against that image.
 
 ## How a system stays on its line
 
-- The `kairos` stage writes `GPU=full|vm` to `/etc/hadron-desktop/release`
-  and labels the image `io.kairos.hadron-desktop.gpu` and `.firmware`.
+- The `kairos` stage writes `GPU=full|vm` to `/etc/sengu/release`
+  and labels the image `io.kairos.sengu.gpu` and `.firmware`.
   `release-manifest.sh` fails the release if the labels disagree with the line
   the job builds (and full without firmware, or vm with it, also fails).
 - `Release.Line()` reads the key. `ImageFor` and `ReleaseRef` build

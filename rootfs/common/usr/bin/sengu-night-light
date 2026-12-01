@@ -26,10 +26,6 @@ SUNRISE=07:00
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/sengu"
 state_file="$state_dir/night-light"
-# Sengu was Hadron Desktop: keep the setting a user chose before the rename.
-if [ ! -e "$state_file" ] && [ -e "${state_dir%/*}/hadron-desktop/night-light" ]; then
-    mkdir -p "$state_dir" && cp "${state_dir%/*}/hadron-desktop/night-light" "$state_file"
-fi
 pid_file="${XDG_RUNTIME_DIR:-/tmp}/sengu-night-light.pid"
 
 DESKTOP_NAME=""

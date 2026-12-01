@@ -2,7 +2,7 @@
 
 ## Intent
 
-Hadron Desktop supports two disk encryption modes:
+Sengu supports two disk encryption modes:
 
 1. Normal edition: COS_PERSISTENT (which holds `/home` and `/var`) is a LUKS2
    container opened by a passphrase the user types at install and at every
@@ -108,7 +108,7 @@ installer never encrypts, so there it finds nothing to do).
   `hadron.unlock=0` turns it off (kcrypt then asks).
 
 The hook keys on the LUKS2 header, not on the marker
-`/etc/hadron-desktop/encryption` (`mode=passphrase`, written by #63), because
+`/etc/sengu/encryption` (`mode=passphrase`, written by #63), because
 the root filesystem is not mounted yet when it runs.
 
 ### Interface shared with #63
@@ -116,7 +116,7 @@ the root filesystem is not mounted yet when it runs.
 - Container: LUKS2, label `COS_PERSISTENT_LUKS` (`COS_PERSISTENT` before
   kairos-io/kairos#4403), GPT label `persistent`, subsystem
   `kcrypt:passphrase`, opened as `/dev/mapper/<kernel name>`.
-- Marker: `/etc/hadron-desktop/encryption` holds `mode=passphrase`.
+- Marker: `/etc/sengu/encryption` holds `mode=passphrase`.
 
 ## Blocked on
 
@@ -126,7 +126,7 @@ after #6022 is in the kairos-agent and immucore the image ships.
 
 ## Tests
 
-QEMU with OVMF, headless, the released `hadron-desktop-sway-v0.0.7-amd64.iso`.
+QEMU with OVMF, headless, the released `sengu-sway-v0.0.7-amd64.iso`.
 The module was put into the installed system by rebuilding its initramfs with
 its own dracut (`dracutbasedir=<copy with the module>`) and copying it into
 `active.img`; the #6022 build of the multi-call `kairos` binary (immucore,
