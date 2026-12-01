@@ -545,6 +545,13 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      # The time zone kept across restarts (sengu-timezone.path), on every
+      # image, the server too.
+      - name: Check the time zone persistence
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/timezone/check-timezone.sh "${DESKTOP}-desktop:dev"
+
       # The SSH agent: gcr-ssh-agent's socket, the prompter, SSH_AUTH_SOCK,
       # and a key added through it to OpenSSH's agent.
       - name: Check the SSH agent

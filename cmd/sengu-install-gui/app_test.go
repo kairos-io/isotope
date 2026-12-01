@@ -227,3 +227,23 @@ func TestSoftwareLineNamesTheCause(t *testing.T) {
 		t.Errorf("firmware framebuffer: %q", got)
 	}
 }
+
+// The last keys typed in the zone field and Enter (or a click on Continue)
+// can arrive in one frame, before the frame handler filters the list again.
+// Continue must take the zone the field names, never the first entry of the
+// old, unfiltered list (UTC): that installed machines in UTC.
+func TestZoneTypedAndContinuedInOneFrame(t *testing.T) {
+	for _, c := range []struct{ typed, want string }{
+		{"tokyo", "Asia/Tokyo"},
+		{"Europe/Paris", "Europe/Paris"},
+		{"new york", "America/New_York"},
+	} {
+		u := fixture(t, false)
+		toKeyboard(t, u)
+		set(u.tzField, c.typed) // no filterZones: the same frame
+		mustNext(t, u, pAccount)
+		if u.w.Choice.Timezone != c.want {
+			t.Errorf("typed %q: zone %q, want %q", c.typed, u.w.Choice.Timezone, c.want)
+		}
+	}
+}

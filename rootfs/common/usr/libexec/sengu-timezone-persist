@@ -1,0 +1,58 @@
+#!/bin/sh
+# Keep the time zone across restarts. Kairos builds /etc again from the image
+# and /oem at every boot, so a zone set after the install (COSMIC Settings,
+# `timedatectl set-timezone`: both have systemd-timedated relink
+# /etc/localtime) went back to the installer's at the next boot.
+#
+# sengu-timezone.path runs this as root when /etc/localtime changes. It reads
+# the link, checks the zone as the installer does (pkg/installer
+# ValidateTimezone: an IANA name, no "..", a file under /usr/share/zoneinfo)
+# and writes /oem/99_sengu_timezone.yaml, an initramfs stage that links
+# /etc/localtime to that zone at every boot. The name sorts after the
+# installer's /oem/90_custom.yaml and /oem/99_sengu-user.yaml, whose own link
+# runs first, so the newest choice wins. The file is rewritten only when the
+# zone changed. Anything else (no link, a copied file, an unknown zone) is
+# left alone.
+#
+# SENGU_ROOT is a root to work under, for tests; empty on the system.
+set -eu
+
+root=${SENGU_ROOT:-}
+zoneinfo=/usr/share/zoneinfo
+out=$root/oem/99_sengu_timezone.yaml
+
+target=$(readlink "$root/etc/localtime" 2>/dev/null) || exit 0
+# timedated writes ../usr/share/zoneinfo/ZONE, the installer
+# /usr/share/zoneinfo/ZONE.
+case $target in
+    /usr/share/zoneinfo/* | ../usr/share/zoneinfo/*) zone=${target#*/usr/share/zoneinfo/} ;;
+    *) exit 0 ;;
+esac
+# pkg/installer's tzName: ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$
+if ! printf '%s\n' "$zone" | grep -Eqx '[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}'; then
+    echo "sengu-timezone-persist: not a zone name: $zone" >&2
+    exit 0
+fi
+if [ ! -f "$root$zoneinfo/$zone" ]; then
+    echo "sengu-timezone-persist: no such zone: $zone" >&2
+    exit 0
+fi
+
+content="# Written by sengu-timezone-persist when the time zone changed.
+name: \"Sengu time zone\"
+stages:
+  initramfs:
+    - name: \"Link /etc/localtime to the chosen time zone\"
+      commands:
+        - \"ln -sfn $zoneinfo/$zone /etc/localtime\"
+"
+if [ -f "$out" ] && [ "$(cat "$out")" = "$(printf '%s' "$content")" ]; then
+    exit 0
+fi
+tmp=$out.tmp.$$
+trap 'rm -f "$tmp"' EXIT
+printf '%s' "$content" > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$out"
+trap - EXIT
+echo "sengu-timezone-persist: the time zone $zone is kept across restarts"

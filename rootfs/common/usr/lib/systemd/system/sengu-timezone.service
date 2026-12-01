@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep the time zone across restarts
+Documentation=https://github.com/kairos-io/sengu
+# Started by sengu-timezone.path when /etc/localtime changes.
+ConditionPathExists=!/run/cos/live_mode
+ConditionPathExists=!/run/cos/install_mode
+ConditionPathExists=!/run/cos/uki_install_mode
+ConditionPathExists=!/run/sengu/live-desktop
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/sengu-timezone-persist
