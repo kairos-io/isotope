@@ -6837,7 +6837,7 @@ RUN curl --retry-all-errors -fL --retry 5 https://github.com/scop/bash-completio
       /bash-completion/usr/lib/pkgconfig /bash-completion/usr/lib/cmake && \
     install -Dm644 COPYING /bash-completion/usr/share/licenses/bash-completion/COPYING && \
     test -f /bash-completion/usr/share/bash-completion/bash_completion && \
-    test -f /bash-completion/usr/share/bash-completion/completions/ssh
+    test -f /bash-completion/usr/share/bash-completion/completions-core/ssh.bash
 
 # sengu-gpu-probe: can Mesa draw on this GPU in hardware? The sessions
 # (/usr/libexec/sengu-gpu-env) and the installer run it before a

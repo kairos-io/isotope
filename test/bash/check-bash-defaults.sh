@@ -95,7 +95,7 @@ image_mode() {
         su fixture -c "HOME=/home/fixture XDG_RUNTIME_DIR=/run/user/1000 systemd-tmpfiles --user --create"
         test "$(cat /home/fixture/.bashrc)" = "# mine"
         cp /etc/skel/.bashrc /home/fixture/.bashrc
-        su fixture -c "cd /home/fixture && env -i HOME=/home/fixture TERM=xterm-256color PATH=/usr/bin:/bin bash -i -c \"[ \\\"\\\$_SENGU_BASH\\\" = 1 ] && type -t _sengu_prompt && complete -p ssh && [ \\\$HISTSIZE = 50000 ]\"" 2>&1
+        su fixture -c "cd /home/fixture && env -i HOME=/home/fixture TERM=xterm-256color PATH=/usr/bin:/bin bash -i -c \"[ \\\"\\\$_SENGU_BASH\\\" = 1 ] && type -t _sengu_prompt && complete -p -D | grep -q _comp_complete_load && test -f /usr/share/bash-completion/completions-core/ssh.bash && [ \\\$HISTSIZE = 50000 ]\"" 2>&1
     ' 2>&1); then
         pass "a new user gets ~/.bashrc (kept when theirs), and a terminal loads the defaults and completion"
     else
