@@ -551,6 +551,12 @@ jobs:
         if: steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
+      # A new user's login makes the Flatpak export folders, so the first
+      # apps installed in that session have their icons.
+      - name: Check the Flatpak export folders
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/flatpak/check-icon-dirs.sh "${DESKTOP}-desktop:dev"
 
       # Printing: CUPS, cups-browsed, Avahi, ipp-usb, Ghostscript and GTK's
       # CUPS backend are there and resolve, the units are linked, cupsd's

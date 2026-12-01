@@ -214,7 +214,9 @@ configure_remote() {
 # XDG_DATA_DIRS once per process and drops the ones that do not exist. The
 # first `flatpak install` creates exports/share/icons only after the session
 # has started, so the apps it installs have no icons until the next login.
-# Create the export folders at boot, before the login screen.
+# Create the export folders at boot. This unit waits for the network, so a
+# first login can come before it: /usr/share/user-tmpfiles.d/sengu-flatpak.conf
+# also makes the user's folders when the user's systemd starts, at every login.
 create_system_exports() {
     install -d -m 0755 /var/lib/flatpak/exports/share/icons/hicolor \
         /var/lib/flatpak/exports/share/applications

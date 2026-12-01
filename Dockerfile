@@ -7347,7 +7347,13 @@ RUN chmod 1777 /tmp; \
     # multi-user.target directly (Kairos forces that target).
     chmod +x /usr/bin/sengu-user-setup; \
     systemctl enable sengu-user-setup.service 2>/dev/null || true; \
-    ln -sf /usr/lib/systemd/system/sengu-user-setup.service /etc/systemd/system/multi-user.target.wants/sengu-user-setup.service
+    ln -sf /usr/lib/systemd/system/sengu-user-setup.service /etc/systemd/system/multi-user.target.wants/sengu-user-setup.service; \
+    # The user manager makes each user's Flatpak export folders at login
+    # (/usr/share/user-tmpfiles.d/sengu-flatpak.conf), through systemd's user
+    # systemd-tmpfiles-setup.service in basic.target. Stop if it is missing.
+    test -f /usr/share/user-tmpfiles.d/sengu-flatpak.conf && \
+    test -f /usr/lib/systemd/user/systemd-tmpfiles-setup.service && \
+    test -e /usr/lib/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service
 
 # Installer TUI. /usr/bin, not /usr/local/bin: /usr/local is shadowed by an empty
 # overlay at runtime on Kairos, so a binary there is invisible to the installed

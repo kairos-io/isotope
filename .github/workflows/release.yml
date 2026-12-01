@@ -466,6 +466,9 @@ jobs:
       - name: Check the SSH agent
         shell: bash
         run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
+      - name: Check the Flatpak export folders
+        shell: bash
+        run: test/flatpak/check-icon-dirs.sh "${DESKTOP}-desktop:dev"
 
       # Printing: CUPS, cups-browsed, Avahi, ipp-usb, Ghostscript and GTK's
       # CUPS backend are there and resolve, the units are linked, cupsd's
