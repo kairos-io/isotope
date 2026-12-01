@@ -155,7 +155,9 @@ func TestUpdatesListsUpdatableDevicesWithTheNewestRelease(t *testing.T) {
 	if err != nil || len(devs) != 4 {
 		t.Fatalf("devices %v %v", devs, err)
 	}
-	if !devs[3].NeedsReboot() || devs[0].NeedsReboot() || !devs[0].Updatable() || devs[1].Updatable() {
+	// The system firmware's needs-reboot flag says how it updates, not that
+	// an update is staged.
+	if devs[3].NeedsReboot() || !devs[3].RebootsToUpdate() || devs[0].RebootsToUpdate() || !devs[0].Updatable() || devs[1].Updatable() {
 		t.Fatalf("flags read wrong: %+v", devs)
 	}
 	ups, err := c.Updates()

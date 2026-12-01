@@ -67,10 +67,15 @@ type Device struct {
 func (d Device) Updatable() bool { return d.Flags&FlagUpdatable != 0 }
 
 // NeedsReboot says an update is staged and the machine must restart to
-// apply it (a UEFI capsule).
-func (d Device) NeedsReboot() bool {
-	return d.Flags&FlagNeedsReboot != 0 || d.UpdateState == StateNeedsReboot
-}
+// apply it (a UEFI capsule): fwupd's update state for the device. The
+// needs-reboot flag is not that: it says what an update of this device takes
+// (fwupd sets it on the system firmware, disks and the TPM whether or not
+// anything is staged), see RebootsToUpdate.
+func (d Device) NeedsReboot() bool { return d.UpdateState == StateNeedsReboot }
+
+// RebootsToUpdate says an update of this device takes effect only after a
+// restart (fwupd's needs-reboot device flag).
+func (d Device) RebootsToUpdate() bool { return d.Flags&FlagNeedsReboot != 0 }
 
 // Release is one firmware release for a device.
 type Release struct {
