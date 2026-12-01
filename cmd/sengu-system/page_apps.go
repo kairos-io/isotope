@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/io/pointer"
@@ -28,8 +29,11 @@ func init() {
 }
 
 // appsWelcomePoll is how often the page looks again at a batch Sengu
-// Welcome is installing.
-var appsWelcomePoll = 2 * time.Second
+// Welcome is installing, in nanoseconds (atomic: tests shorten it while
+// an earlier page's watch may still be reading it).
+var appsWelcomePoll atomic.Int64
+
+func init() { appsWelcomePoll.Store(int64(2 * time.Second)) }
 
 // The most rows a list shows: a search or a category of Flathub can have
 // hundreds; typing more narrows it.
@@ -232,7 +236,7 @@ func (p *appsPage) watchWelcome() bool {
 	p.watching = true
 	go func() {
 		for {
-			time.Sleep(appsWelcomePoll)
+			time.Sleep(time.Duration(appsWelcomePoll.Load()))
 			st, on := a.WelcomeInstall()
 			u.mu.Lock()
 			s := p.s()

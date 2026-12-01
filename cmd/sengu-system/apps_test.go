@@ -633,10 +633,16 @@ func TestAppsWithoutFlathubOrFlatpak(t *testing.T) {
 // installs st, the poll made fast.
 func welcomeAppsUI(t *testing.T, f *fakeApps, st flatpak.InstallState) (*UI, *appsPage) {
 	t.Helper()
-	old := appsWelcomePoll
-	appsWelcomePoll = 10 * time.Millisecond
-	t.Cleanup(func() { appsWelcomePoll = old })
+	old := appsWelcomePoll.Load()
+	appsWelcomePoll.Store(int64(10 * time.Millisecond))
+	t.Cleanup(func() { appsWelcomePoll.Store(old) })
 	f.welcome = &st
+	// The batch ends with the test, so the page's watch stops.
+	t.Cleanup(func() {
+		f.mu.Lock()
+		f.welcome = nil
+		f.mu.Unlock()
+	})
 	u, d, _ := testUI(t, true)
 	d.mu.Lock()
 	d.ext = []Extension{{Name: "gphoto2", Enabled: true}}
