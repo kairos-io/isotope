@@ -5467,7 +5467,8 @@ RUN rm -rf /gnome-keyring/usr/include /gnome-keyring/usr/lib/pkgconfig \
       /gnome-keyring/usr/lib/gnome-keyring/devel \
       /gnome-keyring/usr/bin/gcr-viewer /gnome-keyring/usr/share/applications \
       /gnome-keyring/usr/share/mime && \
-    mkdir -p /gnome-keyring/usr/lib && cp -a /libsecret/usr/lib/libsecret-1.so.* /gnome-keyring/usr/lib/ && \
+    mkdir -p /gnome-keyring/usr/lib && cp -a /usr/lib/libsecret-1.so.* /gnome-keyring/usr/lib/ && \
+    test -e /gnome-keyring/usr/lib/libsecret-1.so.0 && \
     p=$(find /gnome-keyring/usr -name gcr-prompter -type f) && test -x "$p" && \
     a=$(find /gnome-keyring/usr -name gcr-ssh-agent -type f) && test -x "$a" && \
     grep -q "Exec=${p#/gnome-keyring}" /gnome-keyring/usr/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service && \
