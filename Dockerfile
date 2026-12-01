@@ -7819,7 +7819,34 @@ LABEL io.kairos.sengu.flavor="${DESKTOP}" \
 # theme ever fail to load. Inserted after `loadfont unicode`, before the menu.
 # A Trusted Boot image has no GRUB: kairos-init writes no /etc/cos/grub.cfg
 # with -t true, and systemd-boot boots the signed UKIs directly.
-RUN [ "${TRUSTED_BOOT}" = true ] || sed -i '/^loadfont unicode/a set color_normal=light-gray/black\nset color_highlight=black/light-green\nset menu_color_normal=light-green/black\nset menu_color_highlight=black/light-green' /etc/cos/grub.cfg
+# The marks of the boot menu. The theme can draw a picture beside an entry only
+# through the entry's class (GRUB looks for icons/<class>.png in the theme), and
+# kairos-init's entries have none. So each of the four gets one here, by its
+# id: the running system, the previous one, and the two that boot the recovery
+# image. Only `--class` is added, and BEFORE `--id`: kairos-agent finds the
+# entries with the pattern `--id\s([A-z0-9]*)\s{` (bootentries.go), so the id
+# must stay the last word before the brace, or `kairos-agent bootentry` and
+# with it `sengu rollback` no longer find the entry. The ids and the titles
+# stay as they are. An entry that is not found exactly once stops the build,
+# so a change in kairos-init's file cannot pass unseen, and so does an entry
+# of that file that the agent's pattern would not find. (Our own entry in
+# grubmenu.cfg, sengu-boot-details, has hyphens in its id, which that pattern
+# never matched: the agent lists it by its title, as before.)
+# sengu-grub-theme turns the icons on in the theme only where the installed
+# grub.cfg has these classes.
+# Both edits of grub.cfg share one RUN: the agent test image, which stacks on
+# this one, is at Docker's layer limit, so one more layer here stops its build.
+RUN [ "${TRUSTED_BOOT}" = true ] || { \
+    sed -i '/^loadfont unicode/a set color_normal=light-gray/black\nset color_highlight=black/light-green\nset menu_color_normal=light-green/black\nset menu_color_highlight=black/light-green' /etc/cos/grub.cfg && \
+    for e in cos:sengu-active fallback:sengu-fallback recovery:sengu-recovery statereset:sengu-recovery; do \
+      id="${e%%:*}" class="${e#*:}" && \
+      n="$(grep -c -- " --id ${id} {\$" /etc/cos/grub.cfg || true)" && \
+      if [ "$n" != 1 ]; then echo "/etc/cos/grub.cfg: ${n} menuentry lines end in '--id ${id} {', expected 1; kairos-init changed its menu" >&2; exit 1; fi && \
+      sed -i "s/ --id ${id} {\$/ --class ${class} --id ${id} {/" /etc/cos/grub.cfg || exit 1; \
+    done && [ "$(grep -c -- ' --class sengu-' /etc/cos/grub.cfg)" = 4 ] && \
+    all="$(grep -c '^ *menuentry ' /etc/cos/grub.cfg)" && \
+    found="$(grep -Ec -- '^ *menuentry .*--id [A-Za-z0-9]+ \{$' /etc/cos/grub.cfg || true)" && \
+    if [ "$all" != "$found" ]; then echo "/etc/cos/grub.cfg: kairos-agent would find ${found} of ${all} menu entries by id" >&2; exit 1; fi; }
 # The Sengu gfxterm theme with a background image. kairos-init's branding stage
 # writes its own /etc/kairos/branding/grubmenu.cfg (bundled.ExtraGrubCfg),
 # clobbering the overlay copy, so re-apply ours AFTER kairos-init: it switches the

@@ -238,6 +238,8 @@ jobs:
           python3 - "$RUNNER_TEMP/grub" rootfs/common/etc/kairos/branding/sengu-theme <<'PY'
           import sys, pathlib
           new, old = map(pathlib.Path, sys.argv[1:])
+          for f in sorted(new.glob("icons/*.png")):
+              assert f.read_bytes() == (old / "icons" / f.name).read_bytes(), f"icons/{f.name} differs from the committed one: run tools/gen-grub-bg.py"
           for f in sorted(new.glob("*.tga")):
               a, b = f.read_bytes(), (old / f.name).read_bytes()
               assert len(a) == len(b) and a[:18] == b[:18], f"{f.name}: size or header differs"

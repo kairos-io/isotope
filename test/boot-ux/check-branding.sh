@@ -40,6 +40,17 @@ check "grubmenu.cfg preserves any pre-existing extra_cmdline" \
 # loglevel=3 is found raised to 4 in the real root, where kernel errors then
 # print over the splash and the login. sengu-console-level.service applies
 # the command line's value again; the boot details entry passes loglevel=4.
+# kairos-agent finds the menu entries with `--id\s([A-z0-9]*)\s{`
+# (bootentries.go): the id has to be the last word before the brace. An entry
+# it does not find cannot be selected, so `kairos-agent bootentry --select
+# fallback`, and with it `sengu rollback`, fails. The marks' classes are
+# therefore before the id.
+check "kairos-agent finds every menu entry of /etc/cos/grub.cfg by its id" \
+    "[ \"\$(grep -c '^ *menuentry ' /etc/cos/grub.cfg)\" = \"\$(grep -Ec -- '^ *menuentry .*--id [A-Za-z0-9]+ \{\$' /etc/cos/grub.cfg)\" ]"
+check "grubmenu.cfg's entries keep --id as the last option" \
+    "! grep '^ *menuentry ' $G | grep -Evq -- '--id [^ ]+ \{\$'"
+check "the four entries of kairos-init have their marks' classes" \
+    "[ \"\$(grep -Ec -- ' --class sengu-(active|fallback|recovery) --id (cos|fallback|recovery|statereset) \{\$' /etc/cos/grub.cfg)\" = 4 ]"
 check "console level unit is enabled in sysinit" \
     'test -x /usr/libexec/sengu-console-level && test "$(readlink /etc/systemd/system/sysinit.target.wants/sengu-console-level.service)" = /usr/lib/systemd/system/sengu-console-level.service && test -f /usr/lib/systemd/system/sengu-console-level.service'
 check "console level script applies the last loglevel= and only the first field" \

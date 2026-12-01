@@ -64,6 +64,10 @@ terminal-font: "Unifont Regular 16"
     item_height          = 52
     item_padding         = 0
     item_spacing         = 2
+    # The entries' marks (icons/<class>.png, 48 x 30). Off here: the live
+    # menu's entries have no mark. sengu-grub-theme sets 48 and 30 in the
+    # installed copy when the menu's entries have their classes, which is on
+    # a new install, after a reset, and from the second boot after an upgrade.
     icon_width           = 0
     icon_height          = 0
     item_icon_space      = 24

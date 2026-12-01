@@ -15,6 +15,16 @@
 #   themes/sengu/              theme.txt, its TGA images (background,
 #                                wordmark, the nine select_* slices) and its
 #                                two Inter fonts, which grubmenu.cfg loads
+#   themes/sengu/icons/        the marks of the menu entries, one PNG per
+#                                entry class. theme.txt draws them only when
+#                                the grub.cfg on COS_STATE has the classes
+#                                (the Dockerfile adds them to /etc/cos/grub.cfg,
+#                                which kairos-agent copies at install, reset
+#                                and upgrade): without them the column would
+#                                be empty space before every title. After an
+#                                upgrade from a release without the marks the
+#                                first boot still has the old theme, and this
+#                                script puts the new one there during it.
 #   grub2/fonts/unicode.pf2      the font theme.txt names, "Unifont Regular 16".
 #                                On EFI this is $prefix/fonts, which
 #                                `loadfont unicode` in /etc/cos/grub.cfg reads.
@@ -61,7 +71,19 @@ copy() {
 }
 
 copy "$BR/grubmenu.cfg" "$ST/grubmenu"
-copy "$THEME/theme.txt" "$ST/themes/sengu/theme.txt"
+theme="$THEME/theme.txt"
+tmp=
+if [ -d "$THEME/icons" ] && grep -qs -- ' --class sengu-active ' "$ST/grub2/grub.cfg" "$ST/grub/grub.cfg"; then
+    tmp="$(mktemp)"
+    sed -e 's/^\( *icon_width *=\) *0$/\1 48/' -e 's/^\( *icon_height *=\) *0$/\1 30/' "$theme" > "$tmp"
+    theme="$tmp"
+fi
+copy "$theme" "$ST/themes/sengu/theme.txt"
+[ -z "$tmp" ] || rm -f "$tmp"
+for f in "$THEME"/icons/*.png; do
+    [ -f "$f" ] || continue
+    copy "$f" "$ST/themes/sengu/icons/${f##*/}"
+done
 for f in "$THEME"/*.tga "$THEME"/inter-medium-*.pf2; do
     copy "$f" "$ST/themes/sengu/${f##*/}"
 done

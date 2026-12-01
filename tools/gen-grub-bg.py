@@ -19,6 +19,11 @@ writes into OUTDIR (rootfs/common/etc/kairos/branding/sengu-theme in the repo):
   line at the foot.
 - select_*.tga: the nine slices of the selected entry's box, an amber bar at
   the left and a faint amber wash fading to the right, with alpha.
+- icons/sengu-{active,fallback,recovery}.png: the mark beside a menu entry, by
+  the entry's class, 48 x 30. The running system is the mark as it is, the
+  first slot filled. The previous system has the other slot filled. The
+  recovery entries have neither. PNG here, not TGA: GRUB's icon loader does
+  not draw TGA icons, and it reads these (8-bit RGBA, no interlacing).
 
 TGA, not PNG: GRUB's png.mod rejects valid PNGs with "unsupported format",
 which makes gfxmenu discard the whole theme; tga.mod decodes cleanly. Colours
@@ -103,6 +108,43 @@ def select_box(night):
     return [row] * BOX_H
 
 
+ICON_W, ICON_H = 48, 30
+
+
+def png(path, w, h, pixels):
+    """pixels: rows top to bottom of (r, g, b, a). 8-bit RGBA, no interlacing."""
+    import zlib
+
+    def chunk(t, d):
+        c = struct.pack(">I", len(d)) + t + d
+        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(v for p in pixels[y * w:(y + 1) * w] for v in p) for y in range(h))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 0)) + chunk(b"IEND", b""))
+
+
+def icon(night, left, right):
+    """The mark at 48 x 30. A slot is "full" (amber), "open" (a cream
+    outline) or "off" (a dim outline)."""
+    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+    px = [(0, 0, 0, 0)] * (ICON_W * ICON_H)
+
+    def rect(x0, y0, x1, y1, col, outline=0):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if outline and x0 + outline <= x < x1 - outline and y0 + outline <= y < y1 - outline:
+                    continue
+                px[y * ICON_W + x] = (*col, 255)
+    rect(3, 2, 45, 4, rgb(night["brand_glow"]))
+    for x, state in ((3, left), (26, right)):
+        if state == "full":
+            rect(x, 8, x + 19, 27, rgb(night["brand"]))
+        else:
+            rect(x, 8, x + 19, 27, rgb(night["brand_glow"] if state == "open" else night["dim"]), outline=2)
+    return px
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -127,6 +169,9 @@ def main():
     for name, role in (("progress_bar_c", "overlay"), ("progress_highlight_c", "brand")):
         px = [(0, 0, 0, 0)] * (BAR_MIN - LINE) + [(*rgb(night[role]), 255)] * LINE
         tga(outdir / (name + ".tga"), 1, BAR_MIN, px, True)
+    (outdir / "icons").mkdir(exist_ok=True)
+    for name, left, right in (("active", "full", "open"), ("fallback", "open", "full"), ("recovery", "off", "off")):
+        png(outdir / "icons" / ("sengu-%s.png" % name), ICON_W, ICON_H, icon(night, left, right))
     print("wrote %s: background.tga (%dx%d), wordmark.tga (%dx%d, baseline %d) and select_*.tga"
           % (outdir, W, H, ww, wh, wb))
 
