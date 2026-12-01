@@ -251,6 +251,21 @@ fitting icon. A dock or first-run app in neither list fails
 `test/look/check-look.sh`. CI runs that script on every image and it
 checks the whole look in a built image.
 
+The cursor theme is Bibata Modern Classic (a dark rounded arrow with a
+light outline; GPL-3.0, licence in `/usr/share/licenses/bibata-cursor`),
+upstream's prebuilt XCursor release pinned by version and sha256 in the
+`bibata-cursors` stage and copied into every desktop's rootfs stage.
+`/usr/share/icons/default/index.theme` inherits it, which is what cosmic-comp
+uses (session and login screen: it reads `XCURSOR_THEME` and falls back to
+`default`, `src/backend/render/cursor.rs` at epoch-1.11.0), as do Xwayland and
+X11 apps. sway (`seat * xcursor_theme`), i3 (`XCURSOR_THEME` and
+`XCURSOR_SIZE` in `/etc/i3-desktop/env`) and niri (`cursor {}` in
+`config.kdl`) set it at 24 px, and `92_sengu-cursor.gschema.override` is
+GTK's `cursor-theme` and `cursor-size` (and Flatpak GTK apps' through the
+portal). It carries the X11 names Gio asks for, so the graphical installer
+sets `XCURSOR_THEME=Bibata-Modern-Classic` itself. `test/look/check-cursors.sh`
+(CI) checks the tree, `check-look.sh` the images.
+
 ## The shortcut sheet is generated
 
 `sengu-help` shows `rootfs/<variant>/usr/share/sengu/shortcuts.txt`, which

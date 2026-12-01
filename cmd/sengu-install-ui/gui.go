@@ -215,10 +215,11 @@ func guiEnv(run string, software bool, class string) []string {
 	if os.Getenv("WLR_RENDERER_ALLOW_SOFTWARE") == "" {
 		set("WLR_RENDERER_ALLOW_SOFTWARE", "1")
 	}
-	// Adwaita under the X11 names Gio asks for; see
-	// rootfs/common/usr/share/icons/sengu-installer/index.theme.
+	// The desktops' cursor theme (the Dockerfile bibata-cursors stage). It
+	// carries the X11 names Gio asks for (left_ptr, xterm, hand2...); Gio
+	// stops with "wl_cursor_theme_get_cursor failed" when left_ptr is missing.
 	if os.Getenv("XCURSOR_THEME") == "" {
-		set("XCURSOR_THEME", "sengu-installer")
+		set("XCURSOR_THEME", "Bibata-Modern-Classic")
 	}
 	if software {
 		set("WLR_RENDERER", "pixman")

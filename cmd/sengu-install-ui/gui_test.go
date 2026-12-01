@@ -151,7 +151,7 @@ func TestGUIEnvRendersWithoutAGPU(t *testing.T) {
 	t.Setenv("WLR_RENDERER_ALLOW_SOFTWARE", "")
 	t.Setenv("XCURSOR_THEME", "")
 	env := guiEnv(t.TempDir(), false, "")
-	for _, want := range []string{"WLR_RENDERER_ALLOW_SOFTWARE=1", "XCURSOR_THEME=sengu-installer"} {
+	for _, want := range []string{"WLR_RENDERER_ALLOW_SOFTWARE=1", "XCURSOR_THEME=Bibata-Modern-Classic"} {
 		found := false
 		for _, e := range env {
 			found = found || e == want

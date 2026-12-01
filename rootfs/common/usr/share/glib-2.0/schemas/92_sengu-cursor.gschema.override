@@ -1,0 +1,6 @@
+# The Sengu cursors (Bibata Modern Classic, /usr/share/icons) at 24 px for GTK
+# apps, the same theme every desktop's compositor uses. Flatpak GTK apps read
+# it through the Settings portal. desktop-default compiles it with the rest.
+[org.gnome.desktop.interface]
+cursor-theme='Bibata-Modern-Classic'
+cursor-size=24

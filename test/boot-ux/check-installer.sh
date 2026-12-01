@@ -57,10 +57,10 @@ if docker run --rm "$IMAGE" test -x /usr/bin/sengu-install-gui >/dev/null 2>&1; 
     # libxkbcommon reads the locale's Compose table; Gio stops without one.
     check "Compose tables for the GUI (libX11 locale data)" \
         'test -s /usr/share/X11/locale/compose.dir && test -s /usr/share/X11/locale/en_US.UTF-8/Compose'
-    # Gio asks for left_ptr and the other X11 names; every link must land on
-    # an Adwaita cursor in this image.
-    check "installer cursor theme resolves (left_ptr and the rest)" \
-        'd=/usr/share/icons/sengu-installer/cursors; test -e $d/left_ptr && [ -z "$(find -L $d -type l)" ]'
+    # Gio asks for left_ptr and the other X11 names (gioui.org app/os_unix.go's
+    # xCursor table); the installer's cursor theme must have each of them.
+    check "installer cursor theme has Gio's X11 cursor names" \
+        'd=/usr/share/icons/Bibata-Modern-Classic/cursors; for n in left_ptr xterm hand1 hand2 watch left_ptr_watch fleur move crossed_circle bd_double_arrow fd_double_arrow sb_h_double_arrow sb_v_double_arrow top_side bottom_side left_side right_side top_left_corner top_right_corner bottom_left_corner bottom_right_corner; do test -e $d/$n || exit 1; done'
 fi
 
 exit "$fail"

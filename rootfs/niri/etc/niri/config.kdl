@@ -313,6 +313,13 @@ spawn-at-startup "sengu-gpu-notice"
 // (`sengu input-method help`).
 spawn-at-startup "sengu" "input-method" "start"
 
+// The Sengu cursors (Bibata Modern Classic) at 24 px, as on the other
+// desktops; niri also exports them as XCURSOR_THEME and XCURSOR_SIZE.
+cursor {
+    xcursor-theme "Bibata-Modern-Classic"
+    xcursor-size 24
+}
+
 // Apps that read these only from the environment.
 environment {
     MOZ_ENABLE_WAYLAND "1"
