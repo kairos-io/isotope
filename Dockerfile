@@ -6938,6 +6938,8 @@ COPY pkg/fwupd/ pkg/fwupd/
 COPY pkg/flatpak/ pkg/flatpak/
 COPY pkg/remotedesktop/ pkg/remotedesktop/
 COPY cmd/isotope-system/ cmd/isotope-system/
+# The Look & feel tests read the effect defaults the image ships.
+COPY rootfs/cosmic/usr/share/cosmic/io.kairos.Isotope.Effects/ rootfs/cosmic/usr/share/cosmic/io.kairos.Isotope.Effects/
 RUN CGO_ENABLED=1 ISOTOPE_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/isotope-system && \
     CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/isotope-system ./cmd/isotope-system && \
     { /out/wayland/isotope-system --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
