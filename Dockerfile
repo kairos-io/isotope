@@ -7207,6 +7207,17 @@ RUN chmod 1777 /tmp; \
       [ "$(grep -cF '(modifiers: [Super], key: "semicolon")' "$f")" -eq 1 ] || exit 1; \
       grep -qF '(modifiers: [Super], key: "semicolon"): Spawn("sengu-emoji"),' "$f" || exit 1; \
       [ "$(grep -cF '(modifiers: [Super, Ctrl], key: "v"): Spawn("sengu-clipboard"),' "$f")" -eq 1 ] || exit 1; \
+      # start-cosmic imports SSH_AUTH_SOCK into the user's systemd, but
+      # gnome-keyring is built without its SSH agent, so the variable is
+      # unset and systemctl prints "Environment variable $SSH_AUTH_SOCK not
+      # set, ignoring." on tty1 between the login screen and the desktop.
+      # Import it only when it is set (a user's own agent). Changed here, not
+      # by a patch, so the COSMIC prebuilt keys stay. The build fails if
+      # upstream changes the line.
+      f=/usr/bin/start-cosmic; \
+      sed -i 's/^\(    systemctl --user import-environment XDG_SESSION_TYPE XDG_CURRENT_DESKTOP DCONF_PROFILE\) SSH_AUTH_SOCK$/\1 ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK}/' "$f" || exit 1; \
+      grep -qF 'DCONF_PROFILE ${SSH_AUTH_SOCK:+SSH_AUTH_SOCK}' "$f" || exit 1; \
+      ! grep -qE 'import-environment .* SSH_AUTH_SOCK$' "$f" || exit 1; \
       mkdir -p /etc/systemd/system/multi-user.target.wants; \
       for u in cosmic-greeter cosmic-greeter-daemon accounts-daemon; do \
         ln -sf /usr/lib/systemd/system/$u.service /etc/systemd/system/multi-user.target.wants/$u.service; \
