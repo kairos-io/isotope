@@ -235,8 +235,10 @@ jobs:
       GPU: full
       IMAGE_REPO: ghcr.io/${{ github.repository }}
       CACHE_REF: ghcr.io/${{ github.repository }}:buildcache
-      CACHE_PUSH: "true"
-      CACHE_SCOPE: ${{ github.event_name == 'pull_request' && format('pr{0}', github.event.pull_request.number) || '' }}
+      # As in the image job: shared refs only from main, pr<number> refs from
+      # a branch of this repository.
+      CACHE_PUSH: ${{ github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository }}
+      CACHE_SCOPE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('pr{0}', github.event.pull_request.number) || '' }}
 
     steps:
       - name: Check out the pull request
@@ -384,9 +386,10 @@ jobs:
               missing+=("$image")
             fi
           done
-          # The prebuild job ran and failed: do not hide that as a skip.
-          if (( ${#missing[@]} )) && [[ "$DESKTOP" == cosmic && "$PREBUILD_RESULT" == failure ]]; then
-            echo "::error::cosmic-prebuild failed, so the COSMIC image cannot be built: ${missing[*]}"
+          # The prebuild job ran and failed or was cancelled: do not hide that
+          # as a skip. Only success and skipped (a fork) may fall through.
+          if (( ${#missing[@]} )) && [[ "$DESKTOP" == cosmic && "$PREBUILD_RESULT" != success && "$PREBUILD_RESULT" != skipped ]]; then
+            echo "::error::cosmic-prebuild ${PREBUILD_RESULT}, so the COSMIC image cannot be built: ${missing[*]}"
             exit 1
           fi
           if (( ${#missing[@]} )); then
