@@ -315,6 +315,12 @@ jobs:
       - name: Automatic update files
         run: test/update/check-autoupdate.sh --repo
 
+      # The session's SSH agent: the hooks, the sessions that source them,
+      # the gcr build and the agent removal; the images are checked in
+      # desktop-images.yml and release.yml.
+      - name: SSH agent files
+        run: test/keyring/check-ssh-agent.sh --repo
+
       # Printing's configs, the stages' wiring in the Dockerfiles, where CUPS
       # keeps its printers, and the polkit action. The images are checked in
       # desktop-images.yml and release.yml.

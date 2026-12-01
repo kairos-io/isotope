@@ -5366,14 +5366,38 @@ RUN meson setup buildDir ${COMMON_MESON_FLAGS} -Dmanpage=false -Dvapi=false -Dgt
 # encrypted keyring instead of a plain text file. pam_gnome_keyring.so unlocks
 # the "login" keyring with the login password: ly's and greetd's PAM services
 # already call it as an optional module. It needs gcr 3 (gck-1, gcr-base-3),
-# which needs p11-kit. No gcr-prompter (that is GTK): a keyring that the login
-# did not unlock cannot be unlocked by a dialog.
+# which needs p11-kit.
+# gcr also gives the SSH agent: gcr-ssh-agent, started by its user socket
+# (gcr-ssh-agent.socket, $XDG_RUNTIME_DIR/gcr/ssh), wraps OpenSSH's own
+# ssh-agent (Hadron's /usr/bin/ssh-agent and ssh-add) and unlocks a key with
+# the passphrase kept in the login keyring, through libsecret. The first time,
+# gcr-prompter (GTK 3, D-Bus activated as org.gnome.keyring.SystemPrompter)
+# asks for the passphrase and offers to keep it. The same prompter also asks
+# for the keyring's password when the login did not unlock it.
 FROM toolchain AS gnome-keyring
 COPY --from=glib2 /glib2 /
 COPY --from=pcre2 /pcre2 /
 COPY --from=libgpg-error /libgpg-error /
 COPY --from=libgcrypt /libgcrypt /
 COPY --from=gettext-tools /gettext-tools /
+COPY --from=libsecret /libsecret /
+# GTK 3 and its stack, for gcr-prompter (as xdg-desktop-portal-gtk builds).
+COPY --from=cairo /cairo /
+COPY --from=pango /pango /
+COPY --from=harfbuzz /harfbuzz /
+COPY --from=fribidi /fribidi /
+COPY --from=freetype /freetype /
+COPY --from=fontconfig /fontconfig /
+COPY --from=libpng /libpng /
+COPY --from=pixman /pixman /
+COPY --from=gdk-pixbuf /gdk-pixbuf /
+COPY --from=atk /atk /
+COPY --from=libepoxy /libepoxy /
+COPY --from=wayland /wayland /
+COPY --from=libxkb /libxkb /
+COPY --from=mesa /mesa /
+COPY --from=libdrm /libdrm /
+COPY --from=gtk3 /gtk3 /
 # Hadron's libsystemd links libucontext (musl has no getcontext).
 COPY --from=libucontext /libucontext /
 # renovate: datasource=github-releases depName=p11-glue/p11-kit
@@ -5398,36 +5422,63 @@ RUN cd p11-kit-* && \
       -Dsystemd=disabled -Dbash_completion=disabled -Dzsh_completion=disabled \
       -Dgtk_doc=false -Dman=false -Dnls=false -Dtest=false && \
     DESTDIR=/gnome-keyring ninja -C buildDir install && DESTDIR=/ ninja -C buildDir install
-# gpg_path is only a string gcr would run for OpenPGP keys; the keyring never
-# does, and Hadron's gpg is not in this stage. gcr 3.41.2 asks for the path of
-# ssh-add and ssh-agent even with ssh_agent=false, so build-only stubs stand in.
-# musl declares getpass() (console-interaction.c) only under _GNU_SOURCE.
-RUN printf '#!/bin/sh\nexit 1\n' > /usr/local/bin/ssh-add && cp /usr/local/bin/ssh-add /usr/local/bin/ssh-agent && \
-    chmod +x /usr/local/bin/ssh-add /usr/local/bin/ssh-agent && \
-    cd gcr-* && \
-    CFLAGS="${CFLAGS:-} -D_GNU_SOURCE" meson setup buildDir ${COMMON_MESON_FLAGS} -Dgtk=false -Dintrospection=false \
-      -Dgtk_doc=false -Dssh_agent=false -Dsystemd=disabled -Dgpg_path=/usr/bin/gpg && \
-    DESTDIR=/gnome-keyring ninja -C buildDir install && DESTDIR=/ ninja -C buildDir install
-# The toolchain has libsystemd.pc but no systemd.pc, which gnome-keyring reads
-# the user unit directory from.
+# The toolchain has libsystemd.pc but no systemd.pc, which gcr and
+# gnome-keyring read the user unit directory from.
 RUN printf 'prefix=/usr\nsystemduserunitdir=${prefix}/lib/systemd/user\n\nName: systemd\nDescription: systemd\nVersion: 257\n' \
       > /usr/lib/pkgconfig/systemd.pc
+# gpg_path is only a string gcr would run for OpenPGP keys; the keyring never
+# does, and Hadron's gpg is not in this stage. gcr compiles in the full paths
+# of ssh-agent and ssh-add that it finds at build time, and the toolchain has
+# no OpenSSH, so build-only stubs stand at the paths Hadron's OpenSSH has in
+# the image (/usr/bin); they are not installed.
+# musl declares getpass() (console-interaction.c) only under _GNU_SOURCE.
+# One gcr-prompter serves both GTK 3 builds: the Wayland-only gtk3 (sway,
+# COSMIC, niri) it is built against and i3's X11-only gtk3-x11, which share
+# the soname but not the backend functions. The prompt dialog's only
+# backend-specific code makes it transient for the asking app's window
+# (gdk_wayland_window_set_transient_for_exported, GDK_IS_X11_WINDOW); it is
+# compiled out, so the dialog opens as a plain modal window, and the
+# installed library must name no gdk_wayland_ or gdk_x11_ symbol.
+RUN test ! -e /usr/bin/ssh-agent && test ! -e /usr/bin/ssh-add && \
+    printf '#!/bin/sh\nexit 1\n' > /usr/bin/ssh-add && cp /usr/bin/ssh-add /usr/bin/ssh-agent && \
+    chmod +x /usr/bin/ssh-add /usr/bin/ssh-agent && \
+    cd gcr-* && \
+    sed -i -E 's/^#ifdef GDK_WINDOWING_(X11|WAYLAND)$/#if 0 \/* Sengu: one build for both GTK 3 backends *\//' ui/gcr-prompt-dialog.c && \
+    ! grep -qE '^#ifdef GDK_WINDOWING_' ui/gcr-prompt-dialog.c && \
+    CFLAGS="${CFLAGS:-} -D_GNU_SOURCE" meson setup buildDir ${COMMON_MESON_FLAGS} -Dgtk=true -Dintrospection=false \
+      -Dgtk_doc=false -Dssh_agent=true -Dsystemd=enabled -Dgpg_path=/usr/bin/gpg && \
+    grep -qx '#define SSH_AGENT_EXECUTABLE "/usr/bin/ssh-agent"' buildDir/config.h && \
+    grep -qx '#define SSH_ADD_EXECUTABLE "/usr/bin/ssh-add"' buildDir/config.h && \
+    DESTDIR=/gnome-keyring ninja -C buildDir install && DESTDIR=/ ninja -C buildDir install && \
+    rm -f /usr/bin/ssh-add /usr/bin/ssh-agent && \
+    for f in $(find /gnome-keyring/usr/lib -name 'libgcr-ui-3.so.*' -type f) $(find /gnome-keyring/usr -name gcr-prompter -type f); do \
+      ! nm -D --undefined-only "$f" | grep -qE 'gdk_(wayland|x11)_' || { echo "$f names a GDK backend symbol" >&2; exit 1; }; \
+    done
 RUN cd gnome-keyring-* && \
     meson setup buildDir ${COMMON_MESON_FLAGS} -Dpam=true -Dssh-agent=false -Dsystemd=enabled \
       -Dselinux=disabled -Dlibcap-ng=disabled -Ddebug-mode=false -Dmanpage=false && \
     DESTDIR=/gnome-keyring ninja -C buildDir install
 # Headers, pkg-config files and the test-only modules (devel/) are not
-# shipped. gcr installs D-Bus activation files for gcr-prompter even when it
-# does not build it (-Dgtk=false).
+# shipped, nor gcr-viewer (a certificate viewer nothing opens) with its
+# desktop files and MIME types. libsecret's library goes with gcr-ssh-agent,
+# which links it (niri's rootfs has it too; the files are the same).
 RUN rm -rf /gnome-keyring/usr/include /gnome-keyring/usr/lib/pkgconfig \
       /gnome-keyring/usr/share/gtk-doc /gnome-keyring/usr/share/vala /gnome-keyring/usr/share/GConf \
-      /gnome-keyring/usr/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service \
-      /gnome-keyring/usr/share/dbus-1/services/org.gnome.keyring.PrivatePrompter.service \
-      /gnome-keyring/usr/lib/gnome-keyring/devel && \
+      /gnome-keyring/usr/lib/gnome-keyring/devel \
+      /gnome-keyring/usr/bin/gcr-viewer /gnome-keyring/usr/share/applications \
+      /gnome-keyring/usr/share/mime && \
+    mkdir -p /gnome-keyring/usr/lib && cp -a /libsecret/usr/lib/libsecret-1.so.* /gnome-keyring/usr/lib/ && \
+    p=$(find /gnome-keyring/usr -name gcr-prompter -type f) && test -x "$p" && \
+    a=$(find /gnome-keyring/usr -name gcr-ssh-agent -type f) && test -x "$a" && \
+    grep -q "Exec=${p#/gnome-keyring}" /gnome-keyring/usr/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service && \
+    test -f /gnome-keyring/usr/share/dbus-1/services/org.gnome.keyring.PrivatePrompter.service && \
+    test -f /gnome-keyring/usr/lib/systemd/user/gcr-ssh-agent.socket && \
+    grep -q "ExecStart=${a#/gnome-keyring} " /gnome-keyring/usr/lib/systemd/user/gcr-ssh-agent.service && \
     test -x /gnome-keyring/usr/bin/gnome-keyring-daemon && \
     test -f /gnome-keyring/usr/lib/security/pam_gnome_keyring.so && \
     test -f /gnome-keyring/usr/lib/systemd/user/gnome-keyring-daemon.socket && \
-    test -f /gnome-keyring/usr/share/dbus-1/services/org.freedesktop.secrets.service
+    test -f /gnome-keyring/usr/share/dbus-1/services/org.freedesktop.secrets.service && \
+    ! ldd "$p" "$a" | grep 'not found'
 
 # niri's build environment: COSMIC's (Rust, libclang, the Wayland/input/GPU
 # stack, PipeWire) plus cairo and pango, which niri draws its overlays with.
@@ -7254,6 +7305,13 @@ RUN chmod 1777 /tmp; \
     # the login keyring in a daemon the user's systemd owns.
     systemctl --global enable gnome-keyring-daemon.socket; \
     test -L /etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket || exit 1; \
+    # The SSH agent's socket ($XDG_RUNTIME_DIR/gcr/ssh), for every user.
+    # gcr-ssh-agent runs Hadron's OpenSSH ssh-agent and ssh-add, at the
+    # paths compiled into it; /etc/profile.d/sengu-ssh-agent.sh and
+    # environment.d point SSH_AUTH_SOCK at the socket.
+    test -x /usr/bin/ssh-agent && test -x /usr/bin/ssh-add || exit 1; \
+    systemctl --global enable gcr-ssh-agent.socket; \
+    test -L /etc/systemd/user/sockets.target.wants/gcr-ssh-agent.socket || exit 1; \
     # M4: Bluetooth daemon. `enable` only links it into bluetooth.target.wants,
     # but Kairos forces multi-user.target (bluetooth.target is never reached), so
     # like ly it must be pulled into multi-user.target directly or bluetoothd

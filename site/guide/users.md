@@ -55,3 +55,20 @@ The **Fingerprints** section is at the bottom of the **Users** page. It shows on
 To remove a finger, click **Remove…** next to it, then **Remove**.
 
 On sway and i3, type any key and press [[Enter]] on the lock screen, then touch the reader. Your password still unlocks the screen at once. On COSMIC, touch the reader first. The password field comes after 10 seconds.
+
+## Your keyring and SSH keys
+
+Your keyring keeps saved passwords for apps, for example browsers and network shares. Your login password unlocks it when you log in.
+
+Your keyring also unlocks your SSH keys. Every desktop starts an SSH agent for you, so `ssh` and `git` find your keys in `~/.ssh` without more steps.
+
+1. Use a key that has a passphrase, for example from `ssh-keygen`. Keep the `.pub` file next to the key.
+2. Connect with `ssh`. The first time, the **Unlock private key** window opens.
+3. Type the passphrase of the key.
+4. Select **Automatically unlock this key whenever I’m logged in**, then click **Unlock**.
+
+After that, logging in unlocks the key. `ssh-add -l` shows the keys that the agent holds.
+
+To use another agent, set `SSH_AUTH_SOCK` in `~/.profile`. Sengu then leaves it as it is. Over SSH, Sengu sets no agent: use agent forwarding (`ssh -A`) from your own computer.
+
+If an administrator changes your password on the **Users** page, your keyring keeps the old password. At the next login, a window asks for the old password once, to unlock the keyring.

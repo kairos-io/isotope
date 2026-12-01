@@ -210,17 +210,27 @@ RUN rm -f /etc/systemd/system/sysinit.target.wants/sengu-firewall.service \
     ! find /etc/systemd /usr/lib/systemd /usr/libexec /usr/share/sengu \
       -name 'sengu-firewall*' -o -name 'firewall*.nft' | grep -q .
 # No keyring: the appliance logs in automatically, so no password ever
-# unlocks it, and there is no dialog that could. Without the Secret Service,
-# apps use their own plain store, as before.
+# unlocks it, and no person answers its prompt. Without the Secret Service,
+# apps use their own plain store, as before. The SSH agent built on it
+# (gcr-ssh-agent) and its SSH_AUTH_SOCK hooks go too, with the prompter.
 RUN rm -f /etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket \
       /usr/lib/systemd/user/gnome-keyring-daemon.socket \
       /usr/lib/systemd/user/gnome-keyring-daemon.service \
+      /etc/systemd/user/sockets.target.wants/gcr-ssh-agent.socket \
+      /usr/lib/systemd/user/gcr-ssh-agent.socket \
+      /usr/lib/systemd/user/gcr-ssh-agent.service \
+      /etc/profile.d/sengu-ssh-agent.sh \
+      /usr/lib/environment.d/60-sengu-ssh-agent.conf \
       /usr/share/dbus-1/services/org.freedesktop.secrets.service \
       /usr/share/dbus-1/services/org.freedesktop.impl.portal.Secret.service \
       /usr/share/dbus-1/services/org.gnome.keyring.service \
+      /usr/share/dbus-1/services/org.gnome.keyring.SystemPrompter.service \
+      /usr/share/dbus-1/services/org.gnome.keyring.PrivatePrompter.service \
       /usr/share/xdg-desktop-portal/portals/gnome-keyring.portal \
       /usr/lib/security/pam_gnome_keyring.so && \
-    ! ls /usr/share/dbus-1/services | grep -q -e secrets -e keyring
+    ! ls /usr/share/dbus-1/services | grep -q -e secrets -e keyring && \
+    ! ls /usr/lib/systemd/user /etc/systemd/user/sockets.target.wants | grep -q gcr-ssh-agent && \
+    ! grep -rqs SSH_AUTH_SOCK /etc/profile.d /usr/lib/environment.d
 # No fingerprint sign-in: an appliance driven by an agent has no person to
 # touch a reader, and its sudo must stay the password the operator set. The
 # fingerprint lines of the i3 image's PAM services (sudo, polkit-1 and
