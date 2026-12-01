@@ -14,6 +14,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/kairos-io/isotope/pkg/cosmiclayout"
 	"github.com/kairos-io/isotope/pkg/guikit"
 	"github.com/kairos-io/isotope/pkg/i18n"
 	"github.com/kairos-io/isotope/pkg/installer"
@@ -156,7 +157,7 @@ func main() {
 		USBDisks:     USBDisksOnBus,
 		Admin:        InAdminGroup(),
 		Home:         home,
-		LayoutsDir:   CosmicLayoutsDir,
+		LayoutsDir:   cosmiclayout.Dir,
 		SystemLocale: systemLocale(),
 		// The live welcome: the session's language and keyboard, applied
 		// at once and written for the installer.

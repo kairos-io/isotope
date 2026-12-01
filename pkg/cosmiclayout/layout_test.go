@@ -1,10 +1,11 @@
-package main
+package cosmiclayout
 
 import (
 	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -224,5 +225,127 @@ func TestApplyOtherLayoutStillCopies(t *testing.T) {
 	}
 	if fixtureLayout(t, "bottom-panel").IsSystem() {
 		t.Error("bottom-panel reported as the system layout")
+	}
+}
+
+// fakeRunner records the commands it is given; a command whose line contains
+// a key of fail exits 1.
+type fakeRunner struct {
+	fail  []string
+	calls []string
+}
+
+func (f *fakeRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	l := strings.Join(append([]string{name}, args...), " ")
+	f.calls = append(f.calls, l)
+	for _, s := range f.fail {
+		if strings.Contains(l, s) {
+			return nil, &exec.ExitError{}
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeRunner) called() []string { return append([]string(nil), f.calls...) }
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// dockKeys are the keys Isotope System's Look & feel page tunes on its own:
+// they do not make a style.
+var dockKeys = map[string][]string{"com.system76.CosmicPanel.Dock": {"autohide", "size"}}
+
+func writeUser(t *testing.T, home, rel, s string) {
+	t.Helper()
+	p := filepath.Join(home, ".config/cosmic", rel)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The system layout matches a user file that holds its own value
+// (trailing white space aside), and any value of an ignored key; another
+// value, or a file the layout does not have, does not match.
+func TestCurrentLayoutIgnoringSystemComparesValues(t *testing.T) {
+	ls, _ := Layouts(layoutFixtures)
+	iso := isotopeLayout(t)
+	ls = append([]Layout{iso}, ls...)
+	home := t.TempDir()
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != SystemLayoutID {
+		t.Fatalf("empty home: %q", got)
+	}
+	writeUser(t, home, "com.system76.CosmicPanel.Dock/v1/k", "v\n")
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != SystemLayoutID {
+		t.Fatalf("the same value: %q", got)
+	}
+	writeUser(t, home, "com.system76.CosmicPanel.Dock/v1/autohide", "Always")
+	writeUser(t, home, "com.system76.CosmicPanel.Dock/v1/size", "XL")
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != SystemLayoutID {
+		t.Fatalf("ignored keys: %q", got)
+	}
+	if got := CurrentLayout(home, ls); got != "" {
+		t.Fatalf("CurrentLayout changed meaning: %q", got)
+	}
+	writeUser(t, home, "com.system76.CosmicPanel.Panel/v1/k", "w")
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "" {
+		t.Fatalf("another value: %q", got)
+	}
+	writeUser(t, home, "com.system76.CosmicPanel.Panel/v1/k", "v")
+	writeUser(t, home, "com.system76.CosmicPanel.Panel/v1/other", "x")
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "" {
+		t.Fatalf("a key the layout does not set: %q", got)
+	}
+}
+
+// A copied layout matches by value too, its ignored keys aside.
+func TestCurrentLayoutIgnoringCopiedLayout(t *testing.T) {
+	ls, _ := Layouts(layoutFixtures)
+	ls = append([]Layout{isotopeLayout(t)}, ls...)
+	home := t.TempDir()
+	ApplyLayout(&fakeRunner{}, home, fixtureLayout(t, "top-panel-and-bottom-dock"))
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "top-panel-and-bottom-dock" {
+		t.Fatalf("applied: %q", got)
+	}
+	writeUser(t, home, "com.system76.CosmicPanel.Dock/v1/autohide", "Always")
+	writeUser(t, home, "com.system76.CosmicPanel.Dock/v1/size", "S")
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "top-panel-and-bottom-dock" {
+		t.Fatalf("ignored keys changed: %q", got)
+	}
+	a := filepath.Join(home, ".config/cosmic/com.system76.CosmicPanel.Panel/v1/anchor")
+	b, _ := os.ReadFile(a)
+	os.WriteFile(a, append(b, '\n'), 0o644)
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "top-panel-and-bottom-dock" {
+		t.Fatalf("a trailing newline: %q", got)
+	}
+	os.WriteFile(a, []byte("Left"), 0o644)
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "" {
+		t.Fatalf("edited: %q", got)
+	}
+}
+
+// A copied layout that differs from the system one only in ignored keys is
+// the copy, not the system layout.
+func TestCurrentLayoutIgnoringPrefersTheCopy(t *testing.T) {
+	iso := isotopeLayout(t)
+	cp := filepath.Join(t.TempDir(), "dock-hides")
+	os.MkdirAll(cp, 0o755)
+	if err := copyDir(iso.Dir, cp); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(cp, "com.system76.CosmicPanel.Dock/v1/autohide"), []byte("Always"), 0o644)
+	ls := []Layout{iso, {ID: "dock-hides", Name: "Dock hides", Dir: cp}}
+	home := t.TempDir()
+	ApplyLayout(&fakeRunner{}, home, ls[1])
+	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "dock-hides" {
+		t.Fatalf("the copy: %q", got)
 	}
 }

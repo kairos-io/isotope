@@ -20,7 +20,45 @@ on the left), `cosmic-settings-daemon/0001-window-controls-left-gtk.patch`
 (GTK's `button-layout` follows that key, so Flatpak and GTK apps match) and
 `cosmic-greeter/0001-isotope-centred-login.patch` (the login screen) and
 `cosmic-greeter/0002-isotope-lock-screen.patch` (the lock screen in the same
-look; it applies after 0001).
+look; it applies after 0001) and
+`cosmic-comp/0001-isotope-effects-config.patch` (cosmic-comp reads and
+watches Isotope's window effect settings, the cosmic-config context
+`io.kairos.Isotope.Effects`; the first patch of the effects series, see
+`docs/superpowers/specs/2026-11-30-cosmic-effects-design.md`) and
+`cosmic-comp/0002-isotope-effect-framework.patch` (the window effect
+framework: a window with a running effect is drawn from an offscreen
+texture through one effect shader; and the first effect, a new window that
+grows from its dock icon or fades in; it applies after 0001) and
+`cosmic-comp/0003-isotope-close-effects.patch` (a closing window is captured
+to a texture before its surface goes and shrinks and fades, fades, or burns
+away from the bottom up; it applies after 0002) and
+`cosmic-comp/0004-isotope-genie.patch` (a minimized window pours into its
+dock icon through a funnel and pours back out when it is restored; it
+applies after 0003) and
+`cosmic-comp/0005-isotope-spring-maximize.patch` (a window maximizes,
+restores and snaps to an edge with a spring that overshoots slightly,
+instead of COSMIC's tween; it applies after 0004) and
+`cosmic-comp/0006-isotope-wobbly.patch` (a window moved by the pointer
+bends like jelly on a 4x4 spring grid and settles when it is let go; it
+applies after 0005) and
+`cosmic-applets/0001-isotope-dock-magnify.patch` (with `magnify` on in
+`io.kairos.Isotope.Effects`, the dock's icons grow under the pointer, the
+neighbours less, like macOS; each icon keeps its slot and grows away from
+the screen edge into a strip one icon thick, and the app list's desktop
+entry asks for that strip with `X-IsotopeOverflow=true`) and
+`cosmic-panel/0001-isotope-applet-overflow.patch` (the panel gives such an
+applet the strip's thickness in `ISOTOPE_OVERFLOW_SIZE`, from the panel size
+it passes as `COSMIC_PANEL_SIZE`; when the applet's window has the strip, the
+panel makes its layer surface one icon thicker on the side away from the
+edge, transparent and without input, and drops it while autohidden; the
+bar, its blur and the exclusive zone stay as they were, so windows do not
+move). The panel does not read `magnify`: it follows the window's real
+size, so a toggle cannot leave the two out of step. The two patches go
+together: without the cosmic-panel patch the strip makes the dock thicker.
+
+The cosmic-comp, cosmic-applets and cosmic-panel patches are made as commits with `git format-patch -1
+--no-signature`, so their header is the commit message (the `From`,
+`Subject` and `---` lines before the diff are ignored by `patch -p1`).
 
 Only what `cosmic-build.sh` builds is patched: greetd and pop-launcher are built
 by their own Dockerfile stages, so patches for them are not applied.

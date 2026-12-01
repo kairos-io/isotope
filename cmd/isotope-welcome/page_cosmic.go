@@ -10,6 +10,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/widget"
 
+	"github.com/kairos-io/isotope/pkg/cosmiclayout"
 	"github.com/kairos-io/isotope/pkg/guikit"
 	"github.com/kairos-io/isotope/pkg/i18n"
 )
@@ -23,7 +24,7 @@ func init() {
 // layoutCard is one layout on the page: its icon, decoded once off the
 // frame path, and the click target.
 type layoutCard struct {
-	Layout
+	cosmiclayout.Layout
 	img   paint.ImageOp
 	ok    bool
 	click widget.Clickable
@@ -60,7 +61,7 @@ func (p *layoutPage) start() {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		ls, err := Layouts(h.LayoutsDir)
+		ls, err := cosmiclayout.Layouts(h.LayoutsDir)
 		cards := make([]*layoutCard, len(ls))
 		for i, l := range ls {
 			c := &layoutCard{Layout: l}
@@ -72,7 +73,7 @@ func (p *layoutPage) start() {
 			}
 			cards[i] = c
 		}
-		cur := CurrentLayout(h.Home, ls)
+		cur := cosmiclayout.CurrentLayout(h.Home, ls)
 		p.mu.Lock()
 		p.cards, p.loaded, p.current = cards, true, cur
 		if err != nil {
@@ -128,7 +129,7 @@ func (p *layoutPage) Continue() {
 		return
 	}
 	sel, cur := p.selected, p.current
-	var pick *Layout
+	var pick *cosmiclayout.Layout
 	for _, c := range p.cards {
 		if c.ID == sel {
 			l := c.Layout
@@ -150,7 +151,7 @@ func (p *layoutPage) Continue() {
 	p.wg.Add(1)
 	go func() {
 		defer p.wg.Done()
-		err := ApplyLayout(h.Runner, h.Home, *pick)
+		err := cosmiclayout.ApplyLayout(h.Runner, h.Home, *pick)
 		p.mu.Lock()
 		p.busy = false
 		if err != nil {

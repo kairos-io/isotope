@@ -85,7 +85,7 @@ Commands:
                     of its pages: apps, language, network, appearance,
                     accessibility, shortcuts
   system [PAGE]     Isotope System, the window for all of the above;
-                    or one of its pages: apps, updates, desktop,
+                    or one of its pages: apps, updates, desktop, look,
                     extensions, backup, security, network, bluetooth,
                     printers, users, disks, compatibility, about
   help              this text

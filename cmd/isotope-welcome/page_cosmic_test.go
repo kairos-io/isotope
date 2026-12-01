@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/kairos-io/isotope/pkg/cosmiclayout"
 	"github.com/kairos-io/isotope/pkg/guikit"
 	"os"
 	"path/filepath"
@@ -29,7 +30,7 @@ func TestLayoutPageShowsWhatIsSet(t *testing.T) {
 			t.Errorf("icon of %s not decoded", c.ID)
 		}
 	}
-	if err := ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel")); err != nil {
+	if err := cosmiclayout.ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel")); err != nil {
 		t.Fatal(err)
 	}
 	p2 := &layoutPage{basePage: basePage{u}}
@@ -60,7 +61,7 @@ func TestLayoutPageContinueAppliesAndRestartsPanel(t *testing.T) {
 func TestLayoutPageUnchangedChoiceLeavesThePanel(t *testing.T) {
 	r := &fakeRunner{}
 	u, p := layoutUI(t, r)
-	ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel"))
+	cosmiclayout.ApplyLayout(&fakeRunner{}, u.hooks.Home, fixtureLayout(t, "bottom-panel"))
 	p.current, p.selected = "bottom-panel", "bottom-panel"
 	p.Continue()
 	if len(r.called()) != 0 || u.flow.Current() != PWorkflow {
@@ -122,3 +123,22 @@ func TestWorkflowAndLauncherSetNothing(t *testing.T) {
 }
 
 var guikitAction guikit.Action
+
+// layoutFixtures holds the two layouts of cosmic-initial-setup, tag
+// epoch-1.11.0, res/layouts/ (the image's /usr/share/cosmic-layouts).
+const layoutFixtures = "../../pkg/cosmiclayout/testdata/cosmic-layouts"
+
+func fixtureLayout(t *testing.T, id string) cosmiclayout.Layout {
+	t.Helper()
+	ls, err := cosmiclayout.Layouts(layoutFixtures)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if l.ID == id {
+			return l
+		}
+	}
+	t.Fatalf("no layout %q in %v", id, ls)
+	return cosmiclayout.Layout{}
+}

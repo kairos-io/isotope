@@ -766,17 +766,18 @@ func TestEveryPageDraws(t *testing.T) {
 
 func TestNavListsEveryPageWithItsIcon(t *testing.T) {
 	u, _, _ := testUI(t, true)
-	if len(u.nav.Items) != len(Pages) {
+	// Outside COSMIC every page but Look & feel (page_look_test.go).
+	if len(u.nav.Items) != len(Pages)-1 || len(u.navPages) != len(u.nav.Items) {
 		t.Fatalf("%d rows for %d pages", len(u.nav.Items), len(Pages))
 	}
-	for i, p := range Pages {
-		if u.nav.Items[i].Icon == "" || u.nav.Items[i].Name != p.Title() {
+	for i, p := range u.navPages {
+		if u.nav.Items[i].Icon == "" || u.nav.Items[i].Name != p.Title() || p == PageLook {
 			t.Errorf("%s: row %+v", p, u.nav.Items[i])
 		}
 	}
 	u.ShowPage(PageBackup)
 	u.Layout(gtxOf(1100, 720))
-	if u.page != PageBackup || u.nav.Current != PageBackup.index() {
+	if u.page != PageBackup || u.navPages[u.nav.Current] != PageBackup {
 		t.Fatalf("ShowPage: on %s", u.page)
 	}
 }

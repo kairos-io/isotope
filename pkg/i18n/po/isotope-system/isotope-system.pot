@@ -94,6 +94,7 @@ msgstr ""
 #: cmd/isotope-system/model.go
 #: cmd/isotope-system/page_bluetooth.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/remote.go
 msgid "Turn on"
@@ -108,6 +109,7 @@ msgstr ""
 #: cmd/isotope-system/model.go
 #: cmd/isotope-system/page_bluetooth.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/remote.go
 msgid "Turn off"
@@ -183,6 +185,11 @@ msgstr ""
 #: cmd/isotope-system/args.go
 #: cmd/isotope-system/page_desktop.go
 msgid "Desktop & image"
+msgstr ""
+
+#: cmd/isotope-system/args.go
+#: cmd/isotope-system/page_look.go
+msgid "Look & feel"
 msgstr ""
 
 #: cmd/isotope-system/args.go
@@ -280,6 +287,7 @@ msgstr ""
 #: cmd/isotope-system/page_compat.go
 #: cmd/isotope-system/page_disks.go
 #: cmd/isotope-system/page_extensions.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 #: cmd/isotope-system/page_printers.go
 #: cmd/isotope-system/page_security.go
@@ -2525,6 +2533,7 @@ msgid "It asks for no files, network, display or devices"
 msgstr ""
 
 #: cmd/isotope-system/page_backup.go
+#: cmd/isotope-system/page_look.go
 #: cmd/isotope-system/page_network.go
 msgid "Off"
 msgstr ""
@@ -3367,6 +3376,241 @@ msgstr ""
 msgid "Nothing more in the catalogs."
 msgstr ""
 
+#: cmd/isotope-system/page_look.go
+msgid "Look & feel settings are for the COSMIC desktop."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Never"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "When a window covers it"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Always"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Small"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Medium"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Large"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Fast"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Normal"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Slow"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Grow from the app icon"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Fade"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "None"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Shrink and fade"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Burn"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Genie"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Scale"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Spring"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Linear"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Soft"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Firm"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+#, go-format
+msgid "Could not read the panel styles: %v"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Custom"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Set to another size in COSMIC Settings."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot open COSMIC Settings"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the window effects"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot restore the defaults"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Choose a style"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "The style sets where the dock and the panel are and how they look."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Apply"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the dock"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Replace your panel settings?"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+#, go-format
+msgid "The dock and the top panel go back to the %s style. Their current settings are replaced."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Replace"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Cannot change the style"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "How the dock, the panel and windows look and move."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock and panel"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Reading the dock settings…"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Style"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Change…"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Hide the dock"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock size"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "This style has no dock."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "The apps in the dock and the top panel's options are in COSMIC Settings."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "COSMIC Settings…"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+#: cmd/isotope-system/page_network.go
+msgid "On"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Window effects"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Speed"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Open a window"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Close a window"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Minimize"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Maximize"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Wobbly windows"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Stiffness"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Dock"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Magnify icons"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Magnified size"
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
+msgid "Restore the defaults"
+msgstr ""
+
 #: cmd/isotope-system/page_network.go
 msgid "Mobile broadband"
 msgstr ""
@@ -3571,10 +3815,6 @@ msgstr ""
 
 #: cmd/isotope-system/page_network.go
 msgid "No VPN is set up."
-msgstr ""
-
-#: cmd/isotope-system/page_network.go
-msgid "On"
 msgstr ""
 
 #: cmd/isotope-system/page_network.go

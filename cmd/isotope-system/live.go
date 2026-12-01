@@ -33,7 +33,8 @@ var liveText = i18n.Mark("Not available on the live system. Install Isotope firs
 // be gone at the next boot. So is Compatibility: the glibc container
 // needs Docker on the installed system, and `isotope glibc` refuses on the
 // live one. So is Apps: an app installed there is gone at the restart.
-// Network, Bluetooth, Printers, Disks and About still work.
+// Network, Bluetooth, Printers, Disks, Look & feel (the user's own
+// COSMIC files) and About still work.
 var liveOnly = map[Page]bool{
 	PageApps:       true,
 	PageUpdates:    true,

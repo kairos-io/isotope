@@ -1,0 +1,1967 @@
+From aa26ef2bf25051ad1a956d6f31adbbe6b53c9451 Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Mon, 30 Nov 2026 23:06:35 +0000
+Subject: [PATCH 3/6] Isotope: close effects, with a burning window
+
+What: the close effects, on the window effect framework of the previous
+patch: Shrink and fade (the default), Fade and Burn.
+
+- Capture: State::capture_closing, called from the xdg toplevel_destroyed
+  handler and the X11 unmapped_window handler before unmap_surface, takes
+  what it needs under the shell's read lock (Shell::closing_plan), releases
+  it, then renders the window (surfaces, decorations, shadow) once, at its
+  layout geometry, into a texture with the backend's main-thread renderer,
+  and waits for the GPU. That GL context is shared with the render threads',
+  so they draw the texture later. On a hybrid machine an output may be
+  drawn with its own GPU or the primary one, chosen again every frame
+  (render_node_for_output, whose policy is now close::render_node_choice),
+  so the window is captured on both (close::capture_nodes); a frame draws
+  the texture of its own GL share group, or nothing that frame. It must
+  happen there: clients destroy their wl_surface right after the toplevel,
+  before any frame could draw the window again.
+- The capture is a ClosingWindow in the registry (Effects::start_closing):
+  the dead window's key, the output, the effect and the image (texture,
+  rectangle, sticky layer or workspace). It holds no window, so layouts,
+  focus, hit testing and a workspace's emptiness never see it. It replaces
+  a running open effect. workspace_elements draws it with push_closing at
+  the top of its workspace's stage (or the sticky stage): above that
+  workspace's windows, below popups, layer shells and the cursor, and
+  moving with the workspace in a switch. It is dropped when its effect
+  ends, its output goes, the effects are turned off, the overview starts
+  (it would draw unscaled over it), or, for an X11 window, when the same
+  window maps again (Wine, Steam and tray icons unmap to change state); the
+  main loop then frees its GL textures on the main-thread renderers.
+- Shrink and fade: to 85 % about the window center, alpha 1 to 0,
+  ease-in cubic, 200 ms. Fade: alpha only, 200 ms. Burn: effect.frag's
+  burn branch, 600 ms (a burn in 200 ms cannot be seen): four octaves of
+  2D value noise seeded per window, 48 logical px per cell, mixed into the height above the
+  bottom; a threshold rising with progress burns the window away from the
+  bottom up, with a 4 px rim from yellow (#ffd200) to orange (#ff6a00)
+  over the window, and nothing left at the end. Durations follow the
+  speed setting.
+- No effect (upstream's behaviour, nothing captured): close None, effects
+  off, fullscreen and minimized windows, a tab closing in a stack that
+  keeps others, child windows (dialogs), the overview, a workspace not on
+  screen, a surface with no buffer left (a crashed client), more than 16
+  windows closing at once, or a render that fails. Popups are not
+  captured: they go with the window.
+
+Why: COSMIC removes a closed window at once. Isotope's look asks for a
+window that shrinks and fades as it closes, and offers the classic
+burning window as an option.
+
+Made against cosmic-comp epoch-1.11.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ src/backend/kms/surface/mod.rs         |   7 +-
+ src/backend/render/effects/close.rs    | 263 ++++++++++++
+ src/backend/render/effects/element.rs  | 219 +++++++++-
+ src/backend/render/effects/mod.rs      | 561 ++++++++++++++++++++++++-
+ src/backend/render/effects/open.rs     |   3 +
+ src/backend/render/mod.rs              |  38 +-
+ src/backend/render/shaders/effect.frag |  86 +++-
+ src/lib.rs                             |   6 +
+ src/shell/element/mod.rs               |  20 +
+ src/shell/element/surface.rs           |   9 +
+ src/shell/mod.rs                       | 300 ++++++++++++-
+ src/state.rs                           |  20 +
+ src/wayland/handlers/xdg_shell/mod.rs  |   4 +
+ src/xwayland.rs                        |   8 +
+ 14 files changed, 1493 insertions(+), 51 deletions(-)
+ create mode 100644 src/backend/render/effects/close.rs
+
+diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
+index 06cc22b..dd2f123 100644
+--- a/src/backend/kms/surface/mod.rs
++++ b/src/backend/kms/surface/mod.rs
+@@ -1539,11 +1539,8 @@ fn render_node_for_output(
+     .flat_map(|w| w.wl_surface().and_then(|s| source_node_for_surface(&s)))
+     .collect::<Vec<_>>();
+ 
+-    if nodes.contains(target_node) || nodes.is_empty() {
+-        *target_node
+-    } else {
+-        *primary_node
+-    }
++    // Isotope: the policy is shared with the close effect's capture.
++    crate::backend::render::effects::close::render_node_choice(*primary_node, *target_node, &nodes)
+ }
+ 
+ fn get_surface_dmabuf_feedback(
+diff --git a/src/backend/render/effects/close.rs b/src/backend/render/effects/close.rs
+new file mode 100644
+index 0000000..7a8a58d
+--- /dev/null
++++ b/src/backend/render/effects/close.rs
+@@ -0,0 +1,263 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! The close effects: a closing window shrinks and fades, only fades, or
++//! burns away from the bottom up.
++//!
++//! The window is gone when the effect starts: `Shell::capture_closing`
++//! renders it once into a texture while its surfaces still exist, and the
++//! effect draws that texture (a [`super::ClosingWindow`]) until it is done.
++
++use std::{
++    hash::{Hash, Hasher},
++    time::{Duration, Instant},
++};
++
++use smithay::utils::{Physical, Rectangle};
++
++use super::{EffectClock, EffectUniforms, KIND_BURN, KIND_ZOOM_FADE, WindowEffect};
++use crate::config::effects::{CloseEffect, EffectsConfig};
++
++/// Shrink and fade, and fade: the duration at Normal speed.
++pub const CLOSE_DURATION: Duration = Duration::from_millis(200);
++
++/// Burn at Normal speed: a burn in 200 ms cannot be seen.
++pub const BURN_DURATION: Duration = Duration::from_millis(600);
++
++/// The size a shrinking window ends at.
++pub const CLOSE_SCALE: f32 = 0.85;
++
++/// The width of the burn's hot rim, in logical pixels.
++pub const BURN_RIM: f32 = 4.0;
++
++/// How much the noise bends the burn's front (0: a straight line).
++pub const BURN_NOISE: f32 = 0.3;
++
++/// The burn noise's cell, in logical pixels.
++pub const BURN_NOISE_CELL: f32 = 48.0;
++
++/// The GPU a KMS surface thread renders an output with: the output's own
++/// GPU (`target`), unless the windows of its active workspace (their
++/// buffers' GPUs, `window_nodes`; the fullscreen ones when there are any)
++/// come from elsewhere only: then the primary GPU. Made again every frame.
++/// `render_node_for_output` in the KMS backend is this over the shell.
++pub fn render_node_choice<N: PartialEq + Copy>(primary: N, target: N, window_nodes: &[N]) -> N {
++    if target == primary || window_nodes.is_empty() || window_nodes.contains(&target) {
++        target
++    } else {
++        primary
++    }
++}
++
++/// The GPUs a closing window is captured on: every node
++/// [`render_node_choice`] can pick for its output while it closes, so the
++/// frame has a texture in its GL share group whatever it picks.
++pub fn capture_nodes<N: PartialEq + Copy>(primary: N, target: N) -> Vec<N> {
++    if primary == target {
++        vec![target]
++    } else {
++        vec![target, primary]
++    }
++}
++
++/// At most this many windows close with an effect at once; more (a
++/// session ending) close as upstream does.
++pub const MAX_CLOSING: usize = 16;
++
++/// What is closing. Only a toplevel window gets the close effect.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum CloseKind {
++    /// A toplevel, floating, tiled, maximized or sticky.
++    Toplevel,
++    /// A fullscreen window: no effect, as it got none when it opened.
++    Fullscreen,
++    /// A minimized window: not on screen.
++    Minimized,
++    /// One tab of a stack that keeps others: the stack stays.
++    StackTab,
++    /// A dialog or another child window: it closes with its parent, or on
++    /// its own, without an effect of its own.
++    Child,
++}
++
++/// Whether a window closing as `kind` gets a close effect with `config`.
++/// When it does not, nothing is captured: upstream's behaviour.
++pub fn wants_close_effect(config: &EffectsConfig, kind: CloseKind) -> bool {
++    kind == CloseKind::Toplevel && config.enabled && config.close != CloseEffect::None
++}
++
++/// The close effect for a window closing as `kind`, or none. `seed`
++/// fixes the burn's noise for this window (see [`burn_seed`]); `scale` is
++/// the output's scale, for the burn's rim width.
++pub fn close_effect(
++    config: &EffectsConfig,
++    kind: CloseKind,
++    now: Instant,
++    seed: f32,
++    scale: f64,
++) -> Option<Close> {
++    if !wants_close_effect(config, kind) {
++        return None;
++    }
++    let base = match config.close {
++        CloseEffect::Burn => BURN_DURATION,
++        _ => CLOSE_DURATION,
++    };
++    Some(Close {
++        clock: EffectClock::new(now, config.duration(base)),
++        style: config.close,
++        seed,
++        scale: scale as f32,
++    })
++}
++
++/// A noise seed for the window `key`, fixed per window, in `0.0..1000.0`.
++pub fn burn_seed<H: Hash>(key: &H) -> f32 {
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    key.hash(&mut hasher);
++    (hasher.finish() % 100_000) as f32 / 100.0
++}
++
++/// Ease-in cubic: slow start, fast end.
++pub fn ease_in_cubic(p: f32) -> f32 {
++    p.clamp(0.0, 1.0).powi(3)
++}
++
++/// `burn_hash` of effect.frag: Dave Hoskins' hash12 of the lattice point
++/// `q`, shifted by the window's seed; in `0.0..1.0`. No `sin`: its
++/// `fract(sin(x) * big)` bands on fp32 and mobile GPUs for large `x`.
++pub fn burn_hash(q: [f32; 2], seed: f32) -> f32 {
++    let fract = |x: f32| x - x.floor();
++    let s = [q[0] + seed, q[1] + seed * 1.618];
++    let mut p3 = [fract(s[0] * 0.1031), fract(s[1] * 0.1031), fract(s[0] * 0.1031)];
++    let dot = p3[0] * (p3[1] + 33.33) + p3[1] * (p3[2] + 33.33) + p3[2] * (p3[0] + 33.33);
++    for c in &mut p3 {
++        *c += dot;
++    }
++    fract((p3[0] + p3[1]) * p3[2])
++}
++
++/// `burn_shade` of effect.frag: the burn's colour (premultiplied RGBA) of
++/// a window pixel `win` whose field value is `d`, for the threshold `t`
++/// and the rim width `rim` (field units): transparent under `t`; in the
++/// rim an ember, white-hot at the edge, then yellow and orange, as opaque
++/// as the window, that cools to the scorch in the rim's last 30 %; above
++/// the rim the scorch, as wide again, darkens the window and fades into it.
++pub fn burn_shade(win: [f32; 4], d: f32, t: f32, rim: f32) -> [f32; 4] {
++    let mix = |a: f32, b: f32, k: f32| a + (b - a) * k;
++    let smoothstep = |e0: f32, e1: f32, x: f32| {
++        let k = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
++        k * k * (3.0 - 2.0 * k)
++    };
++    if d < t {
++        return [0.0; 4];
++    }
++    let k = (d - t) / rim.max(1e-6);
++    if k < 1.0 {
++        let (a, b, f) = if k < 0.35 {
++            ([1.0, 0.97, 0.75], [1.0, 0.824, 0.0], k / 0.35)
++        } else {
++            ([1.0, 0.824, 0.0], [1.0, 0.416, 0.0], (k - 0.35) / 0.65)
++        };
++        let w = smoothstep(0.7, 1.0, k);
++        let mut out = [0.0; 4];
++        for c in 0..3 {
++            out[c] = mix(mix(a[c], b[c], f) * win[3], win[c] * 0.55, w);
++        }
++        out[3] = win[3];
++        return out;
++    }
++    if k < 2.0 {
++        let c = 0.55 + 0.45 * smoothstep(1.0, 2.0, k);
++        return [win[0] * c, win[1] * c, win[2] * c, win[3]];
++    }
++    win
++}
++
++/// The close effect.
++#[derive(Debug)]
++pub struct Close {
++    clock: EffectClock,
++    style: CloseEffect,
++    seed: f32,
++    /// The output's scale: the burn's rim and noise are in logical pixels.
++    scale: f32,
++}
++
++impl Close {
++    /// Where the window image is drawn at progress `p`, and its opacity
++    /// (shrink and fade, and fade).
++    fn rect_and_alpha(
++        &self,
++        p: f32,
++        geo: Rectangle<f64, Physical>,
++    ) -> (Rectangle<f64, Physical>, f32) {
++        let e = ease_in_cubic(p);
++        if self.style != CloseEffect::ShrinkFade {
++            return (geo, 1.0 - e);
++        }
++        let s = f64::from(1.0 - (1.0 - CLOSE_SCALE) * e);
++        let center = geo.loc + geo.size.to_point().downscale(2.0);
++        let size = geo.size.upscale(s);
++        let rect = Rectangle::new(center - size.to_point().downscale(2.0), size);
++        (rect, 1.0 - e)
++    }
++}
++
++impl WindowEffect for Close {
++    fn progress(&self, now: Instant) -> f32 {
++        self.clock.progress(now)
++    }
++
++    fn done(&self, now: Instant) -> bool {
++        self.clock.done(now)
++    }
++
++    /// Shrink and fade, and fade: [`KIND_ZOOM_FADE`], ease-in cubic, alpha
++    /// 1 to 0. Burn: [`KIND_BURN`] with `extra` = [seed, threshold, rim
++    /// width, noise mix, noise cell in px]. effect.frag burns a pixel away where its field
++    /// value, the height above the window image's bottom (0..1) mixed with
++    /// noise by the noise mix and clamped to 0..=1, is under the
++    /// threshold, draws the rim where it is under threshold + rim width
++    /// and the scorch up to one rim width above that ([`burn_shade`]).
++    /// The threshold rises linearly from below 0 minus twice the rim (no
++    /// pixel touched) to above 1 (every pixel gone) at progress 1.
++    fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms {
++        let mut extra = [0.0; 16];
++        if self.style == CloseEffect::Burn {
++            // The rim in field units: `rim` px of height, without noise.
++            let rim_px = BURN_RIM * self.scale;
++            let rim = (rim_px * (1.0 - BURN_NOISE) / (geo.size.h as f32).max(1.0)).min(0.5);
++            const EPS: f32 = 1e-3;
++            let p = p.clamp(0.0, 1.0);
++            extra[0] = self.seed;
++            extra[1] = -2.0 * rim - EPS + p * (1.0 + 2.0 * rim + 2.0 * EPS);
++            extra[2] = rim;
++            extra[3] = BURN_NOISE;
++            extra[4] = BURN_NOISE_CELL * self.scale;
++            return EffectUniforms {
++                kind: KIND_BURN,
++                progress: p,
++                from: EffectUniforms::rect(geo),
++                to: EffectUniforms::rect(geo),
++                extra,
++            };
++        }
++        let (to, alpha) = self.rect_and_alpha(p, geo);
++        extra[0] = alpha;
++        EffectUniforms {
++            kind: KIND_ZOOM_FADE,
++            progress: p,
++            from: EffectUniforms::rect(geo),
++            to: EffectUniforms::rect(to),
++            extra,
++        }
++    }
++
++    fn bounds(&self, p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
++        if self.style == CloseEffect::Burn {
++            return geo;
++        }
++        let (to, _) = self.rect_and_alpha(p, geo.to_f64());
++        to.to_i32_up()
++    }
++}
+diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
+index b74f3f2..effcbb4 100644
+--- a/src/backend/render/effects/element.rs
++++ b/src/backend/render/effects/element.rs
+@@ -8,7 +8,10 @@ use std::{
+     borrow::{Borrow, BorrowMut},
+     cell::RefCell,
+     collections::HashMap,
+-    sync::Mutex,
++    sync::{
++        Mutex,
++        atomic::{AtomicUsize, Ordering},
++    },
+     time::{Duration, Instant},
+ };
+ 
+@@ -27,6 +30,7 @@ use smithay::{
+                 UniformName, UniformType, ffi,
+             },
+             glow::{GlowFrame, GlowRenderer},
++            sync::SyncPoint,
+             utils::CommitCounter,
+         },
+     },
+@@ -38,8 +42,11 @@ use smithay::{
+ };
+ use tracing::warn;
+ 
+-use super::{EffectUniforms, WindowEffect, WindowKey};
+-use crate::{backend::render::element::AsGlowRenderer, shell::CosmicMappedRenderElement};
++use super::{ClosingWindow, EffectUniforms, WindowEffect, WindowKey};
++use crate::{
++    backend::render::element::AsGlowRenderer, shell::CosmicMappedRenderElement,
++    wayland::protocols::workspace::WorkspaceHandle,
++};
+ 
+ /// The one shader of every effect; `kind` picks the branch.
+ pub static EFFECT_SHADER: &str = include_str!("../shaders/effect.frag");
+@@ -257,25 +264,206 @@ pub fn push_effect<R>(
+     }
+ }
+ 
+-fn effect_element<R>(
++/// Renders `elements` (output-local physical pixels at `scale`) into
++/// `texture`, whose size is `geo`'s, with `geo`'s top left corner at the
++/// texture's. Returns the render states of the elements and the sync point
++/// of the render.
++fn render_offscreen<R>(
+     renderer: &mut R,
+-    key: &WindowKey,
+-    effect: &dyn WindowEffect,
+-    now: Instant,
++    texture: &mut GlesTexture,
++    geo: Rectangle<i32, Physical>,
+     elements: &[CosmicMappedRenderElement<R>],
+     scale: f64,
+-) -> Result<Option<(EffectElement, RenderElementStates)>, RenderError<R::Error>>
++) -> Result<(RenderElementStates, SyncPoint), RenderError<R::Error>>
+ where
+     R: AsGlowRenderer,
+     R::TextureId: Send + Clone + 'static,
+     CosmicMappedRenderElement<R>: RenderElement<R>,
+ {
+-    let Some(geo) = elements
++    let offset = Point::<i32, Physical>::from((-geo.loc.x, -geo.loc.y));
++    let relocated = elements
++        .iter()
++        .map(|elem| RelocateRenderElement::from_element(elem, offset, Relocate::Relative))
++        .collect::<Vec<_>>();
++    let mut fb = renderer.bind(texture).map_err(RenderError::Rendering)?;
++    let mut damage_tracker = OutputDamageTracker::new(geo.size, scale, Transform::Normal);
++    let result =
++        damage_tracker.render_output(renderer, &mut fb, 0, &relocated, Color32F::TRANSPARENT)?;
++    Ok((result.states, result.sync))
++}
++
++/// The union of the elements' geometries at `scale`: the window image.
++fn image_geometry<R>(
++    elements: &[CosmicMappedRenderElement<R>],
++    scale: f64,
++) -> Option<Rectangle<i32, Physical>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    elements
+         .iter()
+         .map(|elem| elem.geometry(scale.into()))
+         .filter(|geo| !geo.is_empty())
+         .reduce(|a, b| a.merge(b))
++}
++
++/// Which GL contexts can use a texture: contexts made shared with one
++/// another share their user data map, so its address names the group.
++fn share_group(renderer: &GlesRenderer) -> usize {
++    renderer.egl_context().user_data() as *const UserDataMap as usize
++}
++
++/// Where a closing window is drawn: in its output's sticky layer, or in
++/// one workspace (and only while that workspace is drawn).
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ClosingLayer {
++    Sticky,
++    Workspace(WorkspaceHandle),
++}
++
++/// A closing window's last image: a texture per GPU it may be drawn with,
++/// captured while the window's surfaces still existed, and where it was.
++#[derive(Debug)]
++pub struct ClosingImage {
++    id: Id,
++    commit: AtomicUsize,
++    /// The textures, each with the GL contexts that can draw it (see
++    /// [`share_group`]).
++    textures: Vec<(usize, GlesTexture)>,
++    /// The image's rectangle, output-local physical pixels (like an
++    /// effect's `geo`).
++    pub geo: Rectangle<i32, Physical>,
++    pub layer: ClosingLayer,
++}
++
++impl ClosingImage {
++    /// Adds the textures of the same image captured on another GPU.
++    pub fn merge(&mut self, other: ClosingImage) {
++        for (group, texture) in other.textures {
++            if !self.textures.iter().any(|(g, _)| *g == group) {
++                self.textures.push((group, texture));
++            }
++        }
++    }
++
++    /// The texture a renderer in share group `group` can draw.
++    fn texture_for(&self, group: usize) -> Option<&GlesTexture> {
++        self.textures
++            .iter()
++            .find(|(g, _)| *g == group)
++            .map(|(_, texture)| texture)
++    }
++}
++
++/// Renders a closing window's `elements` (front to back, output-local
++/// physical pixels at `scale`) into a new texture, now, and waits for the
++/// GPU to finish it, so that the render threads' contexts (shared with
++/// `renderer`'s) can sample it after the client's buffers are gone.
++/// `Ok(None)` when there is nothing to draw.
++pub fn capture_closing<R>(
++    renderer: &mut R,
++    elements: Vec<CosmicMappedRenderElement<R>>,
++    scale: f64,
++    layer: ClosingLayer,
++) -> Result<Option<ClosingImage>, RenderError<R::Error>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    let Some(geo) = image_geometry(&elements, scale) else {
++        return Ok(None);
++    };
++    // Too large for one texture: it closes without an effect.
++    let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++    if !fits_texture((geo.size.w, geo.size.h), max) {
++        return Ok(None);
++    }
++    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
++    let mut texture = Offscreen::<GlesTexture>::create_buffer(renderer, Fourcc::Abgr8888, buffer_size)
++        .map_err(RenderError::Rendering)?;
++    let (_, sync) = render_offscreen(renderer, &mut texture, geo, &elements, scale)?;
++    // Another context samples it: it must be complete first. Once per
++    // closing window.
++    renderer.wait(&sync).map_err(RenderError::Rendering)?;
++    let share_group = share_group(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++    Ok(Some(ClosingImage {
++        id: Id::new(),
++        commit: AtomicUsize::new(0),
++        textures: vec![(share_group, texture)],
++        geo,
++        layer,
++    }))
++}
++
++/// Pushes the element that draws `closing` at `now` with its effect.
++/// Nothing when the effect is done, when `renderer`'s GL context has no
++/// captured texture (a GPU it was not captured on) or lacks the effect
++/// shader: the window is not drawn that frame; the entry stays, so a later
++/// frame on a GPU with a texture draws it again.
++pub fn push_closing<R>(
++    renderer: &R,
++    closing: &ClosingWindow,
++    now: Instant,
++    push: &mut dyn FnMut(CosmicMappedRenderElement<R>),
++) where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    let effect = closing.effect.as_ref();
++    if effect.done(now) {
++        return;
++    }
++    let gles = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer());
++    let image = &closing.image;
++    let Some(texture) = image.texture_for(share_group(gles)) else {
++        return;
++    };
++    let Some(program) = gles
++        .egl_context()
++        .user_data()
++        .get::<EffectShader>()
++        .map(|s| s.0.clone())
+     else {
++        return;
++    };
++    let p = effect.progress(now);
++    let uniforms = effect.uniforms(p, image.geo.to_f64());
++    let bounds = effect.bounds(p, image.geo);
++    // A new commit per frame: the image is the same, its drawing is not.
++    let commit = image.commit.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
++    push(CosmicMappedRenderElement::Effect(EffectElement {
++        id: image.id.clone(),
++        commit: CommitCounter::from(commit),
++        texture: texture.clone(),
++        bounds,
++        program,
++        uniforms: shader_uniforms(
++            &uniforms,
++            EffectUniforms::rect(image.geo.to_f64()),
++            EffectUniforms::rect(bounds.to_f64()),
++        ),
++    }));
++    effect.drawn(now);
++}
++
++fn effect_element<R>(
++    renderer: &mut R,
++    key: &WindowKey,
++    effect: &dyn WindowEffect,
++    now: Instant,
++    elements: &[CosmicMappedRenderElement<R>],
++    scale: f64,
++) -> Result<Option<(EffectElement, RenderElementStates)>, RenderError<R::Error>>
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
++    let Some(geo) = image_geometry(elements, scale) else {
+         return Ok(None);
+     };
+     let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
+@@ -312,21 +500,10 @@ where
+             .map_err(RenderError::Rendering)?,
+     };
+ 
+-    // The window, with its top left corner at the texture's.
+-    let offset = Point::<i32, Physical>::from((-geo.loc.x, -geo.loc.y));
+-    let relocated = elements
+-        .iter()
+-        .map(|elem| RelocateRenderElement::from_element(elem, offset, Relocate::Relative))
+-        .collect::<Vec<_>>();
+-    let mut fb = renderer.bind(&mut texture).map_err(RenderError::Rendering)?;
+-    let mut damage_tracker = OutputDamageTracker::new(geo.size, scale, Transform::Normal);
+     // No wait on the result's sync point: the texture is sampled later in
+     // the same GL context (the render device's, also with the multi-GPU
+     // renderer), which runs the commands in order.
+-    let states = damage_tracker
+-        .render_output(renderer, &mut fb, 0, &relocated, Color32F::TRANSPARENT)?
+-        .states;
+-    std::mem::drop(fb);
++    let (states, _) = render_offscreen(renderer, &mut texture, geo, elements, scale)?;
+ 
+     commit.increment();
+     Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
+diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
+index a9cd95c..df39b9e 100644
+--- a/src/backend/render/effects/mod.rs
++++ b/src/backend/render/effects/mod.rs
+@@ -23,16 +23,21 @@ use std::{
+     time::{Duration, Instant},
+ };
+ 
+-use smithay::utils::{IsAlive, Physical, Rectangle};
++use smithay::{
++    output::Output,
++    utils::{IsAlive, Physical, Rectangle},
++};
+ 
+ use crate::{config::effects::EffectsConfig, shell::element::CosmicMappedKey};
+ 
++pub mod close;
+ mod element;
+ pub mod open;
+ 
+ pub use element::{
+-    EFFECT_SHADER, EffectElement, EffectShader, EffectStates, compile_effect_shader,
+-    drain_effect_states, drains_effect_states, prune_images, push_effect,
++    ClosingImage, ClosingLayer, EFFECT_SHADER, EffectElement, EffectShader, EffectStates,
++    capture_closing, compile_effect_shader, drain_effect_states, drains_effect_states,
++    prune_images, push_closing, push_effect,
+ };
+ 
+ /// The key an effect is registered under: the window's (or stack's)
+@@ -111,10 +116,23 @@ impl EffectUniforms {
+ }
+ 
+ /// A window that is closing: its last image stays on screen, drawn by the
+-/// effect, until the effect is done. Added by the close effect (Task 6).
+-pub struct ClosingWindow<K = WindowKey> {
++/// effect, until the effect is done.
++///
++/// It holds no window: the window left the shell when it unmapped, so
++/// nothing (layouts, focus, hit testing, a workspace's emptiness) can see
++/// it. `image` is what was captured before its surfaces went (a
++/// [`ClosingImage`]: the texture, where it was, on which layer), and the
++/// entry owns it until the effect ends.
++pub struct ClosingWindow<K = WindowKey, D = ClosingImage> {
++    /// The key the window had (dead by now).
+     pub key: K,
++    /// The output it was on; it is drawn there only.
++    pub output: Output,
+     pub effect: Box<dyn WindowEffect>,
++    pub image: D,
++    /// The X11 window id, for an X11 window: when the same window maps
++    /// again, its closing image goes.
++    pub x11_window: Option<u32>,
+ }
+ 
+ /// Linear time: 0.0 at `start`, 1.0 at `start + duration` and after.
+@@ -174,10 +192,13 @@ impl<K: Eq> EffectSnapshot<K> {
+ /// The registry of running effects. Effects are shared (`Arc`) so that a
+ /// snapshot can draw them without the shell's lock; the registry changes
+ /// an effect only while no snapshot holds it.
+-pub struct Effects<K = WindowKey> {
++pub struct Effects<K = WindowKey, D = ClosingImage> {
+     by_window: HashMap<K, Running>,
+     /// The closing windows, with their last tick.
+-    closing: Vec<(ClosingWindow<K>, Option<Instant>)>,
++    closing: Vec<(ClosingWindow<K, D>, Option<Instant>)>,
++    /// Whether a closing window was dropped since the last
++    /// [`Self::take_closing_dropped`].
++    closing_dropped: bool,
+     config: EffectsConfig,
+ }
+ 
+@@ -195,11 +216,12 @@ fn tick_dt(ticked: &mut Option<Instant>, now: Instant) -> Duration {
+     dt
+ }
+ 
+-impl<K: Eq + Hash + IsAlive> Effects<K> {
+-    pub fn new(config: EffectsConfig) -> Effects<K> {
++impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
++    pub fn new(config: EffectsConfig) -> Effects<K, D> {
+         Effects {
+             by_window: HashMap::new(),
+             closing: Vec::new(),
++            closing_dropped: false,
+             config,
+         }
+     }
+@@ -290,17 +312,105 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+         }
+     }
+ 
+-    /// Ends the effect on `key` now. Returns whether one ran.
++    /// Starts drawing a window that is closing, in place of the effect it
++    /// ran (an open effect is cut short: the close effect starts from the
++    /// window's place and size in its layout, captured as the layout draws
++    /// it, not from where the open effect drew it). Replaces an earlier
++    /// closing entry with the same key.
++    pub fn start_closing(&mut self, closing: ClosingWindow<K, D>) {
++        self.by_window.remove(&closing.key);
++        self.drop_closing(|c| c.key == closing.key);
++        self.closing.push((closing, None));
++    }
++
++    /// Drops the closing windows `f` picks. Returns whether it dropped any.
++    fn drop_closing(&mut self, f: impl Fn(&ClosingWindow<K, D>) -> bool) -> bool {
++        let before = self.closing.len();
++        self.closing.retain(|(c, _)| !f(c));
++        let dropped = self.closing.len() != before;
++        self.closing_dropped |= dropped;
++        dropped
++    }
++
++    /// Whether a closing window (and its image) was dropped since the last
++    /// call: the GL objects of its texture can be freed.
++    pub fn take_closing_dropped(&mut self) -> bool {
++        std::mem::take(&mut self.closing_dropped)
++    }
++
++    /// Whether a closing window was dropped since the last
++    /// [`Self::take_closing_dropped`] (a cheap check under a read lock).
++    pub fn closing_dropped(&self) -> bool {
++        self.closing_dropped
++    }
++
++    /// Drops every closing window (the overview starts: they would draw
++    /// unscaled over it). Returns whether there were any.
++    pub fn finish_closing(&mut self) -> bool {
++        self.drop_closing(|_| true)
++    }
++
++    /// The X11 window `id` maps again: drops its closing image, if any.
++    pub fn x11_window_mapped(&mut self, id: u32) -> bool {
++        self.drop_closing(|c| c.x11_window == Some(id))
++    }
++
++    /// The number of windows closing now.
++    pub fn closing_len(&self) -> usize {
++        self.closing.len()
++    }
++
++    /// The windows closing on `output` at `now`, back to front (the one
++    /// that closed last is drawn on top: iterate in reverse to push front
++    /// to back).
++    pub fn closing_on<'a>(
++        &'a self,
++        output: &'a Output,
++        now: Instant,
++    ) -> impl DoubleEndedIterator<Item = &'a ClosingWindow<K, D>> + 'a {
++        self.closing
++            .iter()
++            .map(|(c, _)| c)
++            .filter(move |c| &c.output == output && !c.effect.done(now))
++    }
++
++    /// Whether a closing window is drawn on `output` at `now`.
++    pub fn closing_active_on(&self, output: &Output, now: Instant) -> bool {
++        self.closing_on(output, now).next().is_some()
++    }
++
++    /// Drops the closing windows of `output`, which is gone.
++    pub fn output_removed(&mut self, output: &Output) -> bool {
++        self.drop_closing(|c| &c.output == output)
++    }
++
++    /// Whether `key`'s offscreen image is still needed at `now`: its
++    /// effect runs, or it is closing.
++    pub fn keeps_image(&self, key: &K, now: Instant) -> bool {
++        self.running(key, now).is_some()
++            || self
++                .closing
++                .iter()
++                .any(|(c, _)| &c.key == key && !c.effect.done(now))
++    }
++
++    /// Ends the effect running on the live window `key` (not a closing
++    /// one). Returns whether one ran.
++    pub fn cancel_running(&mut self, key: &K) -> bool {
++        self.by_window.remove(key).is_some()
++    }
++
++    /// Ends the effect on `key` now, closing ones included. Returns
++    /// whether one ran.
+     pub fn cancel(&mut self, key: &K) -> bool {
+-        let closing = self.closing.len();
+-        self.closing.retain(|(c, _)| &c.key != key);
+-        self.by_window.remove(key).is_some() || self.closing.len() != closing
++        let closing = self.drop_closing(|c| &c.key == key);
++        self.by_window.remove(key).is_some() || closing
+     }
+ 
+     /// Ends every effect now, closing windows included.
+     pub fn finish_all(&mut self) {
+         self.by_window.clear();
+-        self.closing.clear();
++        self.drop_closing(|_| true);
+     }
+ 
+     /// The effect to draw `key` with at `now`, if one runs.
+@@ -326,7 +436,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+         let before = self.len();
+         self.by_window
+             .retain(|key, running| key.alive() && !running.effect.done(now));
+-        self.closing.retain(|(c, _)| !c.effect.done(now));
++        self.drop_closing(|c| c.effect.done(now));
+         for running in self.by_window.values_mut() {
+             // Held by a snapshot: skip; the next tick's dt covers this one.
+             if let Some(effect) = Arc::get_mut(&mut running.effect) {
+@@ -355,7 +465,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+     }
+ }
+ 
+-impl<K> std::fmt::Debug for Effects<K> {
++impl<K, D> std::fmt::Debug for Effects<K, D> {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+         f.debug_struct("Effects")
+             .field("by_window", &self.by_window.len())
+@@ -810,4 +920,423 @@ mod tests {
+             );
+         }
+     }
++
++    // Close effects.
++
++    use super::close::*;
++    use crate::config::effects::CloseEffect;
++
++    const CLOSE: Duration = Duration::from_millis(200);
++    const BURN: Duration = Duration::from_millis(600);
++
++    fn output(name: &str) -> Output {
++        Output::new(
++            name.into(),
++            smithay::output::PhysicalProperties {
++                size: (0, 0).into(),
++                subpixel: smithay::output::Subpixel::Unknown,
++                make: "test".into(),
++                model: "test".into(),
++                serial_number: "0".into(),
++            },
++        )
++    }
++
++    fn close_config(close: CloseEffect) -> EffectsConfig {
++        EffectsConfig { close, ..Default::default() }
++    }
++
++    /// A closing window on `output` whose image is `image` (the tests'
++    /// stand-in for the captured texture).
++    fn closing<D>(key: Key, output: &Output, close: CloseEffect, t0: Instant, image: D)
++        -> ClosingWindow<Key, D> {
++        let effect = close_effect(&close_config(close), CloseKind::Toplevel, t0, 7.0, 1.0)
++            .expect("a toplevel gets a close effect");
++        ClosingWindow {
++            key,
++            output: output.clone(),
++            effect: Box::new(effect),
++            image,
++            x11_window: None,
++        }
++    }
++
++    #[test]
++    fn close_during_open_cancels_open() {
++        let t0 = Instant::now();
++        let out = output("A");
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        let k = Key::new(1);
++        effects.start(k.clone(), Box::new(open(OpenEffect::ZoomFromIcon, t0, Some(icon()))));
++        let mid = t0 + Duration::from_millis(100);
++        assert!(effects.running(&k, mid).is_some());
++
++        // The window unmaps half way through its open effect.
++        k.1.store(false, Ordering::SeqCst);
++        effects.start_closing(closing(k.clone(), &out, CloseEffect::ShrinkFade, mid, ()));
++        assert!(effects.running(&k, mid).is_none(), "the open effect is gone");
++        assert_eq!(effects.len(), 1);
++        assert_eq!(effects.closing_len(), 1);
++        assert_eq!(effects.closing_on(&out, mid).count(), 1);
++        assert!(effects.active(mid));
++        // unmap_surface's cancel of the live window's effect keeps it.
++        assert!(!effects.cancel_running(&k));
++        assert_eq!(effects.closing_len(), 1);
++        // A dead key is no reason to drop a closing window...
++        assert!(!effects.retain_running(mid + Duration::from_millis(1)));
++        assert_eq!(effects.closing_len(), 1);
++        // ...the end of its effect is.
++        let end = mid + CLOSE;
++        assert!(!effects.active(end));
++        assert_eq!(effects.closing_on(&out, end).count(), 0, "done: not drawn");
++        assert!(effects.retain_running(end));
++        assert!(effects.is_empty());
++    }
++
++    #[test]
++    fn closing_dropped_on_output_removed() {
++        let t0 = Instant::now();
++        let (a, b) = (output("A"), output("B"));
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        effects.start_closing(closing(Key::new(1), &a, CloseEffect::Burn, t0, ()));
++        effects.start_closing(closing(Key::new(2), &a, CloseEffect::Fade, t0, ()));
++        effects.start_closing(closing(Key::new(3), &b, CloseEffect::ShrinkFade, t0, ()));
++        assert!(effects.closing_active_on(&a, t0));
++        assert!(effects.closing_active_on(&b, t0));
++
++        assert!(effects.output_removed(&a));
++        assert!(!effects.closing_active_on(&a, t0));
++        assert_eq!(effects.closing_on(&a, t0).count(), 0);
++        assert_eq!(effects.closing_on(&b, t0).count(), 1, "other outputs keep theirs");
++        assert!(!effects.output_removed(&a));
++        assert_eq!(effects.len(), 1);
++    }
++
++    #[test]
++    fn close_none_captures_nothing() {
++        let t0 = Instant::now();
++        let none = close_config(CloseEffect::None);
++        let off = EffectsConfig { enabled: false, ..Default::default() };
++        for config in [&none, &off] {
++            assert!(!wants_close_effect(config, CloseKind::Toplevel), "{config:?}");
++            assert!(close_effect(config, CloseKind::Toplevel, t0, 0.0, 1.0).is_none());
++        }
++        for kind in [
++            CloseKind::Fullscreen,
++            CloseKind::Minimized,
++            CloseKind::StackTab,
++            CloseKind::Child,
++        ] {
++            assert!(!wants_close_effect(&EffectsConfig::default(), kind), "{kind:?}");
++            assert!(close_effect(&EffectsConfig::default(), kind, t0, 0.0, 1.0).is_none());
++        }
++        for close in [CloseEffect::ShrinkFade, CloseEffect::Fade, CloseEffect::Burn] {
++            assert!(wants_close_effect(&close_config(close), CloseKind::Toplevel));
++        }
++        // Turning the effects off drops the closing windows too.
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        effects.start_closing(closing(Key::new(1), &output("A"), CloseEffect::Fade, t0, ()));
++        assert!(effects.apply_config(&off), "a closing image went: a frame is due");
++        assert!(effects.is_empty());
++    }
++
++    /// A dialog (a window with a parent) closes with no effect, so it
++    /// opens with none either; a toplevel gets both.
++    #[test]
++    fn child_windows_get_neither_effect() {
++        let t0 = Instant::now();
++        let config = EffectsConfig::default();
++        assert!(!wants_open_effect(&config, MapKind::Child));
++        assert!(open_effect(&config, MapKind::Child, t0, Some(icon())).is_none());
++        assert!(!wants_close_effect(&config, CloseKind::Child));
++        assert!(wants_open_effect(&config, MapKind::Toplevel));
++        assert!(wants_close_effect(&config, CloseKind::Toplevel));
++    }
++
++    #[test]
++    fn close_effects_shape() {
++        let t0 = Instant::now();
++        let g = geo();
++        let shrink = closing(Key::new(1), &output("A"), CloseEffect::ShrinkFade, t0, ()).effect;
++        assert_eq!(shrink.progress(t0), 0.0);
++        assert!(!shrink.done(t0 + CLOSE - Duration::from_millis(1)));
++        assert!(shrink.done(t0 + CLOSE));
++        // Starts as the window...
++        let u = shrink.uniforms(0.0, g);
++        assert_eq!(u.kind, KIND_ZOOM_FADE);
++        assert_eq!(u.from, rect(g));
++        assert_eq!(u.to, rect(g));
++        assert_eq!(u.extra[0], 1.0);
++        // ...ends at 85 % about its center, invisible.
++        let u = shrink.uniforms(1.0, g);
++        let (w, h) = (g.size.w as f32 * 0.85, g.size.h as f32 * 0.85);
++        let (cx, cy) = (500.0f32, 500.0f32);
++        let want = [cx - w / 2.0, cy - h / 2.0, w, h];
++        assert!(u.to.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3), "{:?}", u.to);
++        assert_eq!(u.extra[0], 0.0);
++        // Ease-in cubic: half way, still mostly there.
++        let u = shrink.uniforms(0.5, g);
++        assert!((u.extra[0] - (1.0 - 0.125)).abs() < 1e-6, "{}", u.extra[0]);
++        assert!(g.to_i32_round().contains_rect(shrink.bounds(0.5, g.to_i32_round())));
++
++        let fade = closing(Key::new(2), &output("A"), CloseEffect::Fade, t0, ()).effect;
++        let u = fade.uniforms(0.5, g);
++        assert_eq!(u.to, rect(g), "fade does not move");
++        assert!((u.extra[0] - 0.875).abs() < 1e-6);
++        assert_eq!(fade.uniforms(1.0, g).extra[0], 0.0);
++
++        // Burn: 600 ms at Normal, slower and faster with the speed.
++        let burn = closing(Key::new(3), &output("A"), CloseEffect::Burn, t0, ()).effect;
++        assert!(!burn.done(t0 + BURN - Duration::from_millis(1)));
++        assert!(burn.done(t0 + BURN));
++        let slow = EffectsConfig { close: CloseEffect::Burn, speed: 1.6, ..Default::default() };
++        let e = close_effect(&slow, CloseKind::Toplevel, t0, 0.0, 1.0).unwrap();
++        assert!(!e.done(t0 + BURN));
++        assert!(e.done(t0 + Duration::from_millis(960)));
++        let e = close_effect(&slow, CloseKind::Toplevel, t0, 0.0, 1.0).unwrap();
++        assert_eq!(e.bounds(0.5, g.to_i32_round()), g.to_i32_round(), "burn stays in place");
++    }
++
++    #[test]
++    fn burn_alpha_zero_at_end() {
++        // effect.frag's burn: a pixel is transparent where its field value
++        // d (height from the bottom mixed with noise, clamped to 0..=1) is
++        // under the threshold extra[1]; the rim is d under extra[1] +
++        // extra[2]. At progress 1 the threshold is above every d, and the
++        // shader also returns transparent for progress >= 1.
++        let t0 = Instant::now();
++        let burn = closing(Key::new(1), &output("A"), CloseEffect::Burn, t0, ()).effect;
++        let g = geo();
++        let end = burn.uniforms(burn.progress(t0 + BURN), g);
++        assert_eq!(end.kind, KIND_BURN);
++        assert_eq!(end.progress, 1.0);
++        assert!(end.extra[1] > 1.0, "threshold {} leaves pixels", end.extra[1]);
++        // At the start nothing is burned, not even the rim or the scorch.
++        let start = burn.uniforms(0.0, g);
++        assert!(start.extra[1] + 2.0 * start.extra[2] < 0.0, "{start:?}");
++        assert_eq!(start.extra[0], 7.0, "the window's seed");
++        assert!((start.extra[3] - BURN_NOISE).abs() < 1e-6);
++        // The threshold rises with progress: bottom to top.
++        let mid = burn.uniforms(0.5, g);
++        assert!(start.extra[1] < mid.extra[1] && mid.extra[1] < end.extra[1]);
++        // The rim is 4 px: in field units, 4 px of height (without noise).
++        let rim_px = mid.extra[2] / (1.0 - BURN_NOISE) * g.size.h as f32;
++        assert!((rim_px - 4.0).abs() < 1e-3, "{rim_px}");
++        // Twice as wide at scale 2.
++        let e = close_effect(&close_config(CloseEffect::Burn), CloseKind::Toplevel, t0, 0.0, 2.0)
++            .unwrap();
++        assert!((e.uniforms(0.5, g).extra[2] - 2.0 * mid.extra[2]).abs() < 1e-6);
++        // A seed is fixed per window.
++        assert_eq!(burn_seed(&1u32), burn_seed(&1u32));
++        assert!((0.0..1000.0).contains(&burn_seed(&2u32)));
++    }
++
++    #[test]
++    fn closing_texture_survives_prune() {
++        let t0 = Instant::now();
++        let out = output("A");
++        let image = Arc::new(());
++        let k = Key::new(1);
++        k.1.store(false, Ordering::SeqCst);
++        let mut effects = Effects::<Key, Arc<()>>::new(EffectsConfig::default());
++        effects.start_closing(closing(k.clone(), &out, CloseEffect::Burn, t0, image.clone()));
++        // Every frame prunes the images of the windows without an effect;
++        // a closing window keeps its image, though its key is dead.
++        for ms in [0, 16, 300, 599] {
++            let now = t0 + Duration::from_millis(ms);
++            effects.retain_running(now);
++            assert!(effects.keeps_image(&k, now), "{ms} ms");
++            assert_eq!(Arc::strong_count(&image), 2, "{ms} ms: the entry holds the image");
++            assert!(effects.closing_on(&out, now).next().is_some());
++        }
++        let end = t0 + BURN;
++        assert!(effects.retain_running(end));
++        assert!(!effects.keeps_image(&k, end));
++        assert_eq!(Arc::strong_count(&image), 1, "dropped with its entry");
++        // The main loop then frees its GL objects, once.
++        assert!(effects.take_closing_dropped());
++        assert!(!effects.take_closing_dropped());
++    }
++
++    #[test]
++    fn closing_not_counted_as_window() {
++        // A closing window is not a window: the registry never hands it to
++        // what asks about live windows (layouts drawing an effect, the move
++        // grab's snapshot, icon lookups), only to `closing_on`, which the
++        // render path draws. It holds only its image, so focus, hit
++        // testing and a workspace's emptiness (all over the shell's
++        // mapped windows) cannot see it.
++        let t0 = Instant::now();
++        let out = output("A");
++        let k = Key::new(1);
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        effects.start_closing(closing(k.clone(), &out, CloseEffect::Fade, t0, ()));
++        assert!(effects.running(&k, t0).is_none());
++        assert!(effects.snapshot_of([&k], t0).get(&k).is_none());
++        assert!(effects.waiting_for_icon().is_empty());
++        assert!(!effects.set_icon(&k, t0, None) || effects.running(&k, t0).is_none());
++        assert_eq!(effects.closing_on(&out, t0).count(), 1);
++        assert_eq!(effects.closing_on(&output("B"), t0).count(), 0);
++        // Two windows closing on one output: the later one on top (last).
++        effects.start_closing(closing(Key::new(2), &out, CloseEffect::Fade, t0, ()));
++        let keys: Vec<_> = effects.closing_on(&out, t0).map(|c| c.key.0).collect();
++        assert_eq!(keys, vec![1, 2]);
++        // The same key closing again replaces its entry.
++        effects.start_closing(closing(k.clone(), &out, CloseEffect::Fade, t0, ()));
++        assert_eq!(effects.closing_len(), 2);
++    }
++
++    #[test]
++    fn capture_node_matches_render_node() {
++        // Nodes as numbers. A surface thread draws with
++        // `render_node_choice(primary, target, window_nodes)`, again every
++        // frame; the capture renders on every node of `capture_nodes`, so
++        // whatever the frame picks has a texture.
++        let cases: &[(u32, u32, &[u32])] = &[
++            (1, 1, &[]),
++            (1, 1, &[1, 2]),
++            (1, 2, &[]),        // dGPU output, no window: its own GPU
++            (1, 2, &[1]),       // apps on the iGPU: the primary renders
++            (1, 2, &[2]),
++            (1, 2, &[1, 2]),
++            (1, 2, &[3]),
++        ];
++        for &(primary, target, windows) in cases {
++            let render = render_node_choice(primary, target, windows);
++            let nodes = capture_nodes(primary, target);
++            assert!(nodes.contains(&render), "{primary} {target} {windows:?}: {render} not in {nodes:?}");
++            // The window closing may be the one that decided: with it gone
++            // the frame may pick the other node, which also has one.
++            for gone in 0..windows.len() {
++                let mut rest = windows.to_vec();
++                rest.remove(gone);
++                assert!(nodes.contains(&render_node_choice(primary, target, &rest)));
++            }
++        }
++        assert_eq!(capture_nodes(1, 1), vec![1], "one GPU: one capture");
++        assert_eq!(capture_nodes(1, 2), vec![2, 1]);
++        // The policy is the one the surface threads use.
++        assert_eq!(render_node_choice(1, 2, &[1]), 1);
++        assert_eq!(render_node_choice(1, 2, &[]), 2);
++        assert_eq!(render_node_choice(1, 2, &[2, 1]), 2);
++    }
++
++    #[test]
++    fn closing_dropped_textures_freed_without_effect_end() {
++        // The main loop frees closing textures whenever an entry was dropped,
++        // also when nothing ended: an output removed, the effects turned off,
++        // the overview started. The flag is set in each case.
++        let t0 = Instant::now();
++        let out = output("A");
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        effects.start_closing(closing(Key::new(1), &out, CloseEffect::Fade, t0, ()));
++        assert!(!effects.closing_dropped());
++        effects.output_removed(&out);
++        assert!(effects.is_empty());
++        assert!(effects.closing_dropped(), "output removed");
++        assert!(effects.take_closing_dropped());
++        assert!(!effects.closing_dropped());
++
++        effects.start_closing(closing(Key::new(2), &out, CloseEffect::Fade, t0, ()));
++        assert!(effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() }));
++        assert!(effects.take_closing_dropped(), "effects off");
++
++        effects.start_closing(closing(Key::new(3), &out, CloseEffect::Burn, t0, ()));
++        effects.start(Key::new(4), Box::new(open(OpenEffect::Fade, t0, None)));
++        assert!(effects.finish_closing());
++        assert_eq!(effects.closing_len(), 0);
++        assert!(effects.running(&Key::new(4), t0).is_some(), "open effects stay");
++        assert!(effects.take_closing_dropped(), "overview started");
++        assert!(!effects.finish_closing());
++    }
++
++    #[test]
++    fn x11_remap_drops_ghost() {
++        // An X11 window that unmaps to change state (Wine, Steam, hiding to
++        // a tray) and maps again must not leave its closing image over itself.
++        let t0 = Instant::now();
++        let out = output("A");
++        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
++        let mut x11 = closing(Key::new(1), &out, CloseEffect::ShrinkFade, t0, ());
++        x11.x11_window = Some(0x400003);
++        effects.start_closing(x11);
++        effects.start_closing(closing(Key::new(2), &out, CloseEffect::ShrinkFade, t0, ()));
++        assert!(!effects.x11_window_mapped(0x500001), "another window");
++        assert_eq!(effects.closing_len(), 2);
++        assert!(effects.x11_window_mapped(0x400003));
++        assert_eq!(effects.closing_len(), 1);
++        assert_eq!(effects.closing_on(&out, t0).next().unwrap().key.0, 2, "Wayland one stays");
++        assert!(effects.take_closing_dropped());
++    }
++
++    #[test]
++    fn burn_hash_is_even_and_sin_free() {
++        // Large lattice points and seeds (a 4K window's finest octave, the
++        // largest seed): the values spread evenly over 0..1, with no bands
++        // (runs of one value) along a row.
++        let mut bins = [0usize; 10];
++        let mut repeats = 0;
++        let mut last = -1.0;
++        for j in 0..100 {
++            for i in 0..100 {
++                let q = [600.0 + i as f32, 300.0 + j as f32];
++                let h = burn_hash(q, 999.99);
++                assert!((0.0..1.0).contains(&h), "{h} at {q:?}");
++                bins[(h * 10.0) as usize] += 1;
++                repeats += usize::from((h - last).abs() < 1e-4);
++                last = h;
++            }
++        }
++        assert!(bins.iter().all(|&n| (800..1200).contains(&n)), "{bins:?}");
++        assert!(repeats < 10, "{repeats} equal neighbours");
++        // Seeded: another window burns another way.
++        assert_ne!(burn_hash([3.0, 4.0], 1.0), burn_hash([3.0, 4.0], 2.0));
++        // The shader runs the same hash, without sin.
++        assert!(EFFECT_SHADER.contains("0.1031") && EFFECT_SHADER.contains("33.33"));
++        assert!(!EFFECT_SHADER.contains("43758"), "the sin hash is back");
++    }
++
++    #[test]
++    fn burn_rim_glows() {
++        let luma = |c: [f32; 4]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
++        let win = [0.3, 0.3, 0.3, 1.0];
++        let (t, rim) = (0.5, 0.01);
++        assert_eq!(burn_shade(win, t - 1e-4, t, rim), [0.0; 4], "burnt: transparent");
++        // The rim, edge to end: an ember far brighter than the window over
++        // most of it, white-hot at the edge, orange further in.
++        let edge = burn_shade(win, t, t, rim);
++        assert!(edge[2] > 0.6 && luma(edge) > 0.9, "{edge:?}");
++        for k in [0.1, 0.3, 0.5, 0.7] {
++            let c = burn_shade(win, t + k * rim, t, rim);
++            assert!(luma(c) > 2.0 * luma(win), "dim at {k}: {c:?}");
++            assert_eq!(c[3], 1.0, "as opaque as the window");
++        }
++        let inner = burn_shade(win, t + 0.69 * rim, t, rim);
++        assert!(inner[0] > 0.95 && inner[1] < 0.65 && inner[2] < 0.05, "{inner:?}");
++        // Over a transparent pixel (the shadow's edge) nothing is drawn.
++        assert_eq!(burn_shade([0.0; 4], t + 0.2 * rim, t, rim)[3], 0.0);
++        // The scorch above the rim darkens, then the window as it is.
++        let scorch = burn_shade(win, t + 1.2 * rim, t, rim);
++        assert!(luma(scorch) < luma(win), "{scorch:?}");
++        assert_eq!(burn_shade(win, t + 2.0 * rim, t, rim), win);
++        // The rim's end meets the scorch: no seam.
++        let end = burn_shade(win, t + 0.9999 * rim, t, rim);
++        let start = burn_shade(win, t + rim, t, rim);
++        assert!((luma(end) - luma(start)).abs() < 0.01, "{end:?} vs {start:?}");
++    }
++
++    #[test]
++    fn burn_noise_follows_scale() {
++        let t0 = Instant::now();
++        let g = geo();
++        let cell = |scale| {
++            close_effect(&close_config(CloseEffect::Burn), CloseKind::Toplevel, t0, 0.0, scale)
++                .unwrap()
++                .uniforms(0.5, g)
++                .extra[4]
++        };
++        assert_eq!(cell(1.0), BURN_NOISE_CELL);
++        assert_eq!(cell(2.0), 2.0 * BURN_NOISE_CELL);
++        assert_eq!(cell(1.25), 1.25 * BURN_NOISE_CELL);
++    }
+ }
+diff --git a/src/backend/render/effects/open.rs b/src/backend/render/effects/open.rs
+index 7a938f2..144053f 100644
+--- a/src/backend/render/effects/open.rs
++++ b/src/backend/render/effects/open.rs
+@@ -37,6 +37,9 @@ pub enum MapKind {
+     Minimized,
+     /// A window added as a tab to an existing stack.
+     StackTab,
++    /// A dialog or another child window: it gets no close effect, so no
++    /// open effect either.
++    Child,
+     Popup,
+     LayerSurface,
+     OverrideRedirect,
+diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
+index d1bf3f2..4083e87 100644
+--- a/src/backend/render/mod.rs
++++ b/src/backend/render/mod.rs
+@@ -17,7 +17,7 @@ use crate::{
+         render::{
+             element::DamageElement,
+             shadow::{SHADOW_SHADER, ShadowShader},
+-            effects::EffectSnapshot,
++            effects::{ClosingLayer, EffectSnapshot},
+             wayland::{
+                 SurfaceRenderElement,
+                 blur_effect::BlurShaders,
+@@ -1031,6 +1031,20 @@ where
+                     .then_some(last_active_seat)
+                     .map(|seat| workspace.focus_stack.get(seat));
+ 
++                // Isotope: sticky windows closing here, above the others.
++                let now = Instant::now();
++                for closing in effects
++                    .closing_on(output, now)
++                    .rev()
++                    .filter(|c| c.image.layer == ClosingLayer::Sticky)
++                {
++                    effects::push_closing(renderer, closing, now, &mut |elem| {
++                        if let Some(elem) = crop_to_output(elem.into()) {
++                            elements.push(elem.into())
++                        }
++                    });
++                }
++
+                 layout.render(
+                     renderer,
+                     current_focus.as_ref().and_then(|stack| {
+@@ -1074,6 +1088,26 @@ where
+                 );
+             }
+             Stage::Workspace { workspace, offset } => {
++                // Isotope: the workspace's closing windows, above its
++                // windows and below its popups (an earlier stage).
++                let now = Instant::now();
++                for closing in effects
++                    .closing_on(output, now)
++                    .rev()
++                    .filter(|c| c.image.layer == ClosingLayer::Workspace(workspace.handle))
++                {
++                    effects::push_closing(renderer, closing, now, &mut |elem| {
++                        if let Some(elem) = crop_to_output(elem.into()) {
++                            elements.push(CosmicElement::Workspace(
++                                RelocateRenderElement::from_element(
++                                    elem,
++                                    offset.to_physical_precise_round(scale),
++                                    Relocate::Relative,
++                                ),
++                            ));
++                        }
++                    });
++                }
+                 workspace.render(
+                     renderer,
+                     last_active_seat,
+@@ -1104,7 +1138,7 @@ where
+ 
+     // Isotope: drop the offscreen images of effects that ended.
+     let now = Instant::now();
+-    effects::prune_images(renderer, |key| effects.running(key, now).is_some());
++    effects::prune_images(renderer, |key| effects.keeps_image(key, now));
+ 
+     Ok(elements)
+ }
+diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
+index 3380bc2..8acfa56 100644
+--- a/src/backend/render/shaders/effect.frag
++++ b/src/backend/render/shaders/effect.frag
+@@ -56,6 +56,86 @@ vec4 zoom_fade(vec2 p) {
+     return window_at(q) * extra0.x;
+ }
+ 
++// Burn: value noise on a fixed lattice, seeded per window (extra0.x).
++// Dave Hoskins' hash12, without sin: the classic fract(sin(x) * big) bands on
++// fp32 and mobile GPUs once x is large. The same code as `burn_hash` in
++// effects/close.rs; keep the two in sync.
++float burn_hash(vec2 q) {
++    vec2 s = q + extra0.x * vec2(1.0, 1.618);
++    vec3 p3 = fract(vec3(s.xyx) * 0.1031);
++    p3 += dot(p3, p3.yzx + 33.33);
++    return fract((p3.x + p3.y) * p3.z);
++}
++
++float value_noise(vec2 q) {
++    vec2 i = floor(q);
++    vec2 f = fract(q);
++    vec2 u = f * f * (3.0 - 2.0 * f);
++    float a = burn_hash(i);
++    float b = burn_hash(i + vec2(1.0, 0.0));
++    float c = burn_hash(i + vec2(0.0, 1.0));
++    float d = burn_hash(i + vec2(1.0, 1.0));
++    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
++}
++
++// Four octaves, 0..1.
++float fbm(vec2 q) {
++    float sum = 0.0;
++    float amp = 0.5;
++    for (int i = 0; i < 4; i++) {
++        sum += amp * value_noise(q);
++        q *= 2.0;
++        amp *= 0.5;
++    }
++    return sum / 0.9375;
++}
++
++// The burn's colour of a window pixel `win` (premultiplied) whose field
++// value is d, for the threshold t and the rim width rim: gone under t; in
++// the rim an ember, white-hot at the burning edge, then yellow (#ffd200)
++// and orange (#ff6a00), brighter than the window and as opaque as it,
++// that cools to the scorch only in the rim's last part; above the rim the
++// scorch, as wide again, darkens the window and fades into it. The same code as
++// `burn_shade` in effects/close.rs; keep the two in sync.
++vec4 burn_shade(vec4 win, float d, float t, float rim) {
++    if (d < t) {
++        return vec4(0.0);
++    }
++    float k = (d - t) / rim;
++    if (k < 1.0) {
++        vec3 hot = k < 0.35
++            ? mix(vec3(1.0, 0.97, 0.75), vec3(1.0, 0.824, 0.0), k / 0.35)
++            : mix(vec3(1.0, 0.824, 0.0), vec3(1.0, 0.416, 0.0), (k - 0.35) / 0.65);
++        vec4 glow = vec4(hot * win.a, win.a);
++        vec4 scorched = vec4(win.rgb * 0.55, win.a);
++        return mix(glow, scorched, smoothstep(0.7, 1.0, k));
++    }
++    if (k < 2.0) {
++        float c = 0.55 + 0.45 * smoothstep(1.0, 2.0, k);
++        return vec4(win.rgb * c, win.a);
++    }
++    return win;
++}
++
++// Burn: the window burns away from the bottom up (extra1.x: the noise
++// cell in px). d is the height above the image's bottom (0..1) mixed
++// with noise by extra0.w; pixels with d under the threshold extra0.y are
++// gone, and `burn_shade` draws the rim extra0.z wide above it. The effect
++// makes the threshold rise past 1 at the end.
++vec4 burn(vec2 p) {
++    if (progress >= 1.0) {
++        return vec4(0.0);
++    }
++    vec4 win = window_at(p);
++    vec2 local = p - tex_geo.xy;
++    float h = 1.0 - local.y / tex_geo.w;
++    // One noise cell is extra1.x px (48 logical px), whatever the window's
++    // size and the output's scale.
++    float n = fbm(local / max(extra1.x, 1.0));
++    float d = clamp(mix(h, n, extra0.w), 0.0, 1.0);
++    return burn_shade(win, d, extra0.y, max(extra0.z, 1e-6));
++}
++
+ void main() {
+     // This pixel, in the same space as the rectangles. v_coords spans the
+     // element (dst_geo) whatever the output scale, zoom or crop.
+@@ -64,9 +144,11 @@ void main() {
+     vec4 color;
+     if (kind < 0.5) {
+         color = zoom_fade(p);
++    } else if (kind > 1.5 && kind < 2.5) {
++        color = burn(p);
+     } else {
+-        // Genie, burn and wobbly come with their effects; until then they
+-        // draw as zoom/fade.
++        // Genie and wobbly come with their effects; until then they draw
++        // as zoom/fade.
+         color = zoom_fade(p);
+     }
+ 
+diff --git a/src/lib.rs b/src/lib.rs
+index db04e02..c67ca98 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -206,6 +206,12 @@ pub fn run(hooks: crate::hooks::Hooks) -> Result<(), Box<dyn Error>> {
+         let effects_running = !state.common.shell.read().effects.is_empty();
+         let effects_ended =
+             effects_running && state.common.shell.write().update_effects(Instant::now());
++        // Isotope: free the GL textures of the closing windows dropped
++        // (ended, output removed, effects off, overview started).
++        let closing_dropped = state.common.shell.read().effects.closing_dropped();
++        if closing_dropped && state.common.shell.write().effects.take_closing_dropped() {
++            state.backend.cleanup_offscreen_textures();
++        }
+         {
+             let dh = state.common.display_handle.clone();
+             for client in clients.values() {
+diff --git a/src/shell/element/mod.rs b/src/shell/element/mod.rs
+index c07bec5..8211831 100644
+--- a/src/shell/element/mod.rs
++++ b/src/shell/element/mod.rs
+@@ -656,7 +656,27 @@ impl CosmicMapped {
+         if !self.element.alive() {
+             return None;
+         }
++        self.closing_shadow_element(renderer, location, max_size, output_scale, scale, alpha)
++    }
+ 
++    /// Isotope: the shadow, also for a window whose toplevel is already
++    /// destroyed (a window captured for its close effect), which
++    /// [`Self::shadow_render_element`] draws none for.
++    pub fn closing_shadow_element<R, C>(
++        &self,
++        renderer: &mut R,
++        location: smithay::utils::Point<i32, smithay::utils::Physical>,
++        max_size: Option<smithay::utils::Size<i32, smithay::utils::Logical>>,
++        output_scale: smithay::utils::Scale<f64>,
++        scale: f64,
++        alpha: f32,
++    ) -> Option<C>
++    where
++        R: AsGlowRenderer,
++        R::TextureId: Send + Clone + 'static,
++        CosmicMappedRenderElement<R>: RenderElement<R>,
++        C: From<CosmicMappedRenderElement<R>>,
++    {
+         match &self.element {
+             CosmicMappedInternal::Stack(s) => s
+                 .shadow_render_element::<R, CosmicMappedRenderElement<R>>(
+diff --git a/src/shell/element/surface.rs b/src/shell/element/surface.rs
+index 58cdd8b..e413078 100644
+--- a/src/shell/element/surface.rs
++++ b/src/shell/element/surface.rs
+@@ -1014,6 +1014,15 @@ impl CosmicSurface {
+         }
+     }
+ 
++    /// Isotope: whether this is a child window (a dialog): a Wayland
++    /// toplevel with a parent, or an X11 transient window.
++    pub fn has_parent(&self) -> bool {
++        match self.0.underlying_surface() {
++            WindowSurface::Wayland(toplevel) => toplevel.parent().is_some(),
++            WindowSurface::X11(surface) => surface.is_transient_for().is_some(),
++        }
++    }
++
+     pub fn is_parent_of(&self, child: &CosmicSurface) -> bool {
+         match child.0.underlying_surface() {
+             WindowSurface::Wayland(toplevel) => {
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index 183e2af..1de7e61 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -80,7 +80,8 @@ use crate::{
+     backend::render::{
+         animations::spring::{Spring, SpringParams},
+         effects::{
+-            Effects,
++            ClosingLayer, ClosingWindow, Effects,
++            close::{CloseKind, MAX_CLOSING, burn_seed, close_effect, wants_close_effect},
+             open::{MapKind, open_effect, same_app_icon, wants_open_effect},
+         },
+     },
+@@ -1599,6 +1600,8 @@ impl Common {
+     pub fn remove_output(&mut self, output: &Output) {
+         let mut shell = self.shell.write();
+         let shell_ref = &mut *shell;
++        // Isotope: windows closing there are not drawn anywhere else.
++        shell_ref.effects.output_removed(output);
+         shell_ref.workspaces.remove_output(
+             output,
+             shell_ref.seats.iter(),
+@@ -2473,13 +2476,16 @@ impl Shell {
+             })
+     }
+ 
+-    /// Whether a window effect runs on a window visible on `output`, so
+-    /// `output` needs a new frame.
++    /// Whether a window effect runs on a window visible on `output`, or a
++    /// window closes there, so `output` needs a new frame.
+     pub fn effects_active_on(&self, output: &Output) -> bool {
+         let now = Instant::now();
+         if !self.effects.active(now) {
+             return false;
+         }
++        if self.effects.closing_active_on(output, now) {
++            return true;
++        }
+         let running = |mapped: &CosmicMapped| self.effects.running(&mapped.key(), now).is_some();
+         self.workspaces
+             .sets
+@@ -2522,6 +2528,148 @@ impl Shell {
+         self.effects.retain_running(now)
+     }
+ 
++    /// Isotope: what the close effect needs to capture the window of
++    /// `surface`, which is about to unmap or whose toplevel was just
++    /// destroyed, or `None` when it gets no close effect (upstream's
++    /// behaviour): `close` is `None`, the effects are off, the overview is
++    /// shown, too many windows close already, the window is fullscreen,
++    /// minimized, a stack tab, a child window, on a workspace not shown, or
++    /// its surface has no buffer left. Taken under the shell's read lock;
++    /// [`crate::state::State::capture_closing`] renders after releasing it.
++    pub fn closing_plan<S>(&self, surface: &S) -> Option<ClosingPlan>
++    where
++        CosmicSurface: PartialEq<S>,
++    {
++        let config = self.effects.config().clone();
++        if !wants_close_effect(&config, CloseKind::Toplevel)
++            || self.effects.closing_len() >= MAX_CLOSING
++        {
++            return None;
++        }
++        // In the overview the layouts draw windows elsewhere and scaled.
++        if !matches!(self.overview_mode().0, OverviewMode::None) {
++            return None;
++        }
++        let (mapped, window, output, layer, geometry) = self.closing_target(surface)?;
++        // A window on a workspace not shown closes unseen: no capture.
++        if let ClosingLayer::Workspace(handle) = layer {
++            let shown = self
++                .workspaces
++                .active(&output)
++                .is_some_and(|(previous, current)| {
++                    current.handle == handle
++                        || previous.is_some_and(|(previous, _)| previous.handle == handle)
++                });
++            if !shown {
++                return None;
++            }
++        }
++        let kind = if mapped.stack_ref().is_some_and(|stack| stack.len() > 1) {
++            CloseKind::StackTab
++        } else if window.has_parent() {
++            CloseKind::Child
++        } else if window.is_fullscreen(false) {
++            CloseKind::Fullscreen
++        } else if window.is_minimized() {
++            CloseKind::Minimized
++        } else {
++            CloseKind::Toplevel
++        };
++        if !wants_close_effect(&config, kind) {
++            return None;
++        }
++        // A surface already destroyed, or without a buffer, has nothing to
++        // show (a client that crashed): no effect.
++        let has_buffer = window.wl_surface().is_some_and(|wl_surface| {
++            wl_surface.alive()
++                && smithay::backend::renderer::utils::with_renderer_surface_state(
++                    &wl_surface,
++                    |state| state.buffer().is_some(),
++                )
++                .unwrap_or(false)
++        });
++        if !has_buffer {
++            return None;
++        }
++
++        let scale = output.current_scale().fractional_scale();
++        let location = geometry.loc.as_logical().to_physical_precise_round(scale)
++            - mapped.geometry().loc.to_physical_precise_round(scale);
++        Some(ClosingPlan {
++            x11_window: window.x11_surface().map(|x11| x11.window_id()),
++            mapped,
++            output,
++            layer,
++            location,
++            scale,
++            kind,
++            config,
++        })
++    }
++
++    /// Isotope: the window of `surface` as its layout draws it, for the
++    /// close effect: its mapped element, the surface, its output, its layer
++    /// and its geometry there. `None` for a window that is not drawn by a
++    /// layout (minimized, fullscreen, not mapped).
++    fn closing_target<S>(
++        &self,
++        surface: &S,
++    ) -> Option<(
++        CosmicMapped,
++        CosmicSurface,
++        Output,
++        ClosingLayer,
++        Rectangle<i32, Local>,
++    )>
++    where
++        CosmicSurface: PartialEq<S>,
++    {
++        let window_of = |mapped: &CosmicMapped| {
++            mapped
++                .windows()
++                .map(|(window, _)| window)
++                .find(|window| window == surface)
++        };
++        for set in self.workspaces.sets.values() {
++            if let Some((mapped, window)) = set
++                .sticky_layer
++                .mapped()
++                .find_map(|mapped| window_of(mapped).map(|window| (mapped, window)))
++            {
++                let geometry = set.sticky_layer.element_geometry(mapped)?;
++                return Some((
++                    mapped.clone(),
++                    window,
++                    set.output.clone(),
++                    ClosingLayer::Sticky,
++                    geometry,
++                ));
++            }
++            for workspace in &set.workspaces {
++                if workspace
++                    .get_fullscreen_surfaces()
++                    .any(|fullscreen| &fullscreen.surface == surface)
++                {
++                    return None;
++                }
++                if let Some((mapped, window)) = workspace
++                    .mapped()
++                    .find_map(|mapped| window_of(mapped).map(|window| (mapped, window)))
++                {
++                    let geometry = workspace.element_geometry(mapped)?;
++                    return Some((
++                        mapped.clone(),
++                        window,
++                        workspace.output().clone(),
++                        ClosingLayer::Workspace(workspace.handle),
++                        geometry,
++                    ));
++                }
++            }
++        }
++        None
++    }
++
+     pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
+         let mut clients = HashMap::new();
+         for set in self.workspaces.sets.values_mut() {
+@@ -2547,6 +2695,8 @@ impl Shell {
+                     self.swap_indicator = Some(SwapIndicator::new(evlh, self.theme.clone()));
+                 }
+                 self.overview_mode = OverviewMode::Started(trigger, Instant::now());
++                // Isotope: closing windows would draw unscaled over it.
++                self.effects.finish_closing();
+             }
+         } else if matches!(
+             self.overview_mode,
+@@ -3232,6 +3382,8 @@ impl Shell {
+         // the same app, else the effect waits for it (pending).
+         let kind = if should_be_minimized {
+             MapKind::Minimized
++        } else if window.has_parent() {
++            MapKind::Child
+         } else {
+             MapKind::Toplevel
+         };
+@@ -3326,9 +3478,10 @@ impl Shell {
+     where
+         CosmicSurface: PartialEq<S>,
+     {
+-        // Isotope: an unmapped window ends its effect.
++        // Isotope: an unmapped window ends its effect (not its close
++        // effect, which `capture_closing` started).
+         if let Some(key) = self.element_for_surface(surface).map(CosmicMapped::key) {
+-            self.effects.cancel(&key);
++            self.effects.cancel_running(&key);
+         }
+ 
+         // the focus stack may hold an unrelated window above the parent of a closing modal dialog
+@@ -5532,3 +5685,140 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
+     toplevel_icon_rectangle(output, window)
+         .map(|icon| icon.as_logical().to_f64().to_physical(scale))
+ }
++
++/// Isotope: renders `mapped` (its surfaces, decorations and shadow, as the
++/// layouts draw it at `location`, output-local physical pixels at `scale`)
++/// into a closing window's image.
++fn capture_window<R>(
++    renderer: &mut R,
++    mapped: &CosmicMapped,
++    location: Point<i32, smithay::utils::Physical>,
++    scale: f64,
++    layer: ClosingLayer,
++) -> Option<crate::backend::render::effects::ClosingImage>
++where
++    R: crate::backend::render::element::AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: smithay::backend::renderer::element::RenderElement<R>,
++{
++    let mut elements = Vec::new();
++    let mut lower = Vec::new();
++    mapped.push_render_elements(
++        renderer,
++        location,
++        None,
++        scale.into(),
++        1.0,
++        None,
++        None,
++        &mut |elem| elements.push(elem),
++        &mut |elem| lower.push(elem),
++    );
++    if let Some(shadow) = mapped.closing_shadow_element::<R, CosmicMappedRenderElement<R>>(
++        renderer,
++        location,
++        None,
++        scale.into(),
++        1.0,
++        1.0,
++    ) {
++        elements.push(shadow);
++    }
++    elements.extend(lower);
++    match crate::backend::render::effects::capture_closing(renderer, elements, scale, layer) {
++        Ok(image) => image,
++        Err(err) => {
++            tracing::warn!(?err, "failed to capture a closing window");
++            None
++        }
++    }
++}
++
++/// Isotope: a window about to close, as [`Shell::closing_plan`] saw it.
++pub struct ClosingPlan {
++    mapped: CosmicMapped,
++    output: Output,
++    layer: ClosingLayer,
++    location: Point<i32, smithay::utils::Physical>,
++    scale: f64,
++    kind: CloseKind,
++    config: crate::config::effects::EffectsConfig,
++    x11_window: Option<u32>,
++}
++
++impl crate::state::State {
++    /// Isotope: starts the close effect of the window of `surface`. Call
++    /// it before `Shell::unmap_surface` and without holding the shell's
++    /// lock, while the window is still in its layout and its surfaces
++    /// still hold their buffers: it renders the window once, now, into a
++    /// texture per GPU its output may be drawn with (`capture_nodes`: the
++    /// output's own GPU and, on a hybrid machine, the primary one), with
++    /// the backend's main-thread renderers, whose GL contexts are shared
++    /// with the render threads'. Clients destroy their `wl_surface` right
++    /// after the toplevel, before any frame could draw it. The render and
++    /// its GPU wait run with no shell lock held, so the render threads go
++    /// on drawing meanwhile.
++    pub fn capture_closing<S>(&mut self, surface: &S)
++    where
++        CosmicSurface: PartialEq<S>,
++    {
++        let Some(plan) = self.common.shell.read().closing_plan(surface) else {
++            return;
++        };
++        let nodes = match &self.backend {
++            crate::state::BackendData::Kms(kms) => {
++                let primary = *kms.primary_node.read().unwrap();
++                let Some(target) = kms.target_node_for_output(&plan.output).or(primary) else {
++                    return;
++                };
++                crate::backend::render::effects::close::capture_nodes(
++                    primary.unwrap_or(target),
++                    target,
++                )
++                .into_iter()
++                .map(Some)
++                .collect::<Vec<_>>()
++            }
++            _ => vec![None],
++        };
++        let mut image: Option<crate::backend::render::effects::ClosingImage> = None;
++        for node in nodes {
++            let captured = match self.backend.offscreen_renderer(|_| node) {
++                Ok(crate::backend::render::RendererRef::Glow(renderer)) => {
++                    capture_window(renderer, &plan.mapped, plan.location, plan.scale, plan.layer)
++                }
++                Ok(crate::backend::render::RendererRef::GlMulti(mut renderer)) => capture_window(
++                    &mut renderer,
++                    &plan.mapped,
++                    plan.location,
++                    plan.scale,
++                    plan.layer,
++                ),
++                Err(err) => {
++                    tracing::warn!(?err, "no renderer for the close effect");
++                    None
++                }
++            };
++            match (&mut image, captured) {
++                (Some(image), Some(captured)) => image.merge(captured),
++                (None, captured) => image = captured,
++                (Some(_), None) => {}
++            }
++        }
++        let Some(image) = image else {
++            return;
++        };
++        let key = plan.mapped.key();
++        let seed = burn_seed(&key);
++        if let Some(effect) = close_effect(&plan.config, plan.kind, Instant::now(), seed, plan.scale)
++        {
++            self.common.shell.write().effects.start_closing(ClosingWindow {
++                key,
++                output: plan.output,
++                effect: Box::new(effect),
++                image,
++                x11_window: plan.x11_window,
++            });
++        }
++    }
++}
+diff --git a/src/state.rs b/src/state.rs
+index e3d170b..1ed2490 100644
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -451,6 +451,26 @@ impl BackendData {
+         }
+     }
+ 
++    /// Isotope: frees the GL objects of textures dropped since the last
++    /// render of the main thread's renderers (the closing windows' images,
++    /// made there). The KMS render threads, winit and X11 render often and
++    /// clean up by themselves; KMS's main-thread renderers draw only
++    /// screencopies and closing windows.
++    pub fn cleanup_offscreen_textures(&mut self) {
++        if let BackendData::Kms(kms) = self {
++            let nodes = kms
++                .drm_devices
++                .values()
++                .map(|device| device.inner.render_node)
++                .collect::<Vec<_>>();
++            for node in nodes {
++                if let Ok(mut renderer) = kms.api.single_renderer(&node) {
++                    let _ = smithay::backend::renderer::Renderer::cleanup_texture_cache(&mut renderer);
++                }
++            }
++        }
++    }
++
+     pub fn update_screen_filter(&mut self, screen_filter: &ScreenFilter) -> anyhow::Result<()> {
+         match self {
+             BackendData::Kms(state) => state.update_screen_filter(screen_filter),
+diff --git a/src/wayland/handlers/xdg_shell/mod.rs b/src/wayland/handlers/xdg_shell/mod.rs
+index 186306d..2b34228 100644
+--- a/src/wayland/handlers/xdg_shell/mod.rs
++++ b/src/wayland/handlers/xdg_shell/mod.rs
+@@ -357,6 +357,10 @@ impl XdgShellHandler for State {
+             }
+         }
+ 
++        // Isotope: the close effect captures the window now, while its
++        // surface still holds a buffer, and before the shell lock is taken.
++        self.capture_closing(surface.wl_surface());
++
+         let (output, clients) = {
+             let mut shell = self.common.shell.write();
+ 
+diff --git a/src/xwayland.rs b/src/xwayland.rs
+index f99fc5d..d0f7f8e 100644
+--- a/src/xwayland.rs
++++ b/src/xwayland.rs
+@@ -789,6 +789,9 @@ impl XwmHandler for State {
+         }
+ 
+         let mut shell = self.common.shell.write();
++        // Isotope: a window mapping again was only withdrawn: no ghost of
++        // its close effect over it.
++        shell.effects.x11_window_mapped(window.window_id());
+         let startup_id = window.startup_id();
+         if shell.is_surface_mapped(&window) {
+             warn!(
+@@ -881,6 +884,11 @@ impl XwmHandler for State {
+     }
+ 
+     fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
++        // Isotope: the close effect captures the window before it goes (an
++        // unmap to change state is undone when it maps again).
++        if !window.is_override_redirect() {
++            self.capture_closing(&window);
++        }
+         let mut shell = self.common.shell.write();
+         if window.is_override_redirect() {
+             shell.override_redirect_windows.retain(|or| or != &window);

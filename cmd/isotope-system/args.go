@@ -10,6 +10,7 @@ const (
 	PageApps       Page = "apps"
 	PageUpdates    Page = "updates"
 	PageDesktop    Page = "desktop"
+	PageLook       Page = "look"
 	PageExtensions Page = "extensions"
 	PageBackup     Page = "backup"
 	PageSecurity   Page = "security"
@@ -22,8 +23,9 @@ const (
 	PageAbout      Page = "about"
 )
 
-// Pages is the sidebar, in order.
-var Pages = []Page{PageApps, PageUpdates, PageDesktop, PageExtensions, PageBackup, PageSecurity, PageNetwork, PageBluetooth, PagePrinters, PageUsers, PageDisks, PageCompat, PageAbout}
+// Pages is the sidebar, in order. Look & feel is listed only on COSMIC
+// (UI.navPages).
+var Pages = []Page{PageApps, PageUpdates, PageDesktop, PageLook, PageExtensions, PageBackup, PageSecurity, PageNetwork, PageBluetooth, PagePrinters, PageUsers, PageDisks, PageCompat, PageAbout}
 
 // Title is the page's name in the sidebar and its heading.
 func (p Page) Title() string {
@@ -34,6 +36,8 @@ func (p Page) Title() string {
 		return i18n.T("Updates")
 	case PageDesktop:
 		return i18n.T("Desktop & image")
+	case PageLook:
+		return i18n.T("Look & feel")
 	case PageExtensions:
 		return i18n.T("Extensions")
 	case PageBackup:
@@ -68,7 +72,7 @@ func (p Page) index() int {
 	return 0
 }
 
-const usage = "usage: isotope-system [apps [browse | installed | updates] | updates | desktop | extensions | backup | security | network | bluetooth | printers | users | disks | compatibility | about]"
+const usage = "usage: isotope-system [apps [browse | installed | updates] | updates | desktop | look | extensions | backup | security | network | bluetooth | printers | users | disks | compatibility | about]"
 
 // ParseTarget is ParseArgs with a tab of the Apps page after it:
 // `isotope system apps updates`.

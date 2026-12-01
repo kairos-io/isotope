@@ -16,6 +16,7 @@ This guide tells you how to install Isotope and how to use it every day. Each pa
 - [Apps](apps.md): find, install, update and remove apps from Flathub.
 - [Updates](updates.md): install a new release of Isotope, automatic updates and firmware updates.
 - [Desktop and image](desktop-and-image.md): change to another desktop or image.
+- [Look and feel](look-and-feel.md): on COSMIC, the dock, the panel and the window effects.
 - [Extensions](extensions.md): add programs to the system.
 - [Backup and restore](backup.md): back up the computer, and bring it back on a new one.
 - [Security and the recovery key](security.md): the disk encryption keys.

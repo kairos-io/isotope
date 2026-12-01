@@ -121,8 +121,9 @@ func main() {
 	ww, wh := windowSize(cosmic)
 	win.Option(app.Title("Isotope System"), app.Size(unit.Dp(ww), unit.Dp(wh)),
 		app.MinSize(unit.Dp(minWindowW), unit.Dp(minWindowH)), app.Decorated(!cosmic))
-	u := newUI(sys, guikit.NewShaper(), hooks, page)
 	home, _ := os.UserHomeDir()
+	hooks.Cosmic, hooks.Home = cosmic, home
+	u := newUI(sys, guikit.NewShaper(), hooks, page)
 	if cosmic {
 		u.bar = &guikit.HeaderBar{Title: u.page.Title(), Left: guikit.ControlsLeftHere(),
 			Height: guikit.HeaderHeight(os.Getenv, home, os.ReadFile)}

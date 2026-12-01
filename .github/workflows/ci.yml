@@ -114,8 +114,8 @@ jobs:
         env:
           ISOTOPE_REQUIRE_MKSQUASHFS: "1"
         run: |
-          go vet ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/...
-          go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/...
+          go vet ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
+          go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
 
       - name: install-ui tests
         run: |
@@ -144,7 +144,7 @@ jobs:
       # theme reader it maps (pkg/cosmictheme): pure Go, no GPU.
       - name: guikit tests
         run: |
-          test -z "$(gofmt -l pkg/guikit pkg/cosmictheme)"
+          test -z "$(gofmt -l pkg/guikit pkg/cosmictheme pkg/cosmicconfig pkg/cosmiclayout)"
           go vet ./pkg/guikit/... ./pkg/cosmictheme/... && go test ./pkg/guikit/... ./pkg/cosmictheme/...
 
       - name: install-gui tests
@@ -353,6 +353,12 @@ jobs:
       # removals. The images are checked in desktop-images.yml and release.yml.
       - name: Firmware update files
         run: test/firmware/check-firmware.sh --repo
+
+      # COSMIC window effects: the default settings files of the
+      # io.kairos.Isotope.Effects context. The images are checked in
+      # desktop-images.yml and release.yml.
+      - name: COSMIC window effect defaults
+        run: test/cosmic/check-effects.sh --repo
 
       # Apps: the user timer and service of automatic app updates, the link
       # that enables them, the menu entry, the Go stages, the agent's
