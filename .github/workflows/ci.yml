@@ -320,6 +320,11 @@ jobs:
       # desktop-images.yml and release.yml.
       - name: SSH agent files
         run: test/keyring/check-ssh-agent.sh --repo
+      # Each user's Flatpak export folders, made at login so COSMIC's icon
+      # lookup sees them; the images are checked in desktop-images.yml and
+      # release.yml.
+      - name: Flatpak export folder files
+        run: test/flatpak/check-icon-dirs.sh --repo
 
       # Printing's configs, the stages' wiring in the Dockerfiles, where CUPS
       # keeps its printers, and the polkit action. The images are checked in

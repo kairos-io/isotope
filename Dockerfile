@@ -7347,7 +7347,15 @@ RUN chmod 1777 /tmp; \
     # multi-user.target directly (Kairos forces that target).
     chmod +x /usr/bin/sengu-user-setup; \
     systemctl enable sengu-user-setup.service 2>/dev/null || true; \
-    ln -sf /usr/lib/systemd/system/sengu-user-setup.service /etc/systemd/system/multi-user.target.wants/sengu-user-setup.service
+    ln -sf /usr/lib/systemd/system/sengu-user-setup.service /etc/systemd/system/multi-user.target.wants/sengu-user-setup.service; \
+    # The user manager makes each user's Flatpak export folders at login
+    # (/usr/share/user-tmpfiles.d/sengu-flatpak.conf), through systemd's user
+    # systemd-tmpfiles-setup.service (WantedBy=basic.target), which Hadron
+    # ships but does not enable. Hadron has no user-tmpfiles file of its own,
+    # so enabling it runs only Sengu's. Stop if any of it is missing.
+    test -f /usr/share/user-tmpfiles.d/sengu-flatpak.conf && \
+    systemctl --global enable systemd-tmpfiles-setup.service && \
+    test -L /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service
 
 # Installer TUI. /usr/bin, not /usr/local/bin: /usr/local is shadowed by an empty
 # overlay at runtime on Kairos, so a binary there is invisible to the installed
