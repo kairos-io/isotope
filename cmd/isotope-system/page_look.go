@@ -140,14 +140,42 @@ func sameValue(a, b string) bool {
 	return ok1 && ok2 && x == y
 }
 
+// effectChoices are the values cosmic-comp accepts for each effect key
+// that is not a number: a value outside them does not parse there, and
+// cosmic-comp uses the key's default.
+var effectChoices = map[string][]string{
+	"enabled": {"true", "false"}, "wobbly": {"true", "false"}, "magnify": {"true", "false"},
+	"speed":    {"Fast", "Normal", "Slow"},
+	"open":     {"ZoomFromIcon", "Fade", "None"},
+	"close":    {"ShrinkFade", "Fade", "Burn", "None"},
+	"minimize": {"Genie", "Scale", "None"},
+	"maximize": {"Spring", "Linear"},
+}
+
+// validEffect tells whether cosmic-comp can read v as key's value: one of
+// its choices, or a number for the numeric keys.
+func validEffect(key, v string) bool {
+	if opts, ok := effectChoices[key]; ok {
+		for _, o := range opts {
+			if v == o {
+				return true
+			}
+		}
+		return false
+	}
+	_, ok := cosmicconfig.Float(v)
+	return ok
+}
+
 // readEffects is every effect key's value: the user's, else the system's,
-// else the page's default.
+// else the page's default. A value cosmic-comp cannot read (enabled =
+// yes) shows the default, which is what cosmic-comp then uses.
 func readEffects(home string) map[string]string {
 	c := effectsContext(home)
 	out := make(map[string]string, len(effectDefaults))
 	for k, def := range effectDefaults {
 		out[k] = def
-		if raw, _, err := c.Read(k); err == nil && strings.TrimSpace(raw) != "" {
+		if raw, _, err := c.Read(k); err == nil && validEffect(k, strings.TrimSpace(raw)) {
 			out[k] = strings.TrimSpace(raw)
 		}
 	}
@@ -203,6 +231,7 @@ type lookPage struct {
 	current  string            // the layout the user's config matches, "" for Custom
 	autohide string            // the dock's autohide value, "" when it cannot be read
 	dockSize string            // the dock's size value, likewise
+	hasDock  bool              // the style in use has a dock (hasDock)
 	effects  map[string]string // every effect key's value (readEffects)
 	readErr  string
 	busy     bool
@@ -247,14 +276,53 @@ func (p *lookPage) runner() cosmiclayout.Runner {
 }
 
 // dockValue is key's RON identifier, "" when it is not one or cannot be
-// read.
+// read. autohide also has a legacy form, which cosmic-initial-setup's
+// layouts still ship: None, read by cosmic-panel as Never, and
+// Some((wait_time: ...)), read as OnOverlap (cosmic-panel-config's
+// AutoHide deserializer); the page shows the card cosmic-panel acts on.
 func dockValue(c cosmicconfig.Context, key string) string {
 	raw, _, err := c.Read(key)
 	if err != nil {
 		return ""
 	}
+	if key == "autohide" {
+		if v := legacyAutohide(raw); v != "" {
+			return v
+		}
+	}
 	v, _ := cosmicconfig.Ident(raw)
 	return v
+}
+
+// legacyAutohide is the autohide value cosmic-panel reads from the legacy
+// Option form, "" when raw is not that form.
+func legacyAutohide(raw string) string {
+	s := strings.TrimSpace(raw)
+	switch {
+	case s == "None":
+		return "Never"
+	case strings.HasPrefix(s, "Some(") && strings.HasSuffix(s, ")"):
+		return "OnOverlap"
+	}
+	return ""
+}
+
+// panelContext is the panels' cosmic-config, whose entries key lists
+// the panels cosmic-panel starts.
+func panelContext(home string) cosmicconfig.Context {
+	return cosmicconfig.Context{Name: "com.system76.CosmicPanel", Version: "v1", Home: home,
+		SystemDirs: []string{cosmicSystemDir}}
+}
+
+// hasDock tells whether the style in use has a dock: entries (the user's,
+// else the system's) names "Dock". When entries cannot be read, it says
+// yes, as cosmic-panel's default list has the dock.
+func hasDock(home string) bool {
+	raw, _, err := panelContext(home).Read("entries")
+	if err != nil {
+		return true
+	}
+	return strings.Contains(raw, `"Dock"`)
 }
 
 // reload reads the layouts and the dock's settings off the UI goroutine,
@@ -270,10 +338,12 @@ func (p *lookPage) reload(job func()) {
 		cur := cosmiclayout.CurrentLayoutIgnoring(home, ls, styleIgnores)
 		c := dockContext(home)
 		ah, sz := dockValue(c, "autohide"), dockValue(c, "size")
+		dock := hasDock(home)
 		eff := readEffects(home)
 		u.mu.Lock()
 		p.loaded, p.busy = true, false
 		p.layouts, p.current, p.autohide, p.dockSize = ls, cur, ah, sz
+		p.hasDock = dock
 		p.effects = eff
 		p.readErr = ""
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -348,6 +418,14 @@ func (p *lookPage) styleNames() []string {
 	return out
 }
 
+// dockShown tells whether the style in use has a dock, so Hide the dock
+// and Dock size have something to change.
+func (p *lookPage) dockShown() bool {
+	p.u.mu.Lock()
+	defer p.u.mu.Unlock()
+	return p.hasDock
+}
+
 // sizeNote is the line under Dock size when COSMIC Settings set a size
 // the page does not offer (XS, XL, a number), else "".
 func (p *lookPage) sizeNote() string {
@@ -367,13 +445,14 @@ func (p *lookPage) Update(gtx layout.Context) {
 	if p.change.Clicked(gtx) {
 		p.openPicker()
 	}
+	dock := p.dockShown()
 	for i, o := range dockHide {
-		if p.hide[i].Clicked(gtx) {
+		if p.hide[i].Clicked(gtx) && dock {
 			p.setDock("autohide", o.ID)
 		}
 	}
 	for i, o := range dockSizes {
-		if p.size[i].Clicked(gtx) {
+		if p.size[i].Clicked(gtx) && dock {
 			p.setDock("size", o.ID)
 		}
 	}
@@ -463,7 +542,7 @@ func (p *lookPage) setEffect(key, value string) {
 	u.mu.Unlock()
 	home := p.home()
 	p.reload(func() {
-		if err := writeKey(effectsContext(home), key, value, false); err != nil {
+		if err := writeKey(effectsContext(home), key, value); err != nil {
 			u.tell(i18n.T("Cannot change the window effects"), err.Error())
 		}
 	})
@@ -578,26 +657,23 @@ func (p *lookPage) setDock(key, value string) {
 	})
 }
 
-// writeDock writes the dock's key, or removes the user's key (and the
-// directories it leaves empty) when value is the system default.
+// writeDock writes the dock's key, or removes the user's key when value is
+// the system default.
 func writeDock(home, key, value string) error {
-	return writeKey(dockContext(home), key, value, true)
+	return writeKey(dockContext(home), key, value)
 }
 
 // writeKey writes c's key, or removes the user's key when value is the
-// system default; prune also removes the directories that leaves empty.
-func writeKey(c cosmicconfig.Context, key, value string, prune bool) error {
+// system default. It never removes a directory: cosmic-panel and
+// cosmic-comp watch the user's directory of their config from the start,
+// and a watch on a removed directory sees no more changes until the next
+// login.
+func writeKey(c cosmicconfig.Context, key, value string) error {
 	def, err := os.ReadFile(filepath.Join(cosmicSystemDir, c.Name, c.Version, key))
 	if err != nil || !sameValue(string(def), value) {
 		return c.Write(key, value)
 	}
-	if err := c.Remove(key); err != nil || !prune {
-		return err
-	}
-	dir := filepath.Join(c.Home, ".config", "cosmic", c.Name)
-	_ = os.Remove(filepath.Join(dir, c.Version))
-	_ = os.Remove(dir)
-	return nil
+	return c.Remove(key)
 }
 
 // chooseStyle applies layout i. When the user's config matches no layout
@@ -749,19 +825,24 @@ func (p *lookPage) dockSection(c *col) {
 		}
 		return titles, subs
 	}
-	c.gap(20)
-	c.add(p.label(i18n.T("Hide the dock")))
-	c.gap(8)
-	t, s := opts(dockHide)
-	c.add(p.cards(p.hide[:], t, s, p.hideIndex(), busy))
-	c.gap(20)
-	c.add(p.label(i18n.T("Dock size")))
-	c.gap(8)
-	t, s = opts(dockSizes)
-	c.add(p.cards(p.size[:], t, s, p.sizeIndex(), busy))
-	if n := p.sizeNote(); n != "" {
+	if p.dockShown() {
+		c.gap(20)
+		c.add(p.label(i18n.T("Hide the dock")))
 		c.gap(8)
-		c.add(u.dim(n))
+		t, s := opts(dockHide)
+		c.add(p.cards(p.hide[:], t, s, p.hideIndex(), busy))
+		c.gap(20)
+		c.add(p.label(i18n.T("Dock size")))
+		c.gap(8)
+		t, s = opts(dockSizes)
+		c.add(p.cards(p.size[:], t, s, p.sizeIndex(), busy))
+		if n := p.sizeNote(); n != "" {
+			c.gap(8)
+			c.add(u.dim(n))
+		}
+	} else {
+		c.gap(20)
+		c.add(u.dim(i18n.T("This style has no dock.")))
 	}
 	c.gap(20)
 	c.add(u.dim(i18n.T("The apps in the dock and the top panel's options are in COSMIC Settings.")))

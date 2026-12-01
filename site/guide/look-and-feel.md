@@ -8,7 +8,7 @@ Open the page: press [[Super+Escape]], choose **System**, then choose **Look & f
 
 If you open the page on another desktop, it says **Look & feel settings are for the COSMIC desktop.**
 
-The changes apply at once. You do not need to restart.
+The changes apply at once. You do not need to log out or restart. When you change the style, the panel and the dock restart, so they go away for a moment.
 
 ## The dock and the panel
 
@@ -23,6 +23,8 @@ The **Style** row shows the style that you use now. A style sets where the dock 
 ![The list of styles.](../../cmd/isotope-system/testdata/look-style-picker.png)
 
 A style replaces your dock and panel settings. If you changed them by hand, the page asks you to confirm first. Click **Replace** to go on, or **Cancel** to keep your settings. After you change them by hand, the style is **Custom**.
+
+Some styles have no dock, for example **Bottom Panel**. With such a style, the page says **This style has no dock.** in place of **Hide the dock** and **Dock size**.
 
 ### Hide the dock
 

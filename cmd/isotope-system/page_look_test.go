@@ -240,6 +240,25 @@ func TestLookStyleStaysAfterHideRoundTrip(t *testing.T) {
 	if f := userFiles(t, home); len(f) != 0 {
 		t.Fatalf("Never, the default, left %q", f)
 	}
+	// The directory stays: cosmic-panel watches it from its start, and a
+	// removed directory ends the watch, so the next change would not be
+	// seen until the next login.
+	if fi, err := os.Stat(filepath.Join(home, dockDir)); err != nil || !fi.IsDir() {
+		t.Fatalf("the dock's config directory went: %v", err)
+	}
+	// Again and again: each change lands in the same directory.
+	for i, idx := range []int{2, 0, 2} {
+		clickLook(u, &p.hide[idx])
+		eventually(t, dockHide[idx].ID, func() bool { return p.hideIndex() == idx && !p.isBusy() })
+		if _, err := os.Stat(filepath.Join(home, dockDir)); err != nil {
+			t.Fatalf("step %d: the dock's config directory went: %v", i, err)
+		}
+	}
+	if got := readFile(t, filepath.Join(home, dockDir, "autohide")); got != "Always" {
+		t.Fatalf("autohide %q after the round trips, want Always", got)
+	}
+	clickLook(u, &p.hide[0])
+	eventually(t, "Never", func() bool { return p.hideIndex() == 0 && !p.isBusy() })
 	pickStyle(t, u, p, 1)
 	eventually(t, "COSMIC's style", func() bool { return p.styleIndex() == 1 && !p.isBusy() })
 	if d := u.question(); d != nil {
@@ -506,5 +525,82 @@ func TestLookEffectsOffDisablesRows(t *testing.T) {
 	clickEffect(t, u, p, &p.effOpen[1], "open Fade", func() bool { return p.effectIndex("open", effOpen) == 1 })
 	if got := readFile(t, filepath.Join(home, effectsDir, "open")); got != "Fade" {
 		t.Fatalf("open is %q once on", got)
+	}
+}
+
+// cosmic-initial-setup's layouts ship autohide in its legacy form: None,
+// which cosmic-panel reads as Never, and Some((...)), which it reads as
+// OnOverlap. The page picks those cards.
+func TestLookDockLegacyAutohide(t *testing.T) {
+	fixture := readFile(t, filepath.Join("..", "..", "pkg", "cosmiclayout", "testdata", "cosmic-layouts",
+		"top-panel-and-bottom-dock", "com.system76.CosmicPanel.Dock", "v1", "autohide"))
+	if strings.TrimSpace(fixture) != "None" {
+		t.Fatalf("the fixture's autohide is %q", fixture)
+	}
+	for _, c := range []struct {
+		raw  string
+		want int
+	}{
+		{fixture, 0},
+		{"Some((wait_time: 1000, transition_time: 200, handle_size: 4))", 1},
+		{"Some((\n    wait_time: 1000,\n    transition_time: 200,\n    handle_size: 4,\n))\n", 1},
+		{"Always", 2},
+	} {
+		_, p, _, _, _ := lookUI(t, true, map[string]string{dockDir + "/autohide": c.raw})
+		if got := p.hideIndex(); got != c.want {
+			t.Fatalf("autohide %q shows card %d, want %d", c.raw, got, c.want)
+		}
+	}
+}
+
+// A style without a dock (Bottom Panel: entries has no "Dock") shows one
+// line instead of Hide the dock and Dock size, and their clicks write
+// nothing.
+func TestLookNoDockStyle(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, nil)
+	if !p.dockShown() {
+		t.Fatal("Isotope's style shows no dock")
+	}
+	pickStyle(t, u, p, 2)
+	eventually(t, "Bottom Panel", func() bool { return p.styleIndex() == 2 && !p.isBusy() })
+	if p.dockShown() {
+		t.Fatal("Bottom Panel shows the dock's rows")
+	}
+	u.Layout(gtxOf(1100, 720))
+	before := userFiles(t, home)
+	for _, c := range []interface{ Click() }{&p.hide[1], &p.size[0]} {
+		clickLook(u, c)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if p.isBusy() || !reflect.DeepEqual(userFiles(t, home), before) {
+		t.Fatalf("the hidden dock rows wrote: %q, was %q", userFiles(t, home), before)
+	}
+	// The user's own list wins over the system's.
+	_, p, _, _, _ = lookUI(t, true, map[string]string{".config/cosmic/com.system76.CosmicPanel/v1/entries": "[\n    \"Panel\",\n    \"Dock\",\n]"})
+	if !p.dockShown() {
+		t.Fatal("entries with Dock shows no dock")
+	}
+}
+
+// A value cosmic-comp cannot read shows the default, which is what
+// cosmic-comp then uses: the section is not greyed by enabled = yes.
+func TestLookEffectsUnreadableValueShowsDefault(t *testing.T) {
+	_, p, _, _, _ := lookUI(t, true, map[string]string{
+		effectsDir + "/enabled":          "yes",
+		effectsDir + "/open":             "Zoom",
+		effectsDir + "/wobbly_stiffness": "stiff",
+		effectsDir + "/close":            "Burn",
+	})
+	if !p.effectsOn() {
+		t.Fatal("enabled = yes shows the effects off")
+	}
+	if got := p.effectIndex("open", effOpen); got != 0 {
+		t.Fatalf("open = Zoom shows card %d, want the default (0)", got)
+	}
+	if got := p.effectIndex("wobbly_stiffness", effStiffness); got != 1 {
+		t.Fatalf("stiffness = stiff shows card %d, want the default (1)", got)
+	}
+	if got := p.effectIndex("close", effClose); got != 2 {
+		t.Fatalf("close = Burn shows card %d, want Burn (2)", got)
 	}
 }

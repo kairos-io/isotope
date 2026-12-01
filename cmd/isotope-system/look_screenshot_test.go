@@ -17,7 +17,8 @@ import (
 // (a changed panel and a dock size of XL, then Isotope picked),
 // look-effects.png (scrolled to WINDOW EFFECTS, some effects changed),
 // look-effects-off.png (the effects off, at the page's end: their rows
-// faded, the dock's not) and the first
+// faded, the dock's not), look-no-dock.png (a style without a dock: one
+// line instead of the dock's rows) and the first
 // in Italian, i18n-it-look.png. Same harness as
 // native_screenshot_test.go; `go test -tags nox11,novulkan -run
 // TestLookScreenshots ./cmd/isotope-system/ -update` rewrites them.
@@ -49,6 +50,13 @@ func TestLookScreenshots(t *testing.T) {
 		pickStyle(t, u, p, 0)
 		waitQuestion(t, u, "Replace your panel settings?")
 		compare(t, "look-custom-confirm", render(t, u, sz))
+	})
+	t.Run("no-dock", func(t *testing.T) {
+		u, _ := shot(t, map[string]string{ // Bottom Panel's files
+			".config/cosmic/com.system76.CosmicPanel/v1/entries":      "[\"Panel\"]",
+			".config/cosmic/com.system76.CosmicPanel.Panel/v1/anchor": "Bottom",
+		})
+		compare(t, "look-no-dock", render(t, u, sz))
 	})
 	effects := func(t *testing.T, name string, scroll int, user map[string]string) {
 		u, p := shot(t, user)

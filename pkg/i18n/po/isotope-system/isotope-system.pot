@@ -3547,6 +3547,10 @@ msgid "Dock size"
 msgstr ""
 
 #: cmd/isotope-system/page_look.go
+msgid "This style has no dock."
+msgstr ""
+
+#: cmd/isotope-system/page_look.go
 msgid "The apps in the dock and the top panel's options are in COSMIC Settings."
 msgstr ""
 
