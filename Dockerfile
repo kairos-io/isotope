@@ -6947,6 +6947,8 @@ COPY pkg/cosmictheme/ pkg/cosmictheme/
 COPY pkg/cosmiclayout/ pkg/cosmiclayout/
 COPY pkg/cosmicconfig/ pkg/cosmicconfig/
 COPY pkg/i18n/ pkg/i18n/
+# The install batch's state file, which Sengu System reads.
+COPY pkg/flatpak/ pkg/flatpak/
 COPY cmd/sengu-welcome/ cmd/sengu-welcome/
 # The tests read the app list and the shortcut sheets from the rootfs trees.
 COPY rootfs/common/usr/share/sengu/first-run-apps.list rootfs/common/usr/share/sengu/

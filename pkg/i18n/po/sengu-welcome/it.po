@@ -247,6 +247,17 @@ msgid "Failed: %s. Open it later from the Sengu menu (Super+Esc → Welcome)."
 msgstr "Non riuscite: %s. Riaprilo più tardi dal menu di Sengu (Super+Esc → Welcome)."
 
 #: cmd/sengu-welcome/notify.go
+msgid "Your apps are still installing"
+msgstr "Le tue app si stanno ancora installando"
+
+#: cmd/sengu-welcome/notify.go
+#, go-format
+msgid "%d app is still installing. Sengu tells you when it is done."
+msgid_plural "%d apps are still installing. Sengu tells you when they are done."
+msgstr[0] "%d app si sta ancora installando. Sengu ti avvisa quando ha finito."
+msgstr[1] "%d app si stanno ancora installando. Sengu ti avvisa quando hanno finito."
+
+#: cmd/sengu-welcome/notify.go
 msgctxt "verb"
 msgid "Open"
 msgstr "Apri"

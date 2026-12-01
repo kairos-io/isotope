@@ -31,6 +31,14 @@ Click **Continue** to go to the next step. Click **Skip** to leave a step as it 
 
 If you skip the **Apps** step because there is no network, Sengu reminds you at your next login.
 
+The apps install in the background, while you go through the other steps. The **Ready** step shows how many are done. You can click **Finish** before they are done:
+
+- A notification says that the apps are still installing.
+- Another notification tells you when they are done, or which apps did not install.
+- If you open the **Apps** page of Sengu System in the meantime, it shows **Installing your apps…** with the progress. It opens the usual page when the apps are done.
+
+Do not log out until the apps are done: logging out stops the installation. If you do, Sengu reminds you about the apps at your next login.
+
 ## Languages
 
 Sengu System, Sengu Welcome, the installer and the update icon are translated into Italian and Spanish. They use the language of the system, which you choose in the **Language** step. The new language starts at your next login. In every other language they show English.

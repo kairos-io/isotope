@@ -25,6 +25,14 @@ func CompletionNotice(ok, failed []string) (summary, body string) {
 	return i18n.T("Apps did not install"), i18n.Tf("Failed: %s. Open it later from the Sengu menu (Super+Esc → Welcome).", strings.Join(failed, ", "))
 }
 
+// ContinueNotice is the notification for a window that closed while left
+// apps were still installing: its summary and body.
+func ContinueNotice(left int) (summary, body string) {
+	return i18n.T("Your apps are still installing"),
+		i18n.Nf("%d app is still installing. Sengu tells you when it is done.",
+			"%d apps are still installing. Sengu tells you when they are done.", left, left)
+}
+
 // Notify sends a desktop notification with busctl, as the terminal
 // checklist's notify did. The notification daemon may still be starting
 // at login, so it tries up to tries times, wait apart.

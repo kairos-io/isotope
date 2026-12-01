@@ -48,9 +48,15 @@ A running app gets its update when you close it and open it again.
 
 To stop automatic app updates, click **Turn off** next to **Update apps automatically**. You can also use the command `sengu apps auto off`.
 
+## When the page says Installing your apps
+
+Sengu Welcome is still installing the apps that you chose at your first login. The page shows the progress, for example **Installing your apps… (2 of 5)**. When the apps are done, the page opens as usual. You do not need to close Sengu System.
+
+If the page says **Flathub's catalog is not downloaded yet**, open the page again in a minute. Sengu downloads the catalog the first time you open the page.
+
 ## When Flathub is not set up
 
-If the page says **Flathub is not set up for this user**, you cannot install or update apps from this page. The apps that you have still open, and you can remove them. If this does not change after a restart, [report the problem](help.md#report-a-problem).
+If the page says **Flathub is not set up for this user**, you cannot install or update apps from this page. The apps that you have still open, and you can remove them. The page checks again each time you open it. If this does not change after a restart, [report the problem](help.md#report-a-problem).
 
 ## Programs that are not on Flathub
 

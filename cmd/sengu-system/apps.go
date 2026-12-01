@@ -48,6 +48,9 @@ type Apps interface {
 	Auto() bool
 	SetAuto(on bool) error
 	LastRun() (flatpak.LastRun, bool)
+	// WelcomeInstall is a batch Sengu Welcome is still installing (the
+	// apps picked on its Apps page), with its progress.
+	WelcomeInstall() (flatpak.InstallState, bool)
 }
 
 // flatpakApps is Apps over pkg/flatpak.
@@ -97,6 +100,9 @@ func (a flatpakApps) Icon(path string) image.Image {
 func (a flatpakApps) Auto() bool                       { return flatpak.AutoEnabled() }
 func (a flatpakApps) SetAuto(on bool) error            { return flatpak.SetAuto(on) }
 func (a flatpakApps) LastRun() (flatpak.LastRun, bool) { return flatpak.ReadLastRun() }
+func (a flatpakApps) WelcomeInstall() (flatpak.InstallState, bool) {
+	return flatpak.ReadInstall(os.Getenv("XDG_RUNTIME_DIR"))
+}
 
 // decodeIcon reads a PNG icon; nil when it cannot.
 func decodeIcon(path string) image.Image {

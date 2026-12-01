@@ -56,6 +56,12 @@ type Hooks struct {
 	// AppInstalled is called, from a background goroutine, for each app
 	// that installed: main pins a browser to the COSMIC dock.
 	AppInstalled func(id string)
+	// RuntimeDir is the XDG_RUNTIME_DIR, where an install batch keeps its
+	// state for Sengu System. "" keeps none.
+	RuntimeDir string
+	// Notify sends a desktop notification without waiting for it. Nil
+	// sends none.
+	Notify func(summary, body string)
 	// Backup is the backup methods of sengu-updated, for "Restore from a
 	// backup". Nil offers no restore.
 	Backup Backup
@@ -149,6 +155,10 @@ type UI struct {
 
 	// stamped: the stamp is written; closing: the UI asked to close.
 	stamped, closing bool
+	// settleTo is the stamp to write once a batch that was still
+	// installing when the stamp was written has ended without a failure:
+	// the stamp then says apps-pending only because of that batch.
+	settleTo Stamp
 	// confirming: "Skip setup?" is shown over the page.
 	confirming bool
 
@@ -419,9 +429,15 @@ func (u *UI) goBackTo(p PageID) {
 	}
 }
 
-// endStamp is the stamp of a flow that reached its end.
+// endStamp is the stamp of a flow that reached its end. Apps that are
+// still installing make it apps-pending, as skipStamp does: logging out
+// would kill them. SettleStamp writes done when they all install.
 func (u *UI) endStamp() Stamp {
 	if u.appsPending {
+		return StampAppsPending
+	}
+	if u.installing() {
+		u.settle(StampDone)
 		return StampAppsPending
 	}
 	return StampDone
@@ -432,10 +448,45 @@ func (u *UI) endStamp() Stamp {
 // done: Apps was skipped offline, the network check had not answered yet,
 // or a batch is still installing (logging out would kill it).
 func (u *UI) skipStamp() Stamp {
-	if len(u.flow.Pages()) > 1 && (u.appsPending || u.installing() || u.appsChecking()) {
+	if len(u.flow.Pages()) > 1 && (u.appsPending || u.appsChecking()) {
+		return StampAppsPending
+	}
+	if len(u.flow.Pages()) > 1 && u.installing() {
+		u.settle(StampSkipped)
 		return StampAppsPending
 	}
 	return StampSkipped
+}
+
+// settle records s as the stamp for when the running batch installs
+// everything; only for the stamp that is about to be written.
+func (u *UI) settle(s Stamp) {
+	if !u.stamped {
+		u.settleTo = s
+	}
+}
+
+// SettleFinished settles the stamp with the result of a batch that has
+// ended; a batch still running, or none, leaves it.
+func (u *UI) SettleFinished() {
+	if u.installer == nil {
+		return
+	}
+	if _, failed, fin := u.installer.Result(); fin {
+		u.SettleStamp(failed)
+	}
+}
+
+// SettleStamp is a batch that ended after the stamp was written (the
+// window is gone). When it installed everything, the stamp that said
+// apps-pending because of it becomes the one the flow ended with, so the
+// next login sends no reminder. A failure keeps apps-pending.
+func (u *UI) SettleStamp(failed []string) {
+	if u.settleTo == "" || len(failed) > 0 || u.hooks.WriteStamp == nil {
+		return
+	}
+	u.hooks.WriteStamp(u.settleTo)
+	u.settleTo = ""
 }
 
 // appsChecking: the Apps page is still asking whether there is a network.
@@ -475,9 +526,15 @@ func (u *UI) close() {
 	}
 }
 
-// finish ends the flow with stamp s and closes the window.
+// finish ends the flow with stamp s and closes the window. Apps that are
+// still installing go on after it: a notification says so at once, and
+// another one says when they are done (main, CompletionNotice).
 func (u *UI) finish(s Stamp) {
 	u.stamp(s)
+	if u.installing() && u.hooks.Notify != nil {
+		done, total, _ := u.installer.Progress()
+		u.hooks.Notify(ContinueNotice(total - done))
+	}
 	u.close()
 }
 
