@@ -19,6 +19,21 @@ Each command of Sengu has its own help:
 | `sengu glibc help` | How Sengu runs programs built for glibc. |
 | `sengu users help` | The user commands. |
 
+## The terminal
+
+The terminal opens bash with the Sengu prompt. The first line shows the folder, the git branch and the number of changed files. It also shows how long the last command took, when it took 5 seconds or more, and its exit status when it failed. The second line is where you type. The arrow turns red after a command fails. Over SSH and as root, the prompt also shows the user and the computer name.
+
+| To | Do this |
+|---|---|
+| Find a command that you typed before | Type its first letters, then press [[Up]]. |
+| Complete a command, a file or an option | Press [[Tab]]. Upper and lower case do not matter. |
+| List files with details | Type `ll`, or `la` to also show hidden files. |
+| See the time of each command | Type `history`. |
+
+History is kept for 50,000 commands and is shared between terminals. When you type a command that is not installed, the terminal tells you where to get programs on Sengu.
+
+To change these settings, edit `~/.bashrc`, after its first line. To use the plain bash prompt, put `SENGU_PROMPT=0` before that line. To turn off the git status in the prompt, put `SENGU_PROMPT_GIT=0` after it.
+
 ## Find the version
 
 Open Sengu System and choose **About**. The page shows the version of Sengu, the desktop and the image. In a terminal, `sengu` shows the installed version and the latest release.

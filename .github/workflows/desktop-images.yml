@@ -545,6 +545,13 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      # The bash defaults: a new user's ~/.bashrc, and a terminal's bash
+      # loads the prompt, history settings and completion (also the server).
+      - name: Check the bash defaults
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/bash/check-bash-defaults.sh "${DESKTOP}-desktop:dev"
+
       # The SSH agent: gcr-ssh-agent's socket, the prompter, SSH_AUTH_SOCK,
       # and a key added through it to OpenSSH's agent.
       - name: Check the SSH agent

@@ -463,6 +463,10 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      - name: Check the bash defaults
+        shell: bash
+        run: test/bash/check-bash-defaults.sh "${DESKTOP}-desktop:dev"
+
       - name: Check the SSH agent
         shell: bash
         run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"

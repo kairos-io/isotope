@@ -321,6 +321,12 @@ jobs:
       - name: Cursor theme files
         run: test/look/check-cursors.sh
 
+      # Sengu's bash defaults: the prompt in each state, no command from a
+      # folder name, the wiring; the images are checked in desktop-images.yml
+      # and release.yml.
+      - name: Bash defaults
+        run: test/bash/check-bash-defaults.sh --repo
+
       # The session's SSH agent: the hooks, the sessions that source them,
       # the gcr build and the agent removal; the images are checked in
       # desktop-images.yml and release.yml.

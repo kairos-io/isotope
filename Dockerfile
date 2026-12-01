@@ -6741,6 +6741,12 @@ COPY rootfs/common/system/oem/94_sengu_state.yaml /system/oem/94_sengu_state.yam
 COPY rootfs/common/usr/lib/systemd/system/sengu-firewall.service /usr/lib/systemd/system/sengu-firewall.service
 COPY rootfs/common/usr/libexec/sengu-firewall /usr/libexec/sengu-firewall
 COPY rootfs/common/usr/share/sengu/firewall.nft rootfs/common/usr/share/sengu/firewall-default.nft /usr/share/sengu/
+# The bash defaults, as on the desktop: the prompt and the rest
+# (/etc/bash/sengu.sh), readline, and a ~/.bashrc for users who have none.
+COPY rootfs/common/etc/bash/sengu.sh /etc/bash/sengu.sh
+COPY rootfs/common/etc/inputrc /etc/inputrc
+COPY rootfs/common/etc/skel/.bashrc /etc/skel/.bashrc
+COPY rootfs/common/usr/share/user-tmpfiles.d/sengu-bash.conf /usr/share/user-tmpfiles.d/sengu-bash.conf
 COPY rootfs/server/ /
 
 FROM ${DESKTOP}-rootfs AS desktop-rootfs
@@ -6811,6 +6817,24 @@ COPY --from=libxcb /libxcb /
 COPY --from=x11-libs /x11-libs /
 FROM scratch AS gl-server
 FROM gl-${DESKTOP} AS gl
+
+# bash-completion: Tab completion for commands and their options in bash.
+# Hadron removes /usr/share/bash-completion from its base; Hadron's
+# /etc/bash.bashrc loads it again when it is there. Shell scripts only, so
+# nothing to link; the pkg-config and CMake files are build-time only.
+FROM toolchain AS bash-completion
+# renovate: datasource=github-releases depName=scop/bash-completion
+ARG BASH_COMPLETION_VERSION=2.18.0
+WORKDIR /build
+RUN curl --retry-all-errors -fL --retry 5 https://github.com/scop/bash-completion/releases/download/${BASH_COMPLETION_VERSION}/bash-completion-${BASH_COMPLETION_VERSION}.tar.xz -o b.tar.xz && \
+    tar -xf b.tar.xz && cd bash-completion-* && \
+    ./configure --prefix=/usr --sysconfdir=/etc && make -j"$(nproc)" && \
+    make DESTDIR=/bash-completion install && \
+    rm -rf /bash-completion/usr/share/pkgconfig /bash-completion/usr/share/cmake \
+      /bash-completion/usr/lib/pkgconfig /bash-completion/usr/lib/cmake && \
+    install -Dm644 COPYING /bash-completion/usr/share/licenses/bash-completion/COPYING && \
+    test -f /bash-completion/usr/share/bash-completion/bash_completion && \
+    test -f /bash-completion/usr/share/bash-completion/completions/ssh
 
 # sengu-gpu-probe: can Mesa draw on this GPU in hardware? The sessions
 # (/usr/libexec/sengu-gpu-env) and the installer run it before a
@@ -7123,6 +7147,8 @@ COPY --from=flatpak /flatpak /
 # The Secret Service (gnome-keyring, with gcr 3 and p11-kit), on every variant.
 COPY --from=libgcrypt /libgcrypt /
 COPY --from=gnome-keyring /gnome-keyring /
+# Tab completion for bash (Hadron removes it from the base).
+COPY --from=bash-completion /bash-completion /
 # Battery and power profiles on the system bus (UPower, power-profiles-daemon),
 # on every variant: COSMIC's battery applet and Noctalia read the battery only
 # from UPower. polkit, which both ask, comes with every variant's rootfs.
@@ -7379,6 +7405,7 @@ RUN chmod 1777 /tmp; \
     # ships but does not enable. Hadron has no user-tmpfiles file of its own,
     # so enabling it runs only Sengu's. Stop if any of it is missing.
     test -f /usr/share/user-tmpfiles.d/sengu-flatpak.conf && \
+    test -f /usr/share/user-tmpfiles.d/sengu-bash.conf && test -f /etc/bash/sengu.sh && \
     systemctl --global enable systemd-tmpfiles-setup.service && \
     test -L /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service
 
@@ -7536,6 +7563,8 @@ COPY --from=toolchain /usr/lib/libreadline.so* /usr/lib/
 COPY --from=firmware /firmware /
 # Disk health: smartctl and smartd (off) from the hadron-layers layer.
 COPY --from=smartmontools / /
+# Tab completion for bash, as on the desktop.
+COPY --from=bash-completion /bash-completion /
 # Docker, the same static bundle as the desktop (no Distrobox).
 COPY --from=docker /docker /
 COPY --from=server-config / /
@@ -7581,6 +7610,13 @@ RUN systemctl enable sengu-backup.timer sengu-restore-finish.service && \
     test -L /etc/systemd/system/multi-user.target.wants/sengu-restore-finish.service
 # Automatic updates: the daily timer of `sengu update --auto`, which does
 # nothing until `sengu update auto on` turns them on.
+# The user manager makes each user's ~/.bashrc when they have none
+# (/usr/share/user-tmpfiles.d/sengu-bash.conf), as on the desktop, through
+# systemd's user systemd-tmpfiles-setup.service, which Hadron ships but does
+# not enable.
+RUN systemctl --global enable systemd-tmpfiles-setup.service && \
+    test -L /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service && \
+    test -f /usr/share/user-tmpfiles.d/sengu-bash.conf && test -f /etc/bash/sengu.sh
 RUN systemctl enable sengu-autoupdate.timer && \
     test -L /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer
 # Firmware: fwupd and fwupdmgr, the daily LVFS metadata refresh. No
