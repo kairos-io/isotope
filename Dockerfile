@@ -6626,7 +6626,7 @@ COPY rootfs/common/etc/vconsole.conf /etc/vconsole.conf
 COPY rootfs/common/etc/profile.d/sengu-locale.sh /etc/profile.d/sengu-locale.sh
 COPY rootfs/common/etc/kairos/ /etc/kairos/
 COPY rootfs/common/usr/libexec/sengu-grub-theme /usr/libexec/sengu-grub-theme
-COPY rootfs/common/system/oem/09_sengu_grub_theme.yaml rootfs/common/system/oem/10_sengu_grub_env.yaml rootfs/common/system/oem/11_sengu_efi_boot_entry.yaml /system/oem/
+COPY rootfs/common/system/oem/08_sengu_rename.yaml rootfs/common/system/oem/09_sengu_grub_theme.yaml rootfs/common/system/oem/10_sengu_grub_env.yaml rootfs/common/system/oem/11_sengu_efi_boot_entry.yaml /system/oem/
 # The installer, and system extensions.
 COPY rootfs/common/system/oem/90_desktop_installer.yaml rootfs/common/system/oem/93_sengu_extensions.yaml /system/oem/
 COPY rootfs/common/etc/sengu/extensions.conf /etc/sengu/extensions.conf

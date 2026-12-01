@@ -207,7 +207,7 @@ Go unit tests, run with `go test` on `sdk/kcrypt`, `agent/pkg/action`,
   no answer are refused with nothing formatted; `WipeLockedContainer` runs
   `wipefs --all` only on a raw LUKS container.
 
-QEMU with OVMF, no TPM, the released `sengu-sway-v0.0.7-amd64.iso`
+QEMU with OVMF, no TPM, the released `hadron-desktop-sway-v0.0.7-amd64.iso`
 (v0.0.8 and v0.0.9 have no ISO assets). The `kairos` multi-call binary built
 from this branch ran the install from the live ISO (as #63 does, a 0600
 passphrase file in `/run`), and was put into `active.img` and `recovery.img`

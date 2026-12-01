@@ -101,7 +101,7 @@ refused there.
   kairos-io/kairos#4403), GPT partition label `persistent`, LUKS2 subsystem
   `kcrypt:passphrase`. Opened as `/dev/mapper/<kernel name>`, the name kcrypt
   checks.
-- **Marker.** `/etc/sengu/encryption`, written by an initramfs stage
+- **Marker.** `/etc/hadron-desktop/encryption`, written by an initramfs stage
   of the installer's cloud-config at every boot, no secrets:
 
   ```
@@ -148,7 +148,7 @@ so its own check passed. Then:
   (`grep -r` found nothing);
 - the first boot asked for the passphrase on the console, refused a wrong
   one, and came up to the login screen with the right one;
-  `/etc/sengu/encryption` held `mode=passphrase` and `/home` was on
+  `/etc/hadron-desktop/encryption` held `mode=passphrase` and `/home` was on
   `/dev/mapper/vda5`.
 
 ## Recovery key (2026-11-08)

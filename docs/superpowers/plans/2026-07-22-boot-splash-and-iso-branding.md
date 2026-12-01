@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make sengu paint a customized splash continuously from early initramfs through to the ly login, behind a branded live ISO boot menu.
+**Goal:** Make hadron-desktop paint a customized splash continuously from early initramfs through to the ly login, behind a branded live ISO boot menu.
 
 **Architecture:** A vendored C99 splash binary (`splash/main.c`, forked from the upstream splash by way of AIOS) is built in a toolchain stage and installed to `/usr/bin/hadron-splash`, overwriting the base image's stock copy. A new dracut module bakes that same binary into the initramfs so the animation starts before switch-root; the existing rootfs unit continues it before ly. A new `auroraboot/build.sh` stages an `--overlay-iso` directory carrying our own live `grub.cfg` plus the GRUB theme, which is what finally gives us a place to set the quiet kernel cmdline the splash needs.
 
@@ -26,7 +26,7 @@
 
 ### Task 1: Vendored splash source and build stage
 
-Fork the upstream splash into the repo, rebrand it for sengu, and build it in a toolchain stage. Nothing is wired into boot yet — this task ends with a binary in the image that replaces the base image's stock one.
+Fork the upstream splash into the repo, rebrand it for hadron-desktop, and build it in a toolchain stage. Nothing is wired into boot yet — this task ends with a binary in the image that replaces the base image's stock one.
 
 **Files:**
 - Create: `splash/main.c`
@@ -143,7 +143,7 @@ Then confirm no stale branding survives anywhere in the file:
 grep -in "aios" splash/main.c
 ```
 
-Expected: no output. If anything matches (including the file's header comment), rewrite it to describe sengu.
+Expected: no output. If anything matches (including the file's header comment), rewrite it to describe hadron-desktop.
 
 - [ ] **Step 8: Write the failing test**
 
@@ -198,7 +198,7 @@ Insert a new stage immediately after the `toolchain` stage declaration (currentl
 ```dockerfile
 # ---------------------------------------------------------------------------
 # Boot splash. A vendored C99 fork of the upstream hadron splash, rebranded for
-# sengu (Tokyo Night VGA-16 ramp, ANSI-Shadow HADRON wordmark). The
+# hadron-desktop (Tokyo Night VGA-16 ramp, ANSI-Shadow HADRON wordmark). The
 # same binary serves BOTH the initramfs copy (baked in by the 50hadron-splash
 # dracut module) and the booted system's hadron-splash.service, so there is one
 # source of truth for the animation.
@@ -237,11 +237,11 @@ Expected: three `PASS` lines, exit 0.
 Create `splash/README.md`:
 
 ```markdown
-# sengu boot splash
+# hadron-desktop boot splash
 
 A C99 fork of the upstream Kairos hadron splash (by way of
 [AIOS](https://github.com/mudler/AIOS)'s `image/aios-splash`), rebranded for
-sengu.
+hadron-desktop.
 
 Built by the `hadron-splash` stage in the top-level `Dockerfile` and installed
 to `/usr/bin/hadron-splash`, overwriting the base image's stock copy. The same
@@ -372,7 +372,7 @@ Create `rootfs/usr/lib/dracut/modules.d/50hadron-splash/module-setup.sh`:
 
 ```bash
 #!/bin/bash
-# sengu early-boot splash — dracut module.
+# hadron-desktop early-boot splash — dracut module.
 #
 # Paints the animated splash from inside the initramfs (on tty1), so the
 # animation starts at early boot instead of only just before the login prompt.
@@ -628,7 +628,7 @@ Then extend the file's header comment — after the existing paragraph about `de
 ```
 # The subtitle is a build-time placeholder: this file lives in the COMMON rootfs
 # overlay but the subtitle is per-variant, so the Dockerfile substitutes
-# @VARIANT_SUBTITLE@ from /etc/sengu/session after kairos-init. Before
+# @VARIANT_SUBTITLE@ from /etc/hadron-desktop/session after kairos-init. Before
 # that substitution existed the i3 variant's boot menu claimed to be sway.
 ```
 
@@ -642,9 +642,9 @@ In the `kairos` stage of the `Dockerfile`, immediately after the existing `COPY 
 COPY rootfs/etc/vconsole.conf /etc/vconsole.conf
 # Per-variant GRUB theme subtitle. theme.txt ships in the COMMON overlay with an
 # @VARIANT_SUBTITLE@ placeholder; the variant overlay supplies DESKTOP_NAME and
-# DISPLAY_NAME via /etc/sengu/session. Lowercased to match the theme's
+# DISPLAY_NAME via /etc/hadron-desktop/session. Lowercased to match the theme's
 # typographic style ("i3 · xlibre · kairos").
-RUN . /etc/sengu/session && \
+RUN . /etc/hadron-desktop/session && \
     subtitle="$(printf '%s · %s · kairos' "$DESKTOP_NAME" "$DISPLAY_NAME" | tr '[:upper:]' '[:lower:]')" && \
     sed -i "s|@VARIANT_SUBTITLE@|${subtitle}|" /etc/kairos/branding/hadron-theme/theme.txt && \
     grep -q '@VARIANT_SUBTITLE@' /etc/kairos/branding/hadron-theme/theme.txt && exit 1 || true
@@ -672,7 +672,7 @@ git add rootfs/etc/vconsole.conf \
 git commit -m "fix(branding): per-variant GRUB subtitle, add console font
 
 theme.txt lives in the common overlay but hardcoded the sway subtitle, so the
-i3 boot menu claimed to be sway; substitute it from /etc/sengu/session
+i3 boot menu claimed to be sway; substitute it from /etc/hadron-desktop/session
 at build time. Add vconsole.conf with Lat2-Terminus16 for the block and
 box-drawing glyphs the splash and installer draw with."
 ```
@@ -723,13 +723,13 @@ check "theme.txt staged"                "test -f '$DIR/boot/grub2/themes/hadron/
 check "font staged"                     "test -f '$DIR/boot/grub2/themes/hadron/unicode.pf2'"
 check "background staged"               "test -f '$DIR/boot/grub2/themes/hadron/background.tga'"
 check "no unrendered placeholders"      "! grep -q '{{' '$CFG'"
-check "menu is retitled to hadron"      "grep -q 'menuentry \"sengu\"' '$CFG'"
+check "menu is retitled to hadron"      "grep -q 'menuentry \"hadron-desktop\"' '$CFG'"
 check "no stale Kairos titles"          "! grep -q 'menuentry \"Kairos' '$CFG'"
 check "default entry carries install-mode" \
-    "grep -q 'menuentry \"sengu\"' '$CFG' && grep -q 'install-mode' '$CFG'"
+    "grep -q 'menuentry \"hadron-desktop\"' '$CFG' && grep -q 'install-mode' '$CFG'"
 check "quiet cmdline on the default entry" "grep -qF '$QUIET' '$CFG'"
 check "debug entry left verbose" \
-    "awk '/menuentry \"sengu \\(debug\\)\"/,/^}/' '$CFG' | grep -q 'rd.debug' && ! awk '/menuentry \"sengu \\(debug\\)\"/,/^}/' '$CFG' | grep -q 'quiet'"
+    "awk '/menuentry \"hadron-desktop \\(debug\\)\"/,/^}/' '$CFG' | grep -q 'rd.debug' && ! awk '/menuentry \"hadron-desktop \\(debug\\)\"/,/^}/' '$CFG' | grep -q 'quiet'"
 check "theme load is guarded"           "grep -q 'if \[ -f (\$root)/boot/grub2/themes/hadron/theme.txt \]' '$CFG'"
 
 exit "$fail"
@@ -752,16 +752,16 @@ Expected: `FAIL` on every check — the overlay directory does not exist yet.
 Create `auroraboot/live-grub.cfg.tmpl`. This is a snapshot of AuroraBoot's embedded `pkg/constants/grub_live_bios.cfg` with entries retitled and the quiet cmdline added to the normal boot paths.
 
 ```
-# sengu LiveCD GRUB menu — overrides AuroraBoot's hardcoded "Kairos" menu.
+# hadron-desktop LiveCD GRUB menu — overrides AuroraBoot's hardcoded "Kairos" menu.
 #
 # AuroraBoot embeds pkg/constants/grub_live_bios.cfg and writes it to the ISO at
 # /boot/grub2/grub.cfg — but ONLY if that path does not already exist. We ship our
 # own via `--overlay-iso` (auroraboot/build.sh), so AuroraBoot keeps this one and
-# the live boot menu reads "sengu" rather than "Kairos". `--override-name`
+# the live boot menu reads "hadron-desktop" rather than "Kairos". `--override-name`
 # only renames the output .iso file, not the menu.
 #
 # This is a snapshot of upstream grub_live_bios.cfg with three changes:
-#   1. menuentry titles "Kairos*" -> "sengu*"
+#   1. menuentry titles "Kairos*" -> "hadron-desktop*"
 #   2. the Tokyo Night gfxterm theme loaded from the ISO
 #   3. the quiet cmdline added to the normal boot paths (recovery/debug kept verbose)
 # Keep `CDLABEL=COS_LIVE`, the ($root)/boot/kernel + initrd paths, and the
@@ -806,42 +806,42 @@ fi
 
 # Add nomodeset only on x86/amd64-class arches.
 # Template placeholders: {{NOMODESET}} and {{EXTEND_CMDLINE}} are replaced at build time.
-menuentry "sengu" --class os --unrestricted {
+menuentry "hadron-desktop" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=ttyS0 console=tty1 rd.cos.disable vga=795{{NOMODESET}} install-mode selinux=0 $thor_options rd.live.overlay.overlayfs quiet splash loglevel=3 udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false{{EXTEND_CMDLINE}}
     echo Loading initrd...
     initrd ($root)/boot/initrd
 }
 
-menuentry "sengu (manual)" --class os --unrestricted {
+menuentry "hadron-desktop (manual)" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=ttyS0 console=tty1 rd.cos.disable vga=795{{NOMODESET}} selinux=0 $thor_options rd.live.overlay.overlayfs quiet splash loglevel=3 udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false{{EXTEND_CMDLINE}}
     echo Loading initrd...
     initrd ($root)/boot/initrd
 }
 
-menuentry "sengu (interactive install)" --class os --unrestricted {
+menuentry "hadron-desktop (interactive install)" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=ttyS0 console=tty1 rd.cos.disable vga=795{{NOMODESET}} install-mode-interactive selinux=0 $thor_options rd.live.overlay.overlayfs quiet splash loglevel=3 udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false{{EXTEND_CMDLINE}}
     echo Loading initrd...
     initrd ($root)/boot/initrd
 }
 
-menuentry "sengu (remote recovery mode)" --class os --unrestricted {
+menuentry "hadron-desktop (remote recovery mode)" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=ttyS0 console=tty1 rd.cos.disable vga=795{{NOMODESET}} kairos.remote_recovery_mode selinux=0 $thor_options rd.live.overlay.overlayfs{{EXTEND_CMDLINE}}
     echo Loading initrd...
     initrd ($root)/boot/initrd
 }
 
-menuentry "sengu (boot local node from livecd)" --class os --unrestricted {
+menuentry "hadron-desktop (boot local node from livecd)" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=ttyS0 console=tty1 kairos.boot_live_mode vga=795{{NOMODESET}} selinux=0 $thor_options rd.live.overlay.overlayfs quiet splash loglevel=3 udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false{{EXTEND_CMDLINE}}
     echo Loading initrd...
     initrd ($root)/boot/initrd
 }
 
-menuentry "sengu (debug)" --class os --unrestricted {
+menuentry "hadron-desktop (debug)" --class os --unrestricted {
     echo Loading kernel...
     linux ($root)/boot/kernel cdroot root=live:CDLABEL=COS_LIVE rd.live.dir=/ rd.live.squashimg=rootfs.squashfs net.ifnames=1 console=tty0 rd.debug rd.shell rd.cos.disable rd.immucore.debug vga=795{{NOMODESET}} selinux=0 $thor_options rd.live.overlay.overlayfs{{EXTEND_CMDLINE}}
     echo Loading initrd...
@@ -1004,7 +1004,7 @@ tools/vm.sh install
 ```
 
 Expected, in order:
-1. A **themed** GRUB menu — Tokyo Night background, `sengu` entries, no "Kairos" anywhere, and the subtitle matching the variant.
+1. A **themed** GRUB menu — Tokyo Night background, `hadron-desktop` entries, no "Kairos" anywhere, and the subtitle matching the variant.
 2. On selecting the default entry: the animated HADRON splash **with a clean screen** — no udev or systemd status churn over it. This is the payoff from Tasks 1, 2 and 4 together.
 3. The installer taking over tty1.
 
@@ -1025,7 +1025,7 @@ git add auroraboot/ test/boot-ux/check-iso-overlay.sh Makefile
 git commit -m "feat(iso): branded, themed, quiet live boot menu
 
 Stage an --overlay-iso dir with our own live grub.cfg so AuroraBoot keeps it
-instead of writing the default Kairos menu: sengu entries, the Tokyo
+instead of writing the default Kairos menu: hadron-desktop entries, the Tokyo
 Night theme, and the full quiet cmdline on every non-debug entry so the
 initramfs splash paints on a clean screen. Route iso/agent-iso through it."
 ```

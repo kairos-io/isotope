@@ -82,7 +82,7 @@ Found by booting it, and fixed:
 - **Noctalia's polkit agent is off by default.** Privileged requests fell back
   to a terminal prompt or failed. `hadron-noctalia` starts Noctalia with
   `polkit_agent = true` (and the overview backdrop) from
-  `/usr/share/sengu/noctalia-defaults.toml`.
+  `/usr/share/hadron-desktop/noctalia-defaults.toml`.
 - **The first-login welcome could be lost**: hadron-welcome tried once after 3
   seconds; a shell still starting did not own the notification name yet. It
   now retries for 30 seconds.

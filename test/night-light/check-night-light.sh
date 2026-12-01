@@ -94,6 +94,11 @@ rc=0; "$script" bogus 2>/dev/null || rc=$?
 check "an unknown command exits 2" [ "$rc" = 2 ]
 saved garbage
 check "a damaged state file reads as off" [ "$("$script" status)" = off ]
+# Sengu was Hadron Desktop: the setting saved before the rename still counts.
+reset
+mkdir -p "$HOME/.local/state/hadron-desktop" && echo on > "$HOME/.local/state/hadron-desktop/night-light"
+check "the setting from before the rename is kept" [ "$("$script" status)" = on ]
+check "and copied to the new place" [ "$(cat "$state")" = on ]
 
 # --- Sway: wlsunset --------------------------------------------------------
 reset

@@ -24,14 +24,23 @@ runs `sengu-system`. The window that manages the machine is "Sengu
 System", not "Sengu Settings": on COSMIC it sits next to "COSMIC
 Settings", and two "Settings" apps in one launcher are easy to confuse.
 
-Releases push to `ghcr.io/kairos-io/sengu`, and images carry the
-`io.kairos.sengu.*` labels. A system reads its image repository from its own
-`/etc/sengu/release`.
+Sengu was called Hadron Desktop. The old image repository
+`ghcr.io/kairos-community/hadron-desktop` is retired: releases push only to
+`ghcr.io/kairos-io/sengu`, and images carry only the
+`io.kairos.sengu.*` labels. A system installed before the rename (v0.0.12
+or older) still looks for its upgrades in the old repository and finds no new
+tag; it moves over once, by hand:
+`sengu upgrade --image ghcr.io/kairos-io/sengu:<flavor>-<tag>`.
+After that it reads the new repository from its own `/etc/sengu/release`.
 
-These keep a system from the earliest releases working; do not remove them
+These keep such a system working once it has moved; do not remove them
 without a plan for those systems:
 
-- the stamps under `~/.local/state/hadron*` read by sengu-welcome,
+- `label()` in cmd/sengu/policy.go, which still reads the old
+  `io.kairos.hadron-desktop.*` labels of images released before;
+- `rootfs/common/system/oem/08_sengu_rename.yaml` (the installer's settings under
+  `/etc/hadron-desktop`, the updater's state), the stamps under
+  `~/.local/state/hadron*` read by sengu-welcome and sengu-night-light,
   `hadron.unlock` and `hadron.splash.agent` on the kernel command line,
   `themes/hadron` and `hadron/grub2` removed from COS_STATE by
   sengu-grub-theme;

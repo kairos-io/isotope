@@ -3,7 +3,7 @@
 Date: 2026-07-22
 Status: approved, not yet implemented
 
-Bring sengu's boot and install experience up to the standard set by
+Bring hadron-desktop's boot and install experience up to the standard set by
 [AIOS](https://github.com/mudler/AIOS): a customized splash that covers the boot
 from early initramfs through to the login screen, a branded live ISO boot menu,
 and a real installer TUI instead of raw `kairos-agent` log output.
@@ -15,8 +15,8 @@ Today the first-time experience has four visible gaps:
 1. **Nothing renders between GRUB and the login screen.** `hadron-splash` only
    runs late, ordered `Before=ly@tty1.service`. The initramfs, switch-root and
    early boot are a blank or scrolling console.
-2. **The splash is stock upstream.** sengu ships the base image's
-   generic `hadron-splash` unmodified; there is no sengu identity in it.
+2. **The splash is stock upstream.** hadron-desktop ships the base image's
+   generic `hadron-splash` unmodified; there is no hadron-desktop identity in it.
 3. **The live ISO boot menu is unbranded Kairos.** `make iso` invokes AuroraBoot
    with no overlay and no cloud-config, so the very first screen a user sees is
    generic — and there is nowhere to set the live kernel cmdline.
@@ -45,7 +45,7 @@ change.
 ### Vendored splash source
 
 New `splash/` directory holding a C99 fork of the upstream splash (by way of
-AIOS's `image/aios-splash/main.c`), rebranded for sengu:
+AIOS's `image/aios-splash/main.c`), rebranded for hadron-desktop:
 
 - Tokyo Night palette expressed in **VGA-16 colours only** — `4` blue, `12`
   bright blue, `14` cyan, `15` white-hot. The kernel VT is a 16-colour console;
@@ -126,7 +126,7 @@ GRUB (themed)
   → ly login
 ```
 
-The existing rootfs unit and its live-mode guards are unchanged. sengu
+The existing rootfs unit and its live-mode guards are unchanged. hadron-desktop
 keeps `Before=ly@tty1.service` rather than AIOS's `Before=getty.target`, because
 ly owns tty1 here.
 
@@ -148,7 +148,7 @@ Seamlessness depends on three mechanisms stacking:
 `rootfs/etc/kairos/branding/hadron-theme/theme.txt` lives in the *common* overlay
 but hardcodes `"sway · wayland · kairos"`, so the i3 variant's boot menu
 currently claims to be sway. The subtitle becomes build-time substituted from the
-existing `DESKTOP` arg, consistent with the `/etc/sengu/session` values
+existing `DESKTOP` arg, consistent with the `/etc/hadron-desktop/session` values
 the installer already reads.
 
 ### Live ISO menu
@@ -160,7 +160,7 @@ does not already exist**. Shipping our own via `--overlay-iso` therefore makes i
 back off. (`--override-name` only renames the output `.iso` file, not the menu —
 this is why it never appeared to take effect.)
 
-The template retitles every entry to sengu and loads the theme
+The template retitles every entry to hadron-desktop and loads the theme
 best-effort, so a missing asset degrades to the plain text menu rather than
 blocking boot — the same discipline already used in `grubmenu.cfg`:
 

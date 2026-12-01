@@ -34,7 +34,7 @@ The design was checked against:
 
 ## Goals
 
-1. Produce a separate `sengu-agent` ISO; agent control is never
+1. Produce a separate `hadron-desktop-agent` ISO; agent control is never
    enabled implicitly in the ordinary desktop images.
 2. Boot an unprivileged `agent` account automatically into a visible XLibre/i3
    session on the real seat.
@@ -292,9 +292,9 @@ boundary and must be treated as root-equivalent.
 The release produces three independent artifacts:
 
 ```text
-sengu-sway-<version>-amd64.iso
-sengu-i3-<version>-amd64.iso
-sengu-agent-<version>-amd64.iso
+hadron-desktop-sway-<version>-amd64.iso
+hadron-desktop-i3-<version>-amd64.iso
+hadron-desktop-agent-<version>-amd64.iso
 ```
 
 The agent artifact is an additive overlay on the XLibre/i3 image. It contains

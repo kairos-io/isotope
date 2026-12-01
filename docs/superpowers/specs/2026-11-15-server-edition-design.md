@@ -12,10 +12,10 @@ just like a server edition."
    table, the way the agent image is, and AGENTS.md lists what it has and
    lacks.
 2. **One line.** No full/vm split. One ISO and one upgrade image per
-   release: `sengu-server-<tag>-amd64.iso` and `:server-<tag>`. The
+   release: `hadron-desktop-server-<tag>-amd64.iso` and `:server-<tag>`. The
    Makefile and release.yml build it as `GPU=full FIRMWARE=true` only to name
    that line in the existing scheme (`<flavor>-<tag>` is the full line); it
-   has no Mesa. `/etc/sengu/release` says `FLAVOR=server GPU=full`.
+   has no Mesa. `/etc/hadron-desktop/release` says `FLAVOR=server GPU=full`.
 3. **Its own Dockerfile target.** `FROM ${DESKTOP}-default AS default`: the
    four desktops alias `desktop-default` (the old `default` stage, unchanged),
    and `server-default` is a new stage that names no desktop stage. BuildKit

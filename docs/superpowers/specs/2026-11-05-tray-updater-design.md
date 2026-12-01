@@ -40,7 +40,7 @@ to another desktop variant, or (advanced) install any OCI image they name.
 1. **Authorization:** admin only, through polkit. The polkit rule returns YES
    for `admin` and NO for everyone else, so no polkit agent is needed.
 2. **Advanced mode** (typed OCI reference) is on by default. It can be turned
-   off with `advanced=false` in `/etc/sengu/update.conf`.
+   off with `advanced=false` in `/etc/hadron-desktop/update.conf`.
 3. **Switching desktop** is in the main menu, behind a warning that per-user
    desktop settings may not carry over and the login screen may change.
 4. **Downgrade** is allowed. Installing anything other than the latest release
@@ -107,7 +107,7 @@ desktop list only fill it in. `Inspect` then:
 1. Parses the reference: tag or `@sha256:` digest. (Fixes today's `splitRef`,
    which splits a digest reference at the wrong colon.)
 2. Resolves the manifest and the digest, and checks for `linux/amd64`.
-3. Reads the image labels: `io.kairos.sengu.flavor`,
+3. Reads the image labels: `io.kairos.hadron-desktop.flavor`,
    `.version` and `.hadron-version` (new, added by the release). An image
    without them is shown as "not a Sengu image" and can be installed
    only from "Advanced…", after a second confirmation.
@@ -116,7 +116,7 @@ desktop list only fill it in. `Inspect` then:
 
 `Apply` takes the digest that `Inspect` returned, so the system installs the
 exact image the user reviewed. Images from repositories other than
-`ghcr.io/kairos-io/sengu` are accepted only through
+`ghcr.io/kairos-community/hadron-desktop` are accepted only through
 "Advanced…".
 
 ### Per variant
@@ -141,7 +141,7 @@ and get the `polkitd` system user.
 ## Calls made after review (by Claude, not the user)
 
 - **Trusted by name:** a reference the daemon built itself, from
-  `ghcr.io/kairos-io/sengu` and a `<flavor>-<tag>` where the tag
+  `ghcr.io/kairos-community/hadron-desktop` and a `<flavor>-<tag>` where the tag
   is in GitHub's published release list, skips the label check. Releases
   published before the labels existed stay installable. The release list comes
   from GitHub releases, not registry tags, because images are pushed before

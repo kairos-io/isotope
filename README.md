@@ -19,16 +19,23 @@
 
 ---
 
-**Sengu** is a Linux distribution that you install once and then do not
-have to maintain. The system is a single signed image. It updates as a whole,
-and the previous version is always one reboot away. Your apps come from
-Flathub, and your files stay in `/home`.
+**Sengu** is Linux for people who have other hobbies. Install it once. The
+system updates as one signed image, with no package manager to look after.
+The previous version is always one reboot away. Your apps come from Flathub,
+and your files stay in `/home`.
 
-One base, every edition: four desktops, a [server](#server-edition) and an
-[agent appliance](#agent-edition), all built from the same tree. Every package
+Four desktops, a [server](#server-edition) and an
+[agent appliance](#agent-edition) are all built from the same tree. Every package
 is compiled from source on [Hadron](https://github.com/kairos-io/hadron), a
 minimal musl-based Linux, and booted by [Kairos](https://kairos.io). There is
 no package manager to break, and no partial upgrade.
+
+> [!NOTE]
+> Sengu was called **Hadron Desktop** until the rename. A machine installed
+> before it keeps updating: its updater finds the new releases under the old
+> image name, and the first boot of a Sengu release moves its settings to
+> the new names. The command is now `sengu`; `sengu-update`,
+> `sengu-ext` and `sengu-recovery` still work.
 
 ## Pick a desktop
 

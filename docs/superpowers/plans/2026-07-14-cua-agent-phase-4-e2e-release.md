@@ -232,7 +232,7 @@ The certificate SAN includes 127.0.0.1 from Phase 3.
 
 ## Task 10: Publish exactly three release ISOs with evidence
 
-- [ ] Keep the existing Sway/i3 build matrix. Add an `agent` job that runs all agent gates before preparing `sengu-agent-${RELEASE_TAG}-amd64.iso`. Upload nothing from that job until gates pass.
+- [ ] Keep the existing Sway/i3 build matrix. Add an `agent` job that runs all agent gates before preparing `hadron-desktop-agent-${RELEASE_TAG}-amd64.iso`. Upload nothing from that job until gates pass.
 
 - [ ] For every image, generate `.sha256`, SPDX JSON with `anchore/syft:v1.29.0`, and `.build.json`. The manifest contains release tag, Git commit, Hadron base reference/digest, final OCI image ID, ISO SHA-256, desktop flavor, XLibre version where applicable, and for agent Cua revision plus AT-SPI version.
 

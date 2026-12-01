@@ -99,7 +99,7 @@ gets a notification. Nothing is removed.
 
 ### Catalogs
 
-`/etc/sengu/extensions.conf`, one `catalog=URL` per line, searched in
+`/etc/hadron-desktop/extensions.conf`, one `catalog=URL` per line, searched in
 order. The default is our own catalog (below) first, then hadron-layers. The
 daemon passes them as `--catalog` flags, so a system cloud config is never
 edited.
@@ -156,7 +156,7 @@ statically, so sharing the release's libraries is not needed. See
 
 `release.yml` builds desktop extensions from stages of our own Dockerfile,
 against the same toolchain as the release, with `auroraboot sysext`. Then it
-pushes them to `ghcr.io/kairos-io/sengu/sysext/<name>` and
+pushes them to `ghcr.io/kairos-community/hadron-desktop/sysext/<name>` and
 publishes `extensions.json` in the Kairos catalog format to GitHub Pages.
 Because these extensions are built with the release, they share its
 libraries, so they cannot shadow them with other builds. The first ones are fwupd,
