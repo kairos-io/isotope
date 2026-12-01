@@ -31,15 +31,15 @@ repo_mode() {
     check "it makes the Flatpak folder, private" grep -qx 'd %h/.local/share/flatpak 0700 - - -' "$f"
     check "it makes the icon export folder" grep -qx 'd %h/.local/share/flatpak/exports/share/icons/hicolor 0755 - - -' "$f"
     check "it makes the desktop file export folder" grep -qx 'd %h/.local/share/flatpak/exports/share/applications 0755 - - -' "$f"
-    check "desktop-default stops without systemd's user tmpfiles service" sh -c \
-        "grep -q 'test -e /usr/lib/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service' Dockerfile"
+    check "desktop-default enables systemd's user tmpfiles service for every user" sh -c \
+        "grep -q 'test -L /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service' Dockerfile"
 }
 
 image_mode() {
     local img="$1" out
     echo "image $img"
     if docker run --rm --entrypoint sh "$img" -c \
-        "test -f /$conf && test -e /usr/lib/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service" >/dev/null 2>&1; then
+        "test -f /$conf && test -L /etc/systemd/user/basic.target.wants/systemd-tmpfiles-setup.service" >/dev/null 2>&1; then
         pass "the file is installed and the user manager runs tmpfiles at login"
     else
         bad "the file is installed and the user manager runs tmpfiles at login"
