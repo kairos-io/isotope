@@ -6726,6 +6726,9 @@ COPY rootfs/common/usr/lib/systemd/system/sengu-backup.service rootfs/common/usr
 # Automatic updates: the daily timer of `sengu update --auto` (it does
 # nothing until `sengu update auto on`).
 COPY rootfs/common/usr/lib/systemd/system/sengu-autoupdate.service rootfs/common/usr/lib/systemd/system/sengu-autoupdate.timer /usr/lib/systemd/system/
+# The time zone kept across restarts (sengu-timezone.path).
+COPY rootfs/common/usr/lib/systemd/system/sengu-timezone.path rootfs/common/usr/lib/systemd/system/sengu-timezone.service /usr/lib/systemd/system/
+COPY rootfs/common/usr/libexec/sengu-timezone-persist /usr/libexec/sengu-timezone-persist
 # Firmware: the LVFS metadata refresh only on an installed system, daily.
 # The polkit rule (50-sengu-fwupd.rules) comes with the polkit-1 copy above.
 COPY rootfs/common/usr/lib/systemd/system/fwupd-refresh.timer.d/ /usr/lib/systemd/system/fwupd-refresh.timer.d/
@@ -7450,6 +7453,11 @@ RUN systemctl enable sengu-backup.timer sengu-restore-finish.service && \
 # nothing until `sengu update auto on` turns them on.
 RUN systemctl enable sengu-autoupdate.timer && \
     test -L /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer
+# A time zone set after the install (timedatectl, COSMIC Settings) is kept
+# in /oem by sengu-timezone.path; /etc is built again at every boot.
+RUN systemctl enable sengu-timezone.path && \
+    test -L /etc/systemd/system/multi-user.target.wants/sengu-timezone.path && \
+    test -x /usr/libexec/sengu-timezone-persist
 # Printing's users and services. lp runs CUPS's filters and backends, avahi
 # runs avahi-daemon; the base image has the lp group but no lp user. The
 # printing stage was built where lp is another gid, so CUPS's directories get
@@ -7583,6 +7591,11 @@ RUN systemctl enable sengu-backup.timer sengu-restore-finish.service && \
 # nothing until `sengu update auto on` turns them on.
 RUN systemctl enable sengu-autoupdate.timer && \
     test -L /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer
+# A time zone set after the install (timedatectl, COSMIC Settings) is kept
+# in /oem by sengu-timezone.path; /etc is built again at every boot.
+RUN systemctl enable sengu-timezone.path && \
+    test -L /etc/systemd/system/multi-user.target.wants/sengu-timezone.path && \
+    test -x /usr/libexec/sengu-timezone-persist
 # Firmware: fwupd and fwupdmgr, the daily LVFS metadata refresh. No
 # udisks2 here, so no ESP for UEFI capsules: the capsule plugin is off and
 # the other plugins (disks, USB, Thunderbolt, a BMC through Redfish) work.

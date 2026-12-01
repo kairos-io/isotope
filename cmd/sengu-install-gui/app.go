@@ -474,6 +474,21 @@ func (u *UI) needsRelaunch() bool {
 	return k.Layout != u.runLayout || k.Variant != u.runVariant
 }
 
+// exactZone is the index of the zone the text names, ignoring case and
+// with spaces for underscores ("europe/rome", "America/New York"), or -1.
+func (u *UI) exactZone(text string) int {
+	t := strings.TrimSpace(text)
+	if t == "" {
+		return -1
+	}
+	for i, z := range u.w.Zones {
+		if strings.EqualFold(z, t) || strings.EqualFold(strings.ReplaceAll(z, "_", " "), t) {
+			return i
+		}
+	}
+	return -1
+}
+
 func (u *UI) pickZone(i int) {
 	u.tzSel = i
 	u.tzField.Editor.SetText(u.w.Zones[i])
@@ -489,8 +504,14 @@ func (u *UI) nextKeyboard() {
 	}
 	if u.tzSel < 0 || u.tzField.Editor.Text() != u.w.Zones[u.tzSel] {
 		// The field takes a zone from the list; Enter picks the first
-		// match, so a typed city is one key away.
-		if len(u.tzShown) == 1 || (len(u.tzShown) > 0 && u.tzField.Editor.Text() != "") {
+		// match, so a typed city is one key away. Filter again from the
+		// field as it is now: the last keys and Enter, or a click on
+		// Continue, can come in one frame, before the frame handler
+		// filtered, and the old list starts with UTC.
+		u.filterZones()
+		if i := u.exactZone(u.tzField.Editor.Text()); i >= 0 {
+			u.pickZone(i)
+		} else if len(u.tzShown) == 1 || (len(u.tzShown) > 0 && u.tzField.Editor.Text() != "") {
 			u.pickZone(u.tzShown[0])
 		} else {
 			u.tzField.Err = i18n.T("Pick a time zone from the list.")

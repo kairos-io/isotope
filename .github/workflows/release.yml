@@ -463,6 +463,10 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      - name: Check the time zone persistence
+        shell: bash
+        run: test/timezone/check-timezone.sh "${DESKTOP}-desktop:dev"
+
       - name: Check the SSH agent
         shell: bash
         run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
@@ -1109,6 +1113,10 @@ jobs:
       - name: Check automatic updates are off
         shell: bash
         run: test/update/check-autoupdate.sh "$AGENT_IMAGE"
+
+      - name: Check the time zone persistence
+        shell: bash
+        run: test/timezone/check-timezone.sh "$AGENT_IMAGE"
 
       - name: Check there is no SSH agent
         shell: bash

@@ -321,6 +321,11 @@ jobs:
       - name: Cursor theme files
         run: test/look/check-cursors.sh
 
+      # The time zone kept across restarts: the persist script against a
+      # fake root in each case, the units and the Dockerfile wiring.
+      - name: Time zone files
+        run: test/timezone/check-timezone.sh --repo
+
       # The session's SSH agent: the hooks, the sessions that source them,
       # the gcr build and the agent removal; the images are checked in
       # desktop-images.yml and release.yml.

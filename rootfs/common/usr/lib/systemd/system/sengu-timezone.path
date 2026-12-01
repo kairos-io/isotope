@@ -1,0 +1,18 @@
+[Unit]
+Description=Keep the time zone across restarts
+Documentation=https://github.com/kairos-io/sengu
+# systemd-timedated (COSMIC Settings, timedatectl) replaces the /etc/localtime
+# link; Kairos builds /etc again at every boot. sengu-timezone.service writes
+# the zone to /oem. Never on the live media, during an install or on the
+# Trusted Boot medium: the firewall's markers, and the live desktop's own.
+ConditionPathExists=!/run/cos/live_mode
+ConditionPathExists=!/run/cos/install_mode
+ConditionPathExists=!/run/cos/uki_install_mode
+ConditionPathExists=!/run/sengu/live-desktop
+
+[Path]
+PathChanged=/etc/localtime
+Unit=sengu-timezone.service
+
+[Install]
+WantedBy=multi-user.target

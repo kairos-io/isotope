@@ -66,7 +66,7 @@ The live desktop does not lock the screen, does not install updates and does not
 The installer has these steps. Click **Continue** to go to the next step. Nothing is written to the disk before the last step.
 
 1. **Introduction.** The installer tells you what Sengu is.
-2. **Keyboard and time zone.** Choose your keyboard layout and your time zone. If you chose a keyboard on the live desktop, the installer asks only for the time zone.
+2. **Keyboard and time zone.** Choose your keyboard layout and your time zone. If you chose a keyboard on the live desktop, the installer asks only for the time zone. Type a city and press [[Enter]], or click the map. To change the time zone later, use COSMIC Settings or `timedatectl set-timezone`. Sengu keeps the new time zone after a restart.
 3. **Account.** Type a computer name, your user name and your password. This account is the administrator of the computer. Optional: type your GitHub user name to let your SSH keys from GitHub log in.
 4. **Disk.** Choose the disk for Sengu. The installer shows what is on each disk now.
 5. **Encryption.** Choose if Sengu encrypts your files. See [Encrypt the disk](#encrypt-the-disk).
