@@ -318,7 +318,8 @@ func (s *Suite) checkFilesRoundTrip(ctx context.Context, sess *mcp.ClientSession
 		return failTransport(name, "patch call failed")
 	}
 	if pt.Code != "" || pt.ReplacementsApplied < 1 {
-		return failAssert(name, "patch did not apply the replacement")
+		return failAssert(name, fmt.Sprintf("patch did not apply the replacement (code %q, %d applied: %s)",
+			pt.Code, pt.ReplacementsApplied, pt.Message))
 	}
 	return pass(name, "write, read, search, and patch all succeeded under the agent e2e dir")
 }
