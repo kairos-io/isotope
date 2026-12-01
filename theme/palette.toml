@@ -1,13 +1,13 @@
-# The Isotope palette: one source for the colours of every desktop variant.
+# The Sengu palette: one source for the colours of every desktop variant.
 #
 # Edit a value here, then run `python3 tools/gen-theme.py` to rewrite the
 # configs that use it. CI runs `python3 tools/gen-theme.py --check`, which
 # fails when a config drifts from this file or a contrast floor is broken.
 #
 # The colours follow the Kairos design system (github.com/kairos-io/design)
-# for roles and contrast, with Isotope's own neutrals: a warm graphite.
+# for roles and contrast, with Sengu's own neutrals: a warm graphite.
 # Brand and theme are separate: the brand roles (Autunite yellow) colour what
-# names Isotope (the mark, splash, GRUB); the theme roles
+# names Sengu (the mark, splash, GRUB); the theme roles
 # ("Carbon", a warm ivory accent) colour what you use for hours. Kairos orange
 # stays as the family tie. Night is what the
 # splash, GRUB, ly, sway and i3 use. Day is for Noctalia's light mode (and

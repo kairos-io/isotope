@@ -2,12 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The desktop ISOs boot a live desktop by default. The welcome window offers "Install Isotope" or "Try it out". The installer runs as a window. Three entries stay in the menu: "Install Isotope" (cage), the text installer, and safe graphics.
+**Goal:** The desktop ISOs boot a live desktop by default. The welcome window offers "Install Sengu" or "Try it out". The installer runs as a window. Three entries stay in the menu: "Install Sengu" (cage), the text installer, and safe graphics.
 
 **Architecture:**
-- **Boot.** A new GRUB entry for the live desktop passes `isotope.live`. An initramfs cloud-config stage then either hands over to the unattended installer, when the ISO carries an install config, or does three things: writes the marker `/run/isotope/live-desktop`, creates the `live` user, and sets automatic login for ly or greetd.
-- **Session.** Everything Isotope starts reads the marker. Isotope Welcome shows the live page, and the installed-system pieces (the tray, the lock, backup) do not start.
-- **Install.** `isotope-live-install` runs `isotope-install-gui --window` as root on the user's display.
+- **Boot.** A new GRUB entry for the live desktop passes `sengu.live`. An initramfs cloud-config stage then either hands over to the unattended installer, when the ISO carries an install config, or does three things: writes the marker `/run/sengu/live-desktop`, creates the `live` user, and sets automatic login for ly or greetd.
+- **Session.** Everything Sengu starts reads the marker. Sengu Welcome shows the live page, and the installed-system pieces (the tray, the lock, backup) do not start.
+- **Install.** `sengu-live-install` runs `sengu-install-gui --window` as root on the user's display.
 
 **Tech Stack:** GRUB template, yip cloud-config stages, POSIX sh, systemd, ly 1.4.1, greetd, Go (`welcome/`, `install-gui/`, `install-ui/core`, `update/`, `system/`) over `guikit/`, Dockerfile.
 
@@ -20,22 +20,22 @@
 - **Install config wins.** An ISO that carries an install config installs unattended from the default entry, exactly as today.
 - **Language carries over.** The language from the live welcome reaches the installed system through `install-ui/core`. The first-login Welcome then skips its Language page.
 - **No lock on live.** Screen and suspend locking are off on live. Idle blanking stays.
-- **One look.** guikit everywhere: Isotope's palette and fonts, and `guikit.TitleBar` on COSMIC. Copy is in Simplified Technical English. Screenshot tests cover the live welcome and the installer in window mode.
-- **The marker.** It is `/run/isotope/live-desktop`. Nothing reads `/proc/cmdline` after the initramfs stage.
-- **Names.** "Isotope", `isotope-*`, the user `live` with the display name "Isotope Live". Never "Hadron" for an Isotope feature.
+- **One look.** guikit everywhere: Sengu's palette and fonts, and `guikit.TitleBar` on COSMIC. Copy is in Simplified Technical English. Screenshot tests cover the live welcome and the installer in window mode.
+- **The marker.** It is `/run/sengu/live-desktop`. Nothing reads `/proc/cmdline` after the initramfs stage.
+- **Names.** "Sengu", `sengu-*`, the user `live` with the display name "Sengu Live". Never "Hadron" for a Sengu feature.
 - **Disk.** `df -h /` must show at least 10 GB before any build. Never prune docker. Never build a whole image locally.
 - **Commits.** `git -c user.name="Ettore Di Giacinto" -c user.email=mudler@kairos.io commit -s`, with a conventional subject, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never bare `git stash`.
 - **Tests.**
   - `update/` and `install-ui/`: `go vet ./... && go test -race ./...`.
-  - `welcome/`, `system/` and `install-gui/`: in a container: `docker run --rm -v "$PWD:/src" -v isotope-gocache:/root/.cache/go-build -w /src/<module> golang:1.25-alpine sh -c 'apk add -q gcc musl-dev pkgconf wayland-dev libxkbcommon-dev mesa-dev vulkan-headers libx11-dev libxcursor-dev libxfixes-dev && CGO_ENABLED=1 go vet -tags nox11,novulkan ./... && CGO_ENABLED=1 go test -tags nox11,novulkan ./...'` (SYSTEST below).
+  - `welcome/`, `system/` and `install-gui/`: in a container: `docker run --rm -v "$PWD:/src" -v sengu-gocache:/root/.cache/go-build -w /src/<module> golang:1.25-alpine sh -c 'apk add -q gcc musl-dev pkgconf wayland-dev libxkbcommon-dev mesa-dev vulkan-headers libx11-dev libxcursor-dev libxfixes-dev && CGO_ENABLED=1 go vet -tags nox11,novulkan ./... && CGO_ENABLED=1 go test -tags nox11,novulkan ./...'` (SYSTEST below).
   - shellcheck and gofmt clean.
 
 ## Review Focus
 
 1. **An ISO with a `users:` or `install:` config, booted on the default entry.** It must install unattended, with no live desktop and no `live` user. Pinned in Task 2: `test/live/test-live-stage.sh` case `install-config`.
 2. **The installed system after an install from the live session.** It has no `live` user, no automatic login, no live launcher, and screen locking is on. Pinned in Task 2 and Task 3: image checks that none of these files are in the image, plus a case that runs the stage without the marker.
-3. **i3 (X11).** "Install Isotope" from the i3 live session must open the installer. The installer's i3 build has X11, and the helper passes `DISPLAY`. Pinned in Task 7: `install-gui-i3` built with X11, and `test/live/check-live.sh` checks the binary's NEEDED libX11 on the i3 image.
-4. **A second click on "Install Isotope" while the installer runs.** It must not start a second install. Pinned in Task 8: `test/live/test-live-install.sh` case `second-launch`.
+3. **i3 (X11).** "Install Sengu" from the i3 live session must open the installer. The installer's i3 build has X11, and the helper passes `DISPLAY`. Pinned in Task 7: `install-gui-i3` built with X11, and `test/live/check-live.sh` checks the binary's NEEDED libX11 on the i3 image.
+4. **A second click on "Install Sengu" while the installer runs.** It must not start a second install. Pinned in Task 8: `test/live/test-live-install.sh` case `second-launch`.
 5. **The live welcome after the user picks a keyboard layout.** The installer must start with that layout and skip its keyboard step. Pinned in Task 5 and Task 7: `TestLiveSessionChoicesReachInstaller` and `TestWindowModeSkipsKeyboardWhenSet`.
 
 ---
@@ -45,17 +45,17 @@
 | File | Responsibility |
 |---|---|
 | `auroraboot/live-grub.cfg.tmpl`, `auroraboot/live-grub-desktop.cfg.tmpl` (new), `auroraboot/build.sh` | menu entries; the desktop ISOs use the new template |
-| `rootfs/system/oem/89_isotope_live.yaml` (new), `rootfs/usr/libexec/isotope-live-boot` (new) | the initramfs decision: hand over to the unattended installer, or set up the live desktop (marker, user, automatic login) |
+| `rootfs/system/oem/89_sengu_live.yaml` (new), `rootfs/usr/libexec/sengu-live-boot` (new) | the initramfs decision: hand over to the unattended installer, or set up the live desktop (marker, user, automatic login) |
 | `rootfs/etc/systemd/system/ly@.service.d/10-conditions.conf`, `rootfs-cosmic/etc/systemd/system/cosmic-greeter.service.d/10-conditions.conf`, both `91_desktop_session.yaml` | the login-screen gate and the twin live stage |
-| `rootfs/usr/bin/isotope-not-live` (new) | `exec`s its arguments unless the marker exists; used for the lock and the tray lines |
-| sway, i3, niri configs; COSMIC autostart files | wrap the lock and tray lines with `isotope-not-live`; Welcome's `--login` picks the live page by itself |
+| `rootfs/usr/bin/sengu-not-live` (new) | `exec`s its arguments unless the marker exists; used for the lock and the tray lines |
+| sway, i3, niri configs; COSMIC autostart files | wrap the lock and tray lines with `sengu-not-live`; Welcome's `--login` picks the live page by itself |
 | `welcome/page_live.go` (new), `welcome/main.go`, `welcome/flow.go` | the live flow |
 | `install-ui/core/config.go`, `wizard.go` | the locale in the cloud-config |
 | `install-gui/main.go`, `app.go` | `--window` mode |
 | Dockerfile `install-gui-build` | the X11 build for i3 |
-| `rootfs/usr/bin/isotope-live-install` (new), `rootfs/usr/libexec/isotope-live-install-run` (new), `/usr/share/applications/isotope-install.desktop` | the launcher |
+| `rootfs/usr/bin/sengu-live-install` (new), `rootfs/usr/libexec/sengu-live-install-run` (new), `/usr/share/applications/sengu-install.desktop` | the launcher |
 | `system/` | live notices on the install-only pages |
-| `rootfs/usr/bin/isotope-menu` | "Install Isotope" first on live |
+| `rootfs/usr/bin/sengu-menu` | "Install Sengu" first on live |
 | `test/live/*.sh` (new), CI workflows | the checks |
 | `AGENTS.md`, `README.md` | docs |
 
@@ -66,37 +66,37 @@
 **Files:** `auroraboot/live-grub-desktop.cfg.tmpl` (new, a copy of the current template with the changes below), `auroraboot/build.sh` (pick the template by flavor: desktop variants get the new one; server and agent keep `live-grub.cfg.tmpl`), `test/live/check-grub.sh` (new, run in CI with the other static checks in `ci.yml`).
 
 - [ ] **Step 1:** Write `check-grub.sh`. It renders both templates the way `build.sh` does (factor the render into a function `build.sh` and the test share), then asserts:
-  - **Desktop menu, first entry:** "Isotope", `--id isotope-live`, has `isotope.live`, and has no `install-mode`. It is the `default`.
-  - **"Isotope (safe graphics)":** has `isotope.live` and `{{NOMODESET}}` rendered.
-  - **"Install Isotope", "Install Isotope (text)" and "Install Isotope (safe graphics)":** each carries today's cmdline of its old entry (`install-mode-interactive`, and `isotope.installer=text` on the text one).
+  - **Desktop menu, first entry:** "Sengu", `--id sengu-live`, has `sengu.live`, and has no `install-mode`. It is the `default`.
+  - **"Sengu (safe graphics)":** has `sengu.live` and `{{NOMODESET}}` rendered.
+  - **"Install Sengu", "Install Sengu (text)" and "Install Sengu (safe graphics)":** each carries today's cmdline of its old entry (`install-mode-interactive`, and `sengu.installer=text` on the text one).
   - **"boot local node", "boot details" and "debug":** byte-equal to today's.
   - **Server and agent:** the render output equals today's.
 - [ ] **Step 2:** Run it. It FAILS.
-- [ ] **Step 3:** Write the template and the `build.sh` switch. Find where `build.sh` knows the flavor (`FLAVOR` or the image label). Set `set default="isotope-live"`.
+- [ ] **Step 3:** Write the template and the `build.sh` switch. Find where `build.sh` knows the flavor (`FLAVOR` or the image label). Set `set default="sengu-live"`.
 - [ ] **Step 4:** Run it. It PASSES. shellcheck is clean.
 - [ ] **Step 5:** Commit `feat(iso): a live desktop entry first in the desktop ISOs' menu`.
 
 ### Task 2: The live boot stage
 
-**Files:** `rootfs/usr/libexec/isotope-live-boot` (new, POSIX sh), `rootfs/system/oem/89_isotope_live.yaml` (new), `test/live/test-live-stage.sh` (new, runs the script in `alpine:3` against a temp root, like `test/nvidia/test-isotope-nvidia.sh`), CI wiring.
+**Files:** `rootfs/usr/libexec/sengu-live-boot` (new, POSIX sh), `rootfs/system/oem/89_sengu_live.yaml` (new), `test/live/test-live-stage.sh` (new, runs the script in `alpine:3` against a temp root, like `test/nvidia/test-sengu-nvidia.sh`), CI wiring.
 
 **Interfaces:**
-- `isotope-live-boot` uses these overridable paths:
-  - `ISOTOPE_LIVE_ROOT` (default `/`);
-  - `ISOTOPE_LIVE_CMDLINE` (default `/proc/cmdline`);
-  - `ISOTOPE_LIVE_OEM` (default `/oem`).
-- It acts only when the cmdline has `isotope.live` and `run/cos/live_mode` exists. Then:
+- `sengu-live-boot` uses these overridable paths:
+  - `SENGU_LIVE_ROOT` (default `/`);
+  - `SENGU_LIVE_CMDLINE` (default `/proc/cmdline`);
+  - `SENGU_LIVE_OEM` (default `/oem`).
+- It acts only when the cmdline has `sengu.live` and `run/cos/live_mode` exists. Then:
   - **Install config present.** If `oem/` has an install config, found the same way `install-ui/core` finds one (port its predicate: a `users:` or `install:` block in any `*.yaml`), it writes `run/cos/install_mode` and exits 0. No marker and no user.
   - **Otherwise** it does four things:
-    - writes `run/isotope/live-desktop`;
-    - creates the user `live` (display name "Isotope Live", groups `admin video`, home `/home/live`, no password);
-    - writes the ly autologin keys into `etc/ly/config.ini` (`auto_login_user = live`, `auto_login_session` = the session from `/etc/isotope/session`'s session file name, `auto_login_service = ly-autologin`);
+    - writes `run/sengu/live-desktop`;
+    - creates the user `live` (display name "Sengu Live", groups `admin video`, home `/home/live`, no password);
+    - writes the ly autologin keys into `etc/ly/config.ini` (`auto_login_user = live`, `auto_login_session` = the session from `/etc/sengu/session`'s session file name, `auto_login_service = ly-autologin`);
     - writes the greetd `[initial_session]` block (`command = "start-cosmic"`, `user = "live"`) into `etc/greetd/cosmic-greeter.toml`, only when that file exists.
-- `89_isotope_live.yaml` runs `isotope-live-boot` in the `initramfs` stage. It runs after kairos-init's accounting stage, which creates `kairos` with UID 1000, and before the installer overrides in `90_desktop_installer.yaml`, so the `install_mode` it writes is seen there.
+- `89_sengu_live.yaml` runs `sengu-live-boot` in the `initramfs` stage. It runs after kairos-init's accounting stage, which creates `kairos` with UID 1000, and before the installer overrides in `90_desktop_installer.yaml`, so the `install_mode` it writes is seen there.
 
 - [ ] **Step 1:** Write `test-live-stage.sh` with these cases:
-  - `not-live`: no `isotope.live`. Nothing is written.
-  - `live`: the marker is written. `live` is in `etc/passwd` with "Isotope Live", in `admin`, with a UID that is not 1000. ly's config has the three keys. greetd's file has `[initial_session]` when present.
+  - `not-live`: no `sengu.live`. Nothing is written.
+  - `live`: the marker is written. `live` is in `etc/passwd` with "Sengu Live", in `admin`, with a UID that is not 1000. ly's config has the three keys. greetd's file has `[initial_session]` when present.
   - `install-config`: an `oem/99_install.yaml` with `install:`. Then `run/cos/install_mode` exists, there is no marker and no `live` user.
   - `idempotent`: a second run changes nothing.
   - `image-clean`: the repo's `rootfs*/etc/ly/config.ini` and `cosmic-greeter.toml` have no `auto_login_user = live` and no `initial_session`.
@@ -110,31 +110,31 @@
 **Files:**
 - the ly and cosmic-greeter `10-conditions.conf`;
 - `rootfs/system/oem/91_desktop_session.yaml` and `rootfs-cosmic/system/oem/91_desktop_session.yaml`;
-- `rootfs/usr/bin/isotope-not-live` (new);
+- `rootfs/usr/bin/sengu-not-live` (new);
 - `rootfs-sway/etc/sway/config` (`swayidle` line 73, tray line 80);
 - `rootfs-i3/etc/i3/config.d/10-screen-lock.conf` and `30-update-tray.conf`;
 - `rootfs-niri/etc/niri/config.kdl` (its lock or idle lines, and the tray if started);
-- `rootfs-cosmic/etc/xdg/autostart/isotope-update-tray.desktop`, and COSMIC's idle lock (find where cosmic-idle or the screen lock is configured; add a live-time config write if needed);
-- the backup timer (a `ConditionPathExists=!/run/isotope/live-desktop` drop-in on `isotope-backup.timer`);
+- `rootfs-cosmic/etc/xdg/autostart/sengu-update-tray.desktop`, and COSMIC's idle lock (find where cosmic-idle or the screen lock is configured; add a live-time config write if needed);
+- the backup timer (a `ConditionPathExists=!/run/sengu/live-desktop` drop-in on `sengu-backup.timer`);
 - `test/live/check-live.sh` (new image check, wired into `desktop-images.yml` and `release.yml` next to `check-boot-units.sh`).
 
 - [ ] **Step 1:** Write `check-live.sh IMAGE`, with these checks:
   - **ly and cosmic-greeter units:** their conditions are `!/run/cos/install_mode` and `!/run/cos/install_mode_interactive`, and no longer `!live_mode`.
-  - **Twin stages:** both `91_desktop_session.yaml` files have one, guarded by `-f /run/isotope/live-desktop`, that starts the login screen.
-  - **`isotope-not-live`:** runs its arguments without the marker, and exits 0 without running them with the marker. Test this in the image with a temp marker path through `ISOTOPE_LIVE_MARKER`.
-  - **Lock and tray lines:** every lock or tray start line in the four variants' configs goes through `isotope-not-live`. Grep the files in the image.
+  - **Twin stages:** both `91_desktop_session.yaml` files have one, guarded by `-f /run/sengu/live-desktop`, that starts the login screen.
+  - **`sengu-not-live`:** runs its arguments without the marker, and exits 0 without running them with the marker. Test this in the image with a temp marker path through `SENGU_LIVE_MARKER`.
+  - **Lock and tray lines:** every lock or tray start line in the four variants' configs goes through `sengu-not-live`. Grep the files in the image.
   - **Backup timer:** has the live condition.
-  - **Image clean:** no `live` user, no autologin value, no `isotope-install.desktop` unhidden.
+  - **Image clean:** no `live` user, no autologin value, no `sengu-install.desktop` unhidden.
 - [ ] **Step 2:** Run it against a test image built from a temporary stage (Hadron base plus `rootfs*/` files). If that is too heavy, run it in CI only, and grep the repo's files locally. It FAILS.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** It PASSES. shellcheck is clean. `test/boot-ux/check-boot-units.sh` still passes its static parts (it checks ly's gate today: update that check to the new conditions).
 - [ ] **Step 5:** Commit `feat(live): login screens start on the live desktop; no lock, tray or backup there`.
 
-### Task 4: Isotope System on live
+### Task 4: Sengu System on live
 
 **Files:** `system/` (a `live bool` from the marker in `Hooks`), and the pages Updates, Desktop & image, Backup, Security and Users.
 
-- [ ] **Step 1:** Write `TestLivePagesSayInstallFirst`. With `live=true`, each of the five pages draws "Not available on the live system. Install Isotope first." plus an "Install Isotope" button that runs `isotope-live-install`. Network, Bluetooth, Disks and About are unchanged.
+- [ ] **Step 1:** Write `TestLivePagesSayInstallFirst`. With `live=true`, each of the five pages draws "Not available on the live system. Install Sengu first." plus an "Install Sengu" button that runs `sengu-live-install`. Network, Bluetooth, Disks and About are unchanged.
 - [ ] **Step 2:** SYSTEST FAILS.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** It PASSES.
@@ -146,22 +146,22 @@
 
 **Interfaces:**
 - `PageLive PageID = "live"`; `func NewLiveFlow() *Flow` (pages: `[PageLive]`).
-- `isotope-welcome --login` and a bare `isotope-welcome`: when the marker exists, open the live flow and write no stamp.
-- `isotope welcome live` opens it directly.
-- The live page writes the session choices to `$XDG_RUNTIME_DIR/isotope/live-choices.json`: `{"lang":"de_DE.UTF-8","layout":"de","variant":""}`. Task 7 reads it.
+- `sengu-welcome --login` and a bare `sengu-welcome`: when the marker exists, open the live flow and write no stamp.
+- `sengu welcome live` opens it directly.
+- The live page writes the session choices to `$XDG_RUNTIME_DIR/sengu/live-choices.json`: `{"lang":"de_DE.UTF-8","layout":"de","variant":""}`. Task 7 reads it.
 
 The page follows the spec's sketch in section 4:
-- the title "Welcome to Isotope" with `VERSION` and the variant from `/etc/isotope/release`;
-- two cards, "Install Isotope" and "Try it out";
+- the title "Welcome to Sengu" with `VERSION` and the variant from `/etc/sengu/release`;
+- two cards, "Install Sengu" and "Try it out";
 - the help line;
 - the "changes are lost" line;
 - the Language and Keyboard choosers, reusing the Language page's widgets and their data sources.
 
-The help line comes from the first three rows of `/usr/share/isotope/shortcuts.txt` for the Wi-Fi, apps and help keys. If a key is missing, its item is dropped, never invented.
+The help line comes from the first three rows of `/usr/share/sengu/shortcuts.txt` for the Wi-Fi, apps and help keys. If a key is missing, its item is dropped, never invented.
 
 - [ ] **Step 1:** Write these tests:
   - `TestLoginOnLiveOpensLiveFlow`: the marker is set, and the stamp is untouched.
-  - `TestLivePageInstallRunsInstaller`: the Install card runs `isotope-live-install` through the existing `run` hook, and the window closes.
+  - `TestLivePageInstallRunsInstaller`: the Install card runs `sengu-live-install` through the existing `run` hook, and the window closes.
   - `TestLivePageTryCloses`.
   - `TestLiveSessionChoicesReachInstaller`: picking a layout writes the JSON and calls the session keymap hook.
   - `TestLiveHelpLineFromShortcuts`: a fixture `shortcuts.txt` with one missing key.
@@ -181,7 +181,7 @@ The help line comes from the first three rows of `/usr/share/isotope/shortcuts.t
 
 **Files:** `install-ui/core/config.go` (`writeLocaleStage`, `Choice`), `install-ui/core/wizard.go`, `welcome/page_language.go` (skip when set).
 
-**Interfaces:** `Choice.Locale string` (for example `de_DE.UTF-8`). When it is set, the cloud-config's locale stage also writes `/etc/locale.conf` (`LANG=…`) and the content of `/oem/91_isotope_locale.yaml`, the same file Isotope Welcome's `SetLocale` writes. Read that code in `update/`, or wherever the daemon implements it, and produce identical output.
+**Interfaces:** `Choice.Locale string` (for example `de_DE.UTF-8`). When it is set, the cloud-config's locale stage also writes `/etc/locale.conf` (`LANG=…`) and the content of `/oem/91_sengu_locale.yaml`, the same file Sengu Welcome's `SetLocale` writes. Read that code in `update/`, or wherever the daemon implements it, and produce identical output.
 
 - [ ] **Step 1:** Write these tests:
   - `TestLocaleInCloudConfig`: the locale stage and `locale.conf` appear only when `Locale` is set.
@@ -197,13 +197,13 @@ The help line comes from the first three rows of `/usr/share/isotope/shortcuts.t
 **Files:** `install-gui/main.go` (the `--window` flag), `install-gui/app.go` (skip steps), `install-gui/screenshot_test.go`, and the Dockerfile `install-gui-build` stage. Build twice, like `welcome-build`: `-tags nox11,novulkan` and an X11 build. `install-gui-${DESKTOP}` picks one, and i3 gets X11. Also `test/live/check-live.sh`.
 
 **Interfaces:**
-- `isotope-install-gui --window [--choices FILE]`:
-  - The window is decorated, not fullscreen, and has the app ID `isotope-install`.
+- `sengu-install-gui --window [--choices FILE]`:
+  - The window is decorated, not fullscreen, and has the app ID `sengu-install`.
   - It is sized with Welcome's `WindowSize` logic. Move that function to `guikit` if both need it.
   - It has `guikit.TitleBar` on COSMIC (`XDG_CURRENT_DESKTOP=COSMIC`).
 - With `--choices`, the Keyboard step is skipped and its values come from the file, and `Choice.Locale` is set from `lang`.
 - Without `--window`, the installer behaves byte-for-byte as today, so the existing screenshots must not change.
-- Window rules: `for_window [app_id="isotope-install"] floating enable` in sway; the i3 class rule; the niri rule.
+- Window rules: `for_window [app_id="sengu-install"] floating enable` in sway; the i3 class rule; the niri rule.
 
 - [ ] **Step 1:** Write these tests:
   - `TestWindowModeSkipsKeyboardWhenSet`;
@@ -219,24 +219,24 @@ The help line comes from the first three rows of `/usr/share/isotope/shortcuts.t
 ### Task 8: The launcher
 
 **Files:**
-- `rootfs/usr/bin/isotope-live-install` (new);
-- `rootfs/usr/libexec/isotope-live-install-run` (new);
-- `rootfs/usr/share/applications/isotope-install.desktop` (shipped with `NoDisplay=true`; the live boot stage in Task 2 writes an unhidden copy to `/run/isotope/applications/` and adds that directory to `XDG_DATA_DIRS` for the session through `/etc/profile.d/isotope-live.sh`, which acts only with the marker; or another live-only mechanism the builder proves);
-- `rootfs/usr/bin/isotope-menu` ("Install Isotope" first when the marker exists);
+- `rootfs/usr/bin/sengu-live-install` (new);
+- `rootfs/usr/libexec/sengu-live-install-run` (new);
+- `rootfs/usr/share/applications/sengu-install.desktop` (shipped with `NoDisplay=true`; the live boot stage in Task 2 writes an unhidden copy to `/run/sengu/applications/` and adds that directory to `XDG_DATA_DIRS` for the session through `/etc/profile.d/sengu-live.sh`, which acts only with the marker; or another live-only mechanism the builder proves);
+- `rootfs/usr/bin/sengu-menu` ("Install Sengu" first when the marker exists);
 - the COSMIC dock pin on live (Welcome's `dockpin` code, called from the live flow at start);
 - `test/live/test-live-install.sh` (new, alpine with stubs).
 
 **Interfaces:**
-- `isotope-live-install`:
+- `sengu-live-install`:
   - exits 1 with the notification "The installer runs only on the live system." when there is no marker;
-  - raises the running installer and exits 0 when the lock file `$XDG_RUNTIME_DIR/isotope/installer.lock` is held (use `flock -n`);
-  - otherwise runs `sudo -n /usr/libexec/isotope-live-install-run --choices "$XDG_RUNTIME_DIR/isotope/live-choices.json"`, passing `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR` and `XDG_CURRENT_DESKTOP` through `--preserve-env`.
+  - raises the running installer and exits 0 when the lock file `$XDG_RUNTIME_DIR/sengu/installer.lock` is held (use `flock -n`);
+  - otherwise runs `sudo -n /usr/libexec/sengu-live-install-run --choices "$XDG_RUNTIME_DIR/sengu/live-choices.json"`, passing `WAYLAND_DISPLAY`, `DISPLAY`, `XDG_RUNTIME_DIR` and `XDG_CURRENT_DESKTOP` through `--preserve-env`.
 - Raising the window:
-  - sway: `swaymsg '[app_id="isotope-install"] focus'`;
-  - i3: `i3-msg '[class="isotope-install"] focus'`;
+  - sway: `swaymsg '[app_id="sengu-install"] focus'`;
+  - i3: `i3-msg '[class="sengu-install"] focus'`;
   - niri: `niri msg action focus-window` by ID from `niri msg windows`;
   - COSMIC: no IPC, so a notification "The installer is already open."
-- `isotope-live-install-run` checks the marker, then `exec`s `isotope-install-gui --window --choices FILE`.
+- `sengu-live-install-run` checks the marker, then `exec`s `sengu-install-gui --window --choices FILE`.
 
 - [ ] **Step 1:** Write `test-live-install.sh`, with stubs for `sudo`, `flock`, `swaymsg` and `notify-send` that log their argv. Cases:
   - `not-live` refuses;
@@ -244,9 +244,9 @@ The help line comes from the first three rows of `/usr/share/isotope/shortcuts.t
   - `second-launch` raises and does not run sudo;
   - `cosmic-second-launch` notifies.
 - [ ] **Step 2:** It FAILS.
-- [ ] **Step 3:** Implement. Make "Install Isotope" the first entry in `isotope-menu` on live.
+- [ ] **Step 3:** Implement. Make "Install Sengu" the first entry in `sengu-menu` on live.
 - [ ] **Step 4:** It PASSES. shellcheck is clean. `check-live.sh` asserts that the shipped desktop file is `NoDisplay=true`.
-- [ ] **Step 5:** Commit `feat(live): Install Isotope launcher on every live desktop`.
+- [ ] **Step 5:** Commit `feat(live): Install Sengu launcher on every live desktop`.
 
 ### Task 9: Docs and the full check run
 
@@ -259,7 +259,7 @@ The help line comes from the first three rows of `/usr/share/isotope/shortcuts.t
   - the welcome, the installer window and the launcher;
   - that an install config wins;
   - the tests.
-  Also update the rows it touches: Graphical installer, First-login welcome, Update tray, Screenshots and screen lock, and Isotope System. The README download section gets a "Try it first" line.
+  Also update the rows it touches: Graphical installer, First-login welcome, Update tray, Screenshots and screen lock, and Sengu System. The README download section gets a "Try it first" line.
 - [ ] **Step 2:** Grep that every path and command named exists.
 - [ ] **Step 3:** Commit `docs: the live desktop on the ISO`.
 

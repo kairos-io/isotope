@@ -1,4 +1,4 @@
-# Installs Isotope's COSMIC applets, the way cosmic-applets' justfile installs
+# Installs Sengu's COSMIC applets, the way cosmic-applets' justfile installs
 # the stock ones. tools/cosmic-build.sh builds the workspace with
 # `cargo build --release --locked` and then runs `just rootdir=$COSMIC_OUT install`.
 #
@@ -30,4 +30,4 @@ _install_applet id dir bin:
     find {{ dir }}/data/icons -type f | while read -r f; do install -Dm0644 "$f" "{{ iconsdir }}/${f#{{ dir }}/data/icons/}"; done
 
 # Installs every applet under rootdir.
-install: (_install_applet 'io.kairos.Isotope.Mark' 'isotope-mark' 'isotope-applet-mark') (_install_applet 'io.kairos.Isotope.QuickSettings' 'isotope-quick' 'isotope-applet-quick')
+install: (_install_applet 'io.kairos.Sengu.Mark' 'sengu-mark' 'sengu-applet-mark') (_install_applet 'io.kairos.Sengu.QuickSettings' 'sengu-quick' 'sengu-applet-quick')

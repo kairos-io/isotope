@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Write Isotope's system extension catalog: the JSON file `isotope ext` and
+# Write Sengu's system extension catalog: the JSON file `sengu ext` and
 # `kairos-agent sysext` read (Kairos format, kairos-io/kairos
-# sdk/extensions/catalog.go, plus the title and description `isotope ext`
+# sdk/extensions/catalog.go, plus the title and description `sengu ext`
 # shows).
 #
 #   scripts/extensions-catalog.sh OUT.json
@@ -14,7 +14,7 @@
 #
 # Environment:
 #   IMAGE_REPO    the repository the extensions are pushed to
-#                 (default ghcr.io/kairos-io/isotope)
+#                 (default ghcr.io/kairos-io/sengu)
 #   REGISTRY_URL  where its registry API is (default https://<registry host>);
 #                 the test points it at a local fake
 set -euo pipefail
@@ -22,7 +22,7 @@ set -euo pipefail
 out="${1:?usage: $0 OUT.json}"
 cd "$(dirname "$0")/.."
 
-IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kairos-io/isotope}"
+IMAGE_REPO="${IMAGE_REPO:-ghcr.io/kairos-io/sengu}"
 registry_host="${IMAGE_REPO%%/*}"
 repo_path="${IMAGE_REPO#*/}"
 REGISTRY_URL="${REGISTRY_URL:-https://${registry_host}}"

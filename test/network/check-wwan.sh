@@ -6,7 +6,7 @@
 # the WWAN device plugin and libnm-wwan are installed and load, libmm-glib is
 # there, the NetworkManager binary exports every internal symbol the plugins
 # use, the provider database path the extension fills is compiled in, and no
-# file of the extension is already in the image (`isotope ext` would refuse
+# file of the extension is already in the image (`sengu ext` would refuse
 # it). Every image has this, the server and the agent included.
 #
 #   test/network/check-wwan.sh IMAGE
@@ -42,7 +42,7 @@ check "no ModemManager, CLI or provider database in the image" \
      ! test -e /usr/share/mobile-broadband-provider-info &&
      ! test -e /usr/share/dbus-1/system.d/org.freedesktop.ModemManager1.conf &&
      ! test -e /usr/lib/systemd/system/ModemManager.service &&
-     ! test -e /usr/lib/isotope-ext'
+     ! test -e /usr/lib/sengu-ext'
 
 # NetworkManager exports only the internal symbols its own plugins use (its
 # linker version script is made from them). Every nm_/NM symbol a plugin

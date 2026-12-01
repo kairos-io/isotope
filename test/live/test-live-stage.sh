@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test rootfs/common/usr/libexec/isotope-live-boot in an alpine container, against a
+# Test rootfs/common/usr/libexec/sengu-live-boot in an alpine container, against a
 # temporary root. No image build.
 #
 #   test/live/test-live-stage.sh
@@ -12,7 +12,7 @@ fi
 
 # ---- inside the container (busybox sh) ----
 cd /repo
-script=/repo/rootfs/common/usr/libexec/isotope-live-boot
+script=/repo/rootfs/common/usr/libexec/sengu-live-boot
 fail=0
 pass() { echo "PASS: $*"; }
 bad()  { echo "FAIL: $*"; fail=1; }
@@ -25,29 +25,29 @@ check() { # check DESC CMD...
 # image has: passwd with kairos at 1000, groups, ly config, session file.
 new_root() {
     r=$(mktemp -d)
-    mkdir -p "$r/etc/ly" "$r/etc/greetd" "$r/etc/isotope" "$r/oem" "$r/iso" "$r/run/cos" "$r/home" "$r/usr/share/wayland-sessions"
+    mkdir -p "$r/etc/ly" "$r/etc/greetd" "$r/etc/sengu" "$r/oem" "$r/iso" "$r/run/cos" "$r/home" "$r/usr/share/wayland-sessions"
     printf 'root:x:0:0:root:/root:/bin/sh\nkairos:x:1000:1000::/home/kairos:/bin/bash\n' >"$r/etc/passwd"
     printf 'root:x:0:\nadmin:x:998:kairos\nvideo:x:27:\naudio:x:29:\nkairos:x:1000:\n' >"$r/etc/group"
     printf 'kairos:100000:65536\n' >"$r/etc/subuid"; cp "$r/etc/subuid" "$r/etc/subgid"
-    printf 'DESKTOP_NAME=Sway\nSESSION=sway\n' >"$r/etc/isotope/session"
+    printf 'DESKTOP_NAME=Sway\nSESSION=sway\n' >"$r/etc/sengu/session"
     printf 'root:!:1::::::\nkairos:!:1::::::\n' >"$r/etc/shadow"
-    printf '# ly\nauto_login_user = null\nbox_title = Isotope\n' >"$r/etc/ly/config.ini"
+    printf '# ly\nauto_login_user = null\nbox_title = Sengu\n' >"$r/etc/ly/config.ini"
     mkdir -p "$r/usr/share/applications"
-    cp /repo/rootfs/common/usr/share/applications/isotope-install.desktop "$r/usr/share/applications/"
+    cp /repo/rootfs/common/usr/share/applications/sengu-install.desktop "$r/usr/share/applications/"
     echo "$r"
 }
 run() { # run ROOT CMDLINE
-    ISOTOPE_LIVE_ROOT="$1" ISOTOPE_LIVE_CMDLINE="$2" ISOTOPE_LIVE_OEM="$1/oem" ISOTOPE_LIVE_ISO="$1/iso" sh "$script"
+    SENGU_LIVE_ROOT="$1" SENGU_LIVE_CMDLINE="$2" SENGU_LIVE_OEM="$1/oem" SENGU_LIVE_ISO="$1/iso" sh "$script"
 }
-live_cmd=$(mktemp); echo "BOOT_IMAGE=/boot/vmlinuz isotope.live root=live:CDLABEL=X" >"$live_cmd"
-plain_cmd=$(mktemp); echo "BOOT_IMAGE=/boot/vmlinuz isotope.liveness=1 root=live:CDLABEL=X" >"$plain_cmd"
+live_cmd=$(mktemp); echo "BOOT_IMAGE=/boot/vmlinuz sengu.live root=live:CDLABEL=X" >"$live_cmd"
+plain_cmd=$(mktemp); echo "BOOT_IMAGE=/boot/vmlinuz sengu.liveness=1 root=live:CDLABEL=X" >"$plain_cmd"
 eq() { if [ "$2" = "$3" ]; then pass "$1"; else bad "$1"; fi; }
 snapshot() { (cd "$1" && find . -type f -exec cksum {} + | sort; find . | sort); }
 
-# not-live: no isotope.live word (a longer word does not count either)
+# not-live: no sengu.live word (a longer word does not count either)
 r=$(new_root); : >"$r/run/cos/live_mode"; before=$(snapshot "$r")
 run "$r" "$plain_cmd"
-eq "not-live: cmdline without isotope.live writes nothing" "$before" "$(snapshot "$r")"
+eq "not-live: cmdline without sengu.live writes nothing" "$before" "$(snapshot "$r")"
 r=$(new_root); before=$(snapshot "$r")
 run "$r" "$live_cmd"
 eq "not-live: no live_mode writes nothing" "$before" "$(snapshot "$r")"
@@ -56,9 +56,9 @@ eq "not-live: no live_mode writes nothing" "$before" "$(snapshot "$r")"
 r=$(new_root); : >"$r/run/cos/live_mode"
 printf '[default_session]\ncommand = "x"\n' >"$r/etc/greetd/cosmic-greeter.toml"
 run "$r" "$live_cmd"
-check "live: marker written" test -f "$r/run/isotope/live-desktop"
+check "live: marker written" test -f "$r/run/sengu/live-desktop"
 check "live: no install_mode" test ! -e "$r/run/cos/install_mode"
-check "live: user in passwd with display name" grep -q '^live:x:[0-9]*:[0-9]*:Isotope Live:/home/live:' "$r/etc/passwd"
+check "live: user in passwd with display name" grep -q '^live:x:[0-9]*:[0-9]*:Sengu Live:/home/live:' "$r/etc/passwd"
 uid=$(awk -F: '$1=="live"{print $3}' "$r/etc/passwd")
 check "live: UID '$uid' is set and is not 1000" test -n "$uid" -a "$uid" != 1000
 check "live: kairos keeps UID 1000" grep -q '^kairos:x:1000:' "$r/etc/passwd"
@@ -75,18 +75,18 @@ check "live: home exists" test -d "$r/home/live"
 check "ly: auto_login_user" grep -qx 'auto_login_user = live' "$r/etc/ly/config.ini"
 check "ly: auto_login_session from the session file" grep -qx 'auto_login_session = sway' "$r/etc/ly/config.ini"
 check "ly: auto_login_service" grep -qx 'auto_login_service = ly-autologin' "$r/etc/ly/config.ini"
-check "ly: other keys kept" grep -qx 'box_title = Isotope' "$r/etc/ly/config.ini"
+check "ly: other keys kept" grep -qx 'box_title = Sengu' "$r/etc/ly/config.ini"
 check "greetd: initial_session" grep -qx '\[initial_session\]' "$r/etc/greetd/cosmic-greeter.toml"
 check "greetd: command" grep -qx 'command = "start-cosmic"' "$r/etc/greetd/cosmic-greeter.toml"
 check "greetd: user" grep -qx 'user = "live"' "$r/etc/greetd/cosmic-greeter.toml"
 check "greetd: default_session kept" grep -q '^\[default_session\]' "$r/etc/greetd/cosmic-greeter.toml"
 check "cosmic: idle lock is off for live (LockScreen runs nothing)" \
     grep -q 'LockScreen: "true"' "$r/home/live/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions"
-inst="$r/home/live/.local/share/applications/isotope-install.desktop"
-check "live: Install Isotope is unhidden for the live user" test -f "$inst"
-check "live: the unhidden copy has no NoDisplay and keeps Exec" sh -c "! grep -q '^NoDisplay' '$inst' && grep -qx 'Exec=isotope-live-install' '$inst'"
+inst="$r/home/live/.local/share/applications/sengu-install.desktop"
+check "live: Install Sengu is unhidden for the live user" test -f "$inst"
+check "live: the unhidden copy has no NoDisplay and keeps Exec" sh -c "! grep -q '^NoDisplay' '$inst' && grep -qx 'Exec=sengu-live-install' '$inst'"
 check "live: the copy does not say it is hidden" sh -c "! grep -qi 'hidden' '$inst'"
-check "live: the image's own desktop file stays hidden" grep -qx 'NoDisplay=true' "$r/usr/share/applications/isotope-install.desktop"
+check "live: the image's own desktop file stays hidden" grep -qx 'NoDisplay=true' "$r/usr/share/applications/sengu-install.desktop"
 check "live: kairos gets no launcher copy" test ! -e "$r/home/kairos/.local"
 r2=$(new_root); : >"$r2/run/cos/live_mode"
 run "$r2" "$live_cmd"
@@ -104,7 +104,7 @@ check "cosmic: only the override is under .config" test "$(find "$r/home/live/.c
 r3=$(new_root); : >"$r3/run/cos/live_mode"; mkdir -p "$r3/home/kairos"
 printf '[default_session]\n' >"$r3/etc/greetd/cosmic-greeter.toml"
 run "$r3" "$plain_cmd"
-check "cosmic: no override without isotope.live on the cmdline" test -z "$(find "$r3/home" -name system_actions)"
+check "cosmic: no override without sengu.live on the cmdline" test -z "$(find "$r3/home" -name system_actions)"
 r3=$(new_root); printf '[default_session]\n' >"$r3/etc/greetd/cosmic-greeter.toml"
 run "$r3" "$live_cmd"
 check "cosmic: no override without live_mode" test -z "$(find "$r3/home" -name system_actions)"
@@ -114,19 +114,19 @@ printf 'install:\n  auto: true\n' >"$r3/oem/99_install.yaml"
 run "$r3" "$live_cmd"
 check "cosmic: no override when an install config wins" test -z "$(find "$r3/home" -name system_actions)"
 # niri: Noctalia's lock screen is switched off for live, the same way.
-r4=$(new_root); : >"$r4/run/cos/live_mode"; mkdir -p "$r4/usr/share/isotope" "$r4/home/kairos"
-: >"$r4/usr/share/isotope/noctalia-defaults.toml"
+r4=$(new_root); : >"$r4/run/cos/live_mode"; mkdir -p "$r4/usr/share/sengu" "$r4/home/kairos"
+: >"$r4/usr/share/sengu/noctalia-defaults.toml"
 run "$r4" "$live_cmd"
 check "niri: Noctalia lock screen is off for live" \
-    grep -qx 'enabled = false' "$r4/home/live/.config/noctalia/99-isotope-live.toml"
-check "niri: the lockscreen table is named" grep -qx '\[lockscreen\]' "$r4/home/live/.config/noctalia/99-isotope-live.toml"
-check "niri: sorts after the Isotope defaults file" test "$(printf '%s\n' 00-isotope-defaults.toml 99-isotope-live.toml | sort | tail -n 1)" = 99-isotope-live.toml
+    grep -qx 'enabled = false' "$r4/home/live/.config/noctalia/99-sengu-live.toml"
+check "niri: the lockscreen table is named" grep -qx '\[lockscreen\]' "$r4/home/live/.config/noctalia/99-sengu-live.toml"
+check "niri: sorts after the Sengu defaults file" test "$(printf '%s\n' 00-sengu-defaults.toml 99-sengu-live.toml | sort | tail -n 1)" = 99-sengu-live.toml
 check "niri: nothing in kairos' home" test ! -e "$r4/home/kairos/.config"
 check "niri: no COSMIC override" test ! -e "$r4/home/live/.config/cosmic"
 check "sway: no Noctalia override" test ! -e "$r2/home/live/.config/noctalia"
-r4=$(new_root); : >"$r4/run/cos/live_mode"; mkdir -p "$r4/usr/share/isotope"; : >"$r4/usr/share/isotope/noctalia-defaults.toml"
+r4=$(new_root); : >"$r4/run/cos/live_mode"; mkdir -p "$r4/usr/share/sengu"; : >"$r4/usr/share/sengu/noctalia-defaults.toml"
 run "$r4" "$plain_cmd"
-check "niri: no Noctalia override off the live path" test -z "$(find "$r4/home" -name '99-isotope-live.toml')"
+check "niri: no Noctalia override off the live path" test -z "$(find "$r4/home" -name '99-sengu-live.toml')"
 
 # PAM: the lock screens accept `live` (COSMIC locks before suspend through
 # logind, with no setting to turn that off). The real service files are used.
@@ -155,7 +155,7 @@ check "pam: other services are untouched" cmp -s "$pr/etc/pam.d/login" "$pr/logi
 run "$pr" "$live_cmd"
 check "pam: a second run adds nothing" test "$(grep -c pam_succeed_if "$pr/etc/pam.d/cosmic-greeter")" = 1
 pr=$(pam_root "$plain_cmd")
-check "pam: no rule without isotope.live" test -z "$(grep -rl pam_succeed_if "$pr/etc/pam.d")"
+check "pam: no rule without sengu.live" test -z "$(grep -rl pam_succeed_if "$pr/etc/pam.d")"
 pr=$(new_root); mkdir -p "$pr/etc/pam.d"; cp rootfs/cosmic/etc/pam.d/cosmic-greeter "$pr/etc/pam.d/"
 run "$pr" "$live_cmd"
 check "pam: no rule without live_mode" test -z "$(grep -rl pam_succeed_if "$pr/etc/pam.d")"
@@ -171,17 +171,17 @@ run "$r" "$live_cmd"
 check "live: no greetd file, none created" test ! -e "$r/etc/greetd"
 
 # session names: the SESSION key of the variant, never a guess from the files
-r=$(new_root); : >"$r/run/cos/live_mode"; printf 'SESSION=i3\n' >"$r/etc/isotope/session"
+r=$(new_root); : >"$r/run/cos/live_mode"; printf 'SESSION=i3\n' >"$r/etc/sengu/session"
 mkdir -p "$r/usr/share/xsessions"; : >"$r/usr/share/xsessions/other.desktop"
 run "$r" "$live_cmd"
 check "ly: session is the SESSION key" grep -qx 'auto_login_session = i3' "$r/etc/ly/config.ini"
 # COSMIC: ships a wayland session, has no ly. ly's config is never created.
-r=$(new_root); : >"$r/run/cos/live_mode"; rm -rf "$r/etc/ly"; printf 'SESSION=cosmic\n' >"$r/etc/isotope/session"
+r=$(new_root); : >"$r/run/cos/live_mode"; rm -rf "$r/etc/ly"; printf 'SESSION=cosmic\n' >"$r/etc/sengu/session"
 mkdir -p "$r/usr/share/wayland-sessions"; : >"$r/usr/share/wayland-sessions/cosmic.desktop"
 run "$r" "$live_cmd"
 check "cosmic: no ly config is created" test ! -e "$r/etc/ly"
 # no SESSION key: ly is left alone
-r=$(new_root); : >"$r/run/cos/live_mode"; : >"$r/etc/isotope/session"; before=$(cat "$r/etc/ly/config.ini")
+r=$(new_root); : >"$r/run/cos/live_mode"; : >"$r/etc/sengu/session"; before=$(cat "$r/etc/ly/config.ini")
 run "$r" "$live_cmd"
 eq "ly: no SESSION key, config untouched" "$before" "$(cat "$r/etc/ly/config.ini")"
 
@@ -192,11 +192,11 @@ cfgcase() { # cfgcase NAME EXPECT(yes|no) CONTENT [FILE]
     printf '%b' "$3" >"$r/oem/${4:-99_install.yaml}"
     run "$r" "$live_cmd"
     if [ "$2" = yes ]; then
-        if [ -f "$r/run/cos/install_mode" ] && [ ! -e "$r/run/isotope/live-desktop" ] \
+        if [ -f "$r/run/cos/install_mode" ] && [ ! -e "$r/run/sengu/live-desktop" ] \
             && ! grep -q '^live:' "$r/etc/passwd" && ! grep -q "auto_login_user.*live" "$r/etc/ly/config.ini"; then
             pass "install-config: $1 installs"; else bad "install-config: $1 installs"; fi
     else
-        if [ ! -e "$r/run/cos/install_mode" ] && [ -f "$r/run/isotope/live-desktop" ] && grep -q '^live:' "$r/etc/passwd"; then
+        if [ ! -e "$r/run/cos/install_mode" ] && [ -f "$r/run/sengu/live-desktop" ] && grep -q '^live:' "$r/etc/passwd"; then
             pass "install-config: $1 stays live"; else bad "install-config: $1 stays live"; fi
     fi
 }
@@ -232,17 +232,17 @@ eq "image-clean: no baked passwd entry" "" "$dirty"
 # stage file: runs the script in initramfs, ordered as yip orders it.
 # Upstream names, fixed by kairos-init (pkg/bundled/cloudconfigs):
 # https://github.com/kairos-io/kairos-init/tree/main/pkg/bundled/cloudconfigs
-check "stage: initramfs runs the script" grep -q '/usr/libexec/isotope-live-boot' rootfs/common/system/oem/51_isotope_live.yaml
-check "stage: the script is in the initramfs stage" grep -q '^  initramfs:' rootfs/common/system/oem/51_isotope_live.yaml
+check "stage: initramfs runs the script" grep -q '/usr/libexec/sengu-live-boot' rootfs/common/system/oem/51_sengu_live.yaml
+check "stage: the script is in the initramfs stage" grep -q '^  initramfs:' rootfs/common/system/oem/51_sengu_live.yaml
 check "stage: 90 installer is in the initramfs stage" grep -q '^  initramfs:' rootfs/common/system/oem/90_desktop_installer.yaml
-order=$( { ls rootfs/common/system/oem; printf '10_accounting.yaml\n51_reset.yaml\n52_installer.yaml\n'; } | sort | grep -E '^(10_accounting|51_isotope_live|52_installer|90_desktop_installer)\.yaml$' | tr '\n' ' ')
+order=$( { ls rootfs/common/system/oem; printf '10_accounting.yaml\n51_reset.yaml\n52_installer.yaml\n'; } | sort | grep -E '^(10_accounting|51_sengu_live|52_installer|90_desktop_installer)\.yaml$' | tr '\n' ' ')
 eq "stage: yip order is accounting, live, installer, desktop installer" \
-    "10_accounting.yaml 51_isotope_live.yaml 52_installer.yaml 90_desktop_installer.yaml " "$order"
-check "stage: no 89_isotope_live.yaml left" test ! -e rootfs/common/system/oem/89_isotope_live.yaml
+    "10_accounting.yaml 51_sengu_live.yaml 52_installer.yaml 90_desktop_installer.yaml " "$order"
+check "stage: no 89_sengu_live.yaml left" test ! -e rootfs/common/system/oem/89_sengu_live.yaml
 
 # each variant's SESSION names a session file the variant ships
 for v in sway i3 niri cosmic; do
-    name=$(sed -n 's/^SESSION=//p' "rootfs/$v/etc/isotope/session")
+    name=$(sed -n 's/^SESSION=//p' "rootfs/$v/etc/sengu/session")
     eq "session: $v sets SESSION" "$v" "$name"
     case $v in
         sway|niri) f="rootfs/$v/usr/share/wayland-sessions/$name.desktop" ;;

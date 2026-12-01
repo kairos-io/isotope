@@ -21,13 +21,13 @@ func TestNewWizardWithIgnoresAnUnlistedDetectedZone(t *testing.T) {
 }
 
 func TestChoiceFromEnvLocaleDefaultsAndValidation(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "ada")
-	t.Setenv("ISOTOPE_PASS", "hunter2")
-	t.Setenv("ISOTOPE_DISK", "/dev/vda")
-	t.Setenv("ISOTOPE_KEYBOARD_LAYOUT", "")
-	t.Setenv("ISOTOPE_KEYBOARD_VARIANT", "")
-	t.Setenv("ISOTOPE_TIMEZONE", "")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "ada")
+	t.Setenv("SENGU_PASS", "hunter2")
+	t.Setenv("SENGU_DISK", "/dev/vda")
+	t.Setenv("SENGU_KEYBOARD_LAYOUT", "")
+	t.Setenv("SENGU_KEYBOARD_VARIANT", "")
+	t.Setenv("SENGU_TIMEZONE", "")
 	c, _, err := choiceFromEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -36,9 +36,9 @@ func TestChoiceFromEnvLocaleDefaultsAndValidation(t *testing.T) {
 		t.Errorf("defaults = %q/%q/%q, want us, no variant, UTC", c.KeyboardLayout, c.KeyboardVariant, c.Timezone)
 	}
 
-	t.Setenv("ISOTOPE_KEYBOARD_LAYOUT", "de")
-	t.Setenv("ISOTOPE_KEYBOARD_VARIANT", "nodeadkeys")
-	t.Setenv("ISOTOPE_TIMEZONE", "Europe/Berlin")
+	t.Setenv("SENGU_KEYBOARD_LAYOUT", "de")
+	t.Setenv("SENGU_KEYBOARD_VARIANT", "nodeadkeys")
+	t.Setenv("SENGU_TIMEZONE", "Europe/Berlin")
 	c, _, err = choiceFromEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -48,9 +48,9 @@ func TestChoiceFromEnvLocaleDefaultsAndValidation(t *testing.T) {
 	}
 
 	for _, tc := range []struct{ env, value string }{
-		{"ISOTOPE_KEYBOARD_LAYOUT", "de\nstages:"},
-		{"ISOTOPE_KEYBOARD_VARIANT", "a b"},
-		{"ISOTOPE_TIMEZONE", "../../etc/shadow"},
+		{"SENGU_KEYBOARD_LAYOUT", "de\nstages:"},
+		{"SENGU_KEYBOARD_VARIANT", "a b"},
+		{"SENGU_TIMEZONE", "../../etc/shadow"},
 	} {
 		t.Run(tc.env, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)
@@ -68,7 +68,7 @@ func TestRenderCloudConfigWritesKeyboardAndTimezone(t *testing.T) {
 		KeyboardLayout: "de", KeyboardVariant: "nodeadkeys", ConsoleKeymap: "de-latin1-nodeadkeys", Timezone: "Europe/Rome"}
 	out := RenderCloudConfig(c, "x")
 	for _, want := range []string{
-		"        - path: /etc/isotope/keyboard\n",
+		"        - path: /etc/sengu/keyboard\n",
 		"            XKB_LAYOUT=de\n            XKB_VARIANT=nodeadkeys\n",
 		"        - path: /etc/X11/xorg.conf.d/00-keyboard.conf\n",
 		"                Option \"XkbLayout\" \"de\"\n",
@@ -85,7 +85,7 @@ func TestRenderCloudConfigWritesKeyboardAndTimezone(t *testing.T) {
 	}
 	// In the initramfs stage, like save.ini, so /etc has it before
 	// systemd-vconsole-setup and the display manager start.
-	kb, boot := strings.Index(out, "/etc/isotope/keyboard"), strings.Index(out, "\n  boot:")
+	kb, boot := strings.Index(out, "/etc/sengu/keyboard"), strings.Index(out, "\n  boot:")
 	if kb < 0 || boot < kb {
 		t.Errorf("keyboard file must be written in the initramfs stage:\n%s", out)
 	}

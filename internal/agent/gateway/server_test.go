@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/control"
+	"github.com/kairos-io/sengu/internal/agent/control"
 )
 
 // ---------------------------------------------------------------------------

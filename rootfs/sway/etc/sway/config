@@ -1,4 +1,4 @@
-# Sway config for Isotope, in the Isotope palette, sane defaults.
+# Sway config for Sengu, in the Sengu palette, sane defaults.
 # A usable out-of-the-box setup: gaps, workspaces, media keys, screenshots.
 
 ### Variables ##############################################################
@@ -10,7 +10,7 @@ set $down  j
 set $up    k
 set $right l
 
-# Isotope palette. Generated from theme/palette.toml by tools/gen-theme.py:
+# Sengu palette. Generated from theme/palette.toml by tools/gen-theme.py:
 # edit the palette, not these values. Inactive titles and workspace labels use
 # $dim, not the darker decoration grey, so they stay readable.
 set $bg      #141411
@@ -43,12 +43,12 @@ client.focused_inactive $border  $bg      $dim   $border   $border
 client.unfocused        $border  $bg      $dim   $border   $bg
 client.urgent           $red     $red     $fg    $red      $red
 
-# Wallpaper: the Isotope tiles, scaled to fill each output. The solid line
+# Wallpaper: the Sengu tiles, scaled to fill each output. The solid line
 # first, because sway rejects an `output bg` whose file is missing (and swaybg
 # paints the fallback colour only if a file it found will not load), so either
 # way the desktop stays $bg rather than sway's grey.
 output * bg $bg solid_color
-output * bg /usr/share/backgrounds/isotope/isotope-desktop-night.png fill $bg
+output * bg /usr/share/backgrounds/sengu/sengu-desktop-night.png fill $bg
 
 ### Input #################################################################
 input type:touchpad {
@@ -71,25 +71,25 @@ exec mako
 # suspend (-w makes logind wait until swaylock is up) and on
 # `loginctl lock-session`. swaylock's colours are in /etc/swaylock/config.
 # Two swayidle processes: the blanking runs everywhere; the lock lines go
-# through isotope-not-live, so the live desktop never locks (`live` has no
+# through sengu-not-live, so the live desktop never locks (`live` has no
 # password, and a lock could shut the user out of the installer) but its
 # screen still blanks.
 exec swayidle -w timeout 600 'swaymsg "output * dpms off"' resume 'swaymsg "output * dpms on"'
-exec isotope-not-live swayidle -w timeout 300 'swaylock -f' before-sleep 'swaylock -f' lock 'swaylock -f'
+exec sengu-not-live swayidle -w timeout 300 'swaylock -f' before-sleep 'swaylock -f' lock 'swaylock -f'
 exec $term
-# Isotope Welcome, the first-login flow (once per user: it exits at once
+# Sengu Welcome, the first-login flow (once per user: it exits at once
 # when the user went through it or skipped it), and the update icon in
-# waybar's tray, which shows when a new Isotope is out and installs it. Both
+# waybar's tray, which shows when a new Sengu is out and installs it. Both
 # use the session bus start-desktop opened.
-exec isotope-welcome --login
-exec isotope-not-live isotope-update tray
+exec sengu-welcome --login
+exec sengu-not-live sengu-update tray
 # One notification when the screen is drawn in software (no Mesa driver for
-# the GPU; /usr/libexec/isotope-gpu-env). Nothing otherwise.
-exec isotope-gpu-notice
+# the GPU; /usr/libexec/sengu-gpu-env). Nothing otherwise.
+exec sengu-gpu-notice
 # Night light (wlsunset), if the user turned it on in an earlier session.
-exec isotope-night-light restore
+exec sengu-night-light restore
 # Clipboard history (Super+Ctrl+V): wl-paste gives each copy to cliphist.
-exec isotope-clipboard daemon
+exec sengu-clipboard daemon
 
 ### Key bindings ##########################################################
 # help-row: Windows | Super + drag | Move a floating window with the mouse
@@ -104,27 +104,27 @@ bindsym $mod+d             exec $menu
 bindsym $mod+Shift+q       kill
 bindsym $mod+Shift+c       reload
 # help: Power menu: log out, suspend, reboot, power off
-bindsym $mod+Shift+e       exec isotope-power-menu
+bindsym $mod+Shift+e       exec sengu-power-menu
 # help-section: System
 # help: Lock the screen
-bindsym $mod+Mod1+l        exec isotope-not-live swaylock -f
+bindsym $mod+Mod1+l        exec sengu-not-live swaylock -f
 # help-section: Basics
 # help: This help
-bindsym $mod+F1            exec foot --app-id=floatterm -T "Keyboard shortcuts" isotope-help
+bindsym $mod+F1            exec foot --app-id=floatterm -T "Keyboard shortcuts" sengu-help
 # help-section: Basics
 # help: Clipboard history: copy an earlier entry again
-bindsym $mod+Ctrl+v        exec isotope-clipboard
-# The Isotope menu: apps, Wi-Fi, Bluetooth, audio, capture, update, help, power.
-# help: Isotope menu: apps, Wi-Fi, Bluetooth, updates, power
-bindsym $mod+Escape        exec isotope-menu
+bindsym $mod+Ctrl+v        exec sengu-clipboard
+# The Sengu menu: apps, Wi-Fi, Bluetooth, audio, capture, update, help, power.
+# help: Sengu menu: apps, Wi-Fi, Bluetooth, updates, power
+bindsym $mod+Escape        exec sengu-menu
 # Night light on and off: a warmer screen from 20:00 to 07:00.
 # help-section: System
 # help: Night light on and off
-bindsym $mod+Mod1+n        exec isotope-night-light toggle
+bindsym $mod+Mod1+n        exec sengu-night-light toggle
 # The emoji picker: copies the chosen emoji to the clipboard.
 # help-section: Basics
 # help: Emoji picker: copies the chosen emoji
-bindsym $mod+semicolon     exec isotope-emoji
+bindsym $mod+semicolon     exec sengu-emoji
 
 # Focus
 # help-section: Windows
@@ -218,52 +218,52 @@ bindsym $mod+Print  exec grim -g "$(slurp)" - | wl-copy
 
 # Hardware keys: volume (wpctl), screen brightness (logind) and playback
 # (MPRIS), with the new level in a mako pop-up. They work on the lock screen.
-bindsym --locked XF86AudioRaiseVolume  exec isotope-media-key volume-up
-bindsym --locked XF86AudioLowerVolume  exec isotope-media-key volume-down
-bindsym --locked XF86AudioMute         exec isotope-media-key mute
-bindsym --locked XF86AudioMicMute      exec isotope-media-key mic-mute
-bindsym --locked XF86MonBrightnessUp   exec isotope-media-key brightness-up
-bindsym --locked XF86MonBrightnessDown exec isotope-media-key brightness-down
-bindsym --locked XF86AudioPlay         exec isotope-media-key play-pause
-bindsym --locked XF86AudioPause        exec isotope-media-key play-pause
-bindsym --locked XF86AudioNext         exec isotope-media-key next
-bindsym --locked XF86AudioPrev         exec isotope-media-key previous
-bindsym --locked XF86AudioStop         exec isotope-media-key stop
+bindsym --locked XF86AudioRaiseVolume  exec sengu-media-key volume-up
+bindsym --locked XF86AudioLowerVolume  exec sengu-media-key volume-down
+bindsym --locked XF86AudioMute         exec sengu-media-key mute
+bindsym --locked XF86AudioMicMute      exec sengu-media-key mic-mute
+bindsym --locked XF86MonBrightnessUp   exec sengu-media-key brightness-up
+bindsym --locked XF86MonBrightnessDown exec sengu-media-key brightness-down
+bindsym --locked XF86AudioPlay         exec sengu-media-key play-pause
+bindsym --locked XF86AudioPause        exec sengu-media-key play-pause
+bindsym --locked XF86AudioNext         exec sengu-media-key next
+bindsym --locked XF86AudioPrev         exec sengu-media-key previous
+bindsym --locked XF86AudioStop         exec sengu-media-key stop
 
 ### System control (no tray needed) #######################################
 # Network: a fuzzel Wi-Fi picker over nmcli. Bluetooth: a fuzzel menu over
 # bluetoothctl. Audio: fuzzel output switcher over wpctl (+ the media keys).
 # help-section: System
 # help: Wi-Fi
-bindsym $mod+n       exec isotope-wifi-menu
+bindsym $mod+n       exec sengu-wifi-menu
 # help: Audio output
-bindsym $mod+Shift+a exec isotope-audio-menu
+bindsym $mod+Shift+a exec sengu-audio-menu
 # help: Bluetooth
-bindsym $mod+Shift+b exec isotope-bluetooth-menu
+bindsym $mod+Shift+b exec sengu-bluetooth-menu
 # Notifications (mako): close the newest, close all, show the last closed,
 # do not disturb on/off.
 # help-section: Notifications
 # help: Close the newest notification
-bindsym $mod+BackSpace       exec isotope-notify-key dismiss
+bindsym $mod+BackSpace       exec sengu-notify-key dismiss
 # help: Close all notifications
-bindsym $mod+Shift+BackSpace exec isotope-notify-key dismiss-all
+bindsym $mod+Shift+BackSpace exec sengu-notify-key dismiss-all
 # help: Show the last closed notification
-bindsym $mod+Ctrl+BackSpace  exec isotope-notify-key restore
+bindsym $mod+Ctrl+BackSpace  exec sengu-notify-key restore
 # help: Do not disturb on/off
-bindsym $mod+Mod1+BackSpace  exec isotope-notify-key dnd
+bindsym $mod+Mod1+BackSpace  exec sengu-notify-key dnd
 # floating "control" terminals (the shortcut sheet etc.), centered and sized
 for_window [app_id="floatterm"] floating enable, resize set 820 520, move position center
 for_window [app_id="floatterm" title="Keyboard shortcuts"] resize set 900 720, move position center
-# Isotope Welcome is a dialog-sized window, not a tile.
-for_window [app_id="isotope-welcome"] floating enable
-# So is Isotope System.
-for_window [app_id="isotope-system"] floating enable
+# Sengu Welcome is a dialog-sized window, not a tile.
+for_window [app_id="sengu-welcome"] floating enable
+# So is Sengu System.
+for_window [app_id="sengu-system"] floating enable
 # And the installer, when the live session runs it as a window.
-for_window [app_id="isotope-install"] floating enable
+for_window [app_id="sengu-install"] floating enable
 
 ### Status bar ############################################################
-# waybar (Isotope palette) — config at /etc/xdg/waybar/{config,style.css}. Modules:
-# workspaces, clock, network (click → isotope-wifi-menu), bluetooth, wireplumber
+# waybar (Sengu palette) — config at /etc/xdg/waybar/{config,style.css}. Modules:
+# workspaces, clock, network (click → sengu-wifi-menu), bluetooth, wireplumber
 # (audio), cpu/memory/battery and an SNI system tray for applet icons.
 bar {
     swaybar_command waybar
@@ -275,4 +275,4 @@ include /etc/sway/config.d/*
 # The display scale the Welcome window's Accessibility page sets
 # (`output * scale N`). A missing file is skipped. Not ~/.config/sway/config,
 # which would replace this whole file.
-include ~/.config/sway/isotope-scale.conf
+include ~/.config/sway/sengu-scale.conf

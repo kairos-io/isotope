@@ -31,7 +31,7 @@ jobs:
 
       - name: agent formatting
         run: |
-          unformatted="$(gofmt -l cmd/isotope-agent internal/agent test/agent/cmd)"
+          unformatted="$(gofmt -l cmd/sengu-agent internal/agent test/agent/cmd)"
           if [[ -n "$unformatted" ]]; then
             echo "These files are not gofmt-clean:" >&2
             echo "$unformatted" >&2
@@ -40,9 +40,9 @@ jobs:
 
       - name: agent vet, build, and tests with the race detector
         run: |
-          go vet ./cmd/isotope-agent/... ./internal/agent/... ./test/agent/cmd/...
-          go build ./cmd/isotope-agent/... ./internal/agent/...
-          go test -race ./cmd/isotope-agent/... ./internal/agent/... ./test/agent/cmd/...
+          go vet ./cmd/sengu-agent/... ./internal/agent/... ./test/agent/cmd/...
+          go build ./cmd/sengu-agent/... ./internal/agent/...
+          go test -race ./cmd/sengu-agent/... ./internal/agent/... ./test/agent/cmd/...
 
       - name: Agent harness shell sources parse
         run: |
@@ -104,28 +104,28 @@ jobs:
         run: scripts/check-go-stage-copies.sh
 
       # The AppImage tests build their AppImages with mksquashfs; with
-      # ISOTOPE_REQUIRE_MKSQUASHFS=1 they fail instead of skipping without it.
+      # SENGU_REQUIRE_MKSQUASHFS=1 they fail instead of skipping without it.
       - name: squashfs-tools for the AppImage tests
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends squashfs-tools
 
-      - name: isotope tests
+      - name: sengu tests
         env:
-          ISOTOPE_REQUIRE_MKSQUASHFS: "1"
+          SENGU_REQUIRE_MKSQUASHFS: "1"
         run: |
-          go vet ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
-          go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
+          go vet ./cmd/sengu/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
+          go test ./cmd/sengu/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/firewall/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... ./pkg/cosmicconfig/... ./pkg/cosmiclayout/...
 
       - name: install-ui tests
         run: |
-          test -z "$(gofmt -l cmd/isotope-install-ui pkg/installer)"
-          go vet ./cmd/isotope-install-ui/... ./pkg/installer/...
-          go test -race ./cmd/isotope-install-ui/... ./pkg/installer/...
+          test -z "$(gofmt -l cmd/sengu-install-ui pkg/installer)"
+          go vet ./cmd/sengu-install-ui/... ./pkg/installer/...
+          go test -race ./cmd/sengu-install-ui/... ./pkg/installer/...
 
       # The graphical installer needs cgo and, for its screenshot tests,
       # Mesa's software renderer (llvmpipe) behind EGL's surfaceless
-      # platform. The PNGs in cmd/isotope-install-gui/testdata are compared within a
+      # platform. The PNGs in cmd/sengu-install-gui/testdata are compared within a
       # small tolerance.
       - name: install-gui build dependencies
         run: |
@@ -152,42 +152,42 @@ jobs:
           CGO_ENABLED: "1"
           EGL_PLATFORM: surfaceless
           # Fail, not skip, when Mesa cannot give a context.
-          ISOTOPE_GUI_REQUIRE_SCREENSHOTS: "1"
+          SENGU_GUI_REQUIRE_SCREENSHOTS: "1"
         run: |
-          test -z "$(gofmt -l cmd/isotope-install-gui)"
-          go vet -tags nox11,novulkan ./cmd/isotope-install-gui/... && go test -tags nox11,novulkan ./cmd/isotope-install-gui/...
+          test -z "$(gofmt -l cmd/sengu-install-gui)"
+          go vet -tags nox11,novulkan ./cmd/sengu-install-gui/... && go test -tags nox11,novulkan ./cmd/sengu-install-gui/...
 
       - name: welcome tests
         env:
           CGO_ENABLED: "1"
           EGL_PLATFORM: surfaceless
         run: |
-          test -z "$(gofmt -l cmd/isotope-welcome)"
-          go vet -tags nox11,novulkan ./cmd/isotope-welcome/... && go test -tags nox11,novulkan ./cmd/isotope-welcome/...
+          test -z "$(gofmt -l cmd/sengu-welcome)"
+          go vet -tags nox11,novulkan ./cmd/sengu-welcome/... && go test -tags nox11,novulkan ./cmd/sengu-welcome/...
 
-      # Isotope System: its models and pages against a fake daemon, a fake
+      # Sengu System: its models and pages against a fake daemon, a fake
       # NetworkManager, a fake CUPS and a fake Avahi (on a private
       # dbus-daemon), a fake Flatpak installation, and the pages'
-      # screenshots (cmd/isotope-system/testdata/*.png: compat-*, printers-*,
+      # screenshots (cmd/sengu-system/testdata/*.png: compat-*, printers-*,
       # apps-* and the others), on the same Mesa as the install-gui tests.
       - name: system tests
         env:
           CGO_ENABLED: "1"
           EGL_PLATFORM: surfaceless
-          ISOTOPE_GUI_REQUIRE_SCREENSHOTS: "1"
+          SENGU_GUI_REQUIRE_SCREENSHOTS: "1"
         run: |
-          test -z "$(gofmt -l cmd/isotope-system)"
-          go vet -tags nox11,novulkan ./cmd/isotope-system/... && go test -race -tags nox11,novulkan ./cmd/isotope-system/...
+          test -z "$(gofmt -l cmd/sengu-system)"
+          go vet -tags nox11,novulkan ./cmd/sengu-system/... && go test -race -tags nox11,novulkan ./cmd/sengu-system/...
 
       # The Updates page's automatic update screenshots
-      # (cmd/isotope-system/testdata/updates-auto-*.png), on the same Mesa
+      # (cmd/sengu-system/testdata/updates-auto-*.png), on the same Mesa
       # as the install-gui tests: fail, not skip, without a GPU context.
       - name: system screenshots, automatic updates
         env:
           CGO_ENABLED: "1"
           EGL_PLATFORM: surfaceless
-          ISOTOPE_GUI_REQUIRE_SCREENSHOTS: "1"
-        run: go test -tags nox11,novulkan -run TestUpdatesAutoScreenshots ./cmd/isotope-system/
+          SENGU_GUI_REQUIRE_SCREENSHOTS: "1"
+        run: go test -tags nox11,novulkan -run TestUpdatesAutoScreenshots ./cmd/sengu-system/
 
       # A rename that moves a file but not the links to it leaves the link
       # dangling, and systemd then refuses the unit with no build error.
@@ -209,7 +209,7 @@ jobs:
       - name: Saved networks and device settings survive a reboot
         run: test/state/test-persist-state.sh
 
-      - name: Configs match the Isotope palette
+      - name: Configs match the Sengu palette
         run: python3 tools/gen-theme.py --check
 
       # The splash's password agent: ask-file parsing, the panel title, the
@@ -224,18 +224,18 @@ jobs:
         run: |
           set -euo pipefail
           for d in a b; do
-            python3 tools/gen-wallpaper.py "$RUNNER_TEMP/$d" isotope-tiles-night-480x270 isotope-plain-day-480x270
+            python3 tools/gen-wallpaper.py "$RUNNER_TEMP/$d" sengu-tiles-night-480x270 sengu-plain-day-480x270
           done
-          cmp "$RUNNER_TEMP/a/isotope-tiles-night-480x270.png" "$RUNNER_TEMP/b/isotope-tiles-night-480x270.png"
-          cmp "$RUNNER_TEMP/a/isotope-plain-day-480x270.png" "$RUNNER_TEMP/b/isotope-plain-day-480x270.png"
+          cmp "$RUNNER_TEMP/a/sengu-tiles-night-480x270.png" "$RUNNER_TEMP/b/sengu-tiles-night-480x270.png"
+          cmp "$RUNNER_TEMP/a/sengu-plain-day-480x270.png" "$RUNNER_TEMP/b/sengu-plain-day-480x270.png"
           # The login screen's soft wallpapers (--blur), made the same way.
           python3 tools/test_gen_wallpaper.py
-          make -C splash isotope-splash
+          make -C splash sengu-splash
           mkdir -p "$RUNNER_TEMP/grub"
           python3 tools/gen-grub-bg.py "$RUNNER_TEMP/grub"
           # The background is the splash's float arithmetic; another compiler
           # or libm may round a pixel differently, so allow one step.
-          python3 - "$RUNNER_TEMP/grub" rootfs/common/etc/kairos/branding/isotope-theme <<'PY'
+          python3 - "$RUNNER_TEMP/grub" rootfs/common/etc/kairos/branding/sengu-theme <<'PY'
           import sys, pathlib
           new, old = map(pathlib.Path, sys.argv[1:])
           for f in sorted(new.glob("*.tga")):
@@ -291,13 +291,13 @@ jobs:
       - name: Live boot stage
         run: test/live/test-live-stage.sh
 
-      # isotope-not-live runs a command unless the live marker exists; the
+      # sengu-not-live runs a command unless the live marker exists; the
       # live desktop's file checks run against the repo tree (the same script
       # runs on the built images in desktop-images.yml and release.yml).
-      - name: isotope-not-live
+      - name: sengu-not-live
         run: test/live/test-not-live.sh
 
-      # The "Install Isotope" launcher and its root helper, with stubs.
+      # The "Install Sengu" launcher and its root helper, with stubs.
       - name: Live installer launcher
         run: test/live/test-live-install.sh
 
@@ -329,16 +329,16 @@ jobs:
             if head -n1 "$f" | grep -q bash; then bash -n "$f"; else sh -n "$f"; fi
           done
           jq empty rootfs/sway/etc/xdg/waybar/config
-          jq empty rootfs/niri/usr/share/isotope/noctalia-palettes/Isotope.json
-          # The COSMIC dock pins only apps the image ships. Isotope has no
+          jq empty rootfs/niri/usr/share/sengu/noctalia-palettes/Sengu.json
+          # The COSMIC dock pins only apps the image ships. Sengu has no
           # browser (Flathub's Firefox is org.mozilla.firefox), so upstream's
           # "firefox" pin would show a broken icon.
           dock=rootfs/cosmic/usr/share/cosmic/com.system76.CosmicAppList/v1/favorites
           grep -q '"com.system76.CosmicFiles"' "$dock"
           ! grep -qi firefox "$dock"
 
-      # The old name of the app picker opens Isotope Welcome's Apps page.
-      - name: isotope-first-run-apps link
+      # The old name of the app picker opens Sengu Welcome's Apps page.
+      - name: sengu-first-run-apps link
         run: test/first-run/check-first-run-apps.sh
 
       # Network shares and NTFS: the polkit action and rule, the udisks2
@@ -355,7 +355,7 @@ jobs:
         run: test/firmware/check-firmware.sh --repo
 
       # COSMIC window effects: the default settings files of the
-      # io.kairos.Isotope.Effects context. The images are checked in
+      # io.kairos.Sengu.Effects context. The images are checked in
       # desktop-images.yml and release.yml.
       - name: COSMIC window effect defaults
         run: test/cosmic/check-effects.sh --repo
@@ -406,7 +406,7 @@ jobs:
         run: test/fingerprint/check-fingerprint.sh --repo
 
       # Remote desktop: the user unit (never enabled, never on live), the
-      # firewall through isotope-updated, the extension's pins and test
+      # firewall through sengu-updated, the extension's pins and test
       # stage, the Go stages, the agent's removal. The images are checked in
       # desktop-images.yml and release.yml; the extension in extensions.yml.
       - name: Remote desktop files and wiring
@@ -418,7 +418,7 @@ jobs:
         run: test/ci/check-desktop-images-paths.sh
 
       # Docker runs it in a throwaway Alpine container, with fake tools.
-      - name: isotope-night-light state and toggle
+      - name: sengu-night-light state and toggle
         run: test/night-light/check-night-light.sh
       - name: Software-rendering fallback hook, notice and wiring
         run: test/graphics/check-gpu-fallback.sh
@@ -437,7 +437,7 @@ jobs:
         run: test/clipboard/dispatch_test.sh
       - name: Extensions menu entry and wiring
         run: test/extensions/check-extensions-menu.sh
-      - name: Isotope System from the menu, and its wiring
+      - name: Sengu System from the menu, and its wiring
         run: test/system/check-system-menu.sh
       - name: Extension catalog from the registry tags
         run: test/extensions/check-extensions-catalog.sh

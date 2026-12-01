@@ -75,7 +75,7 @@ check "NetworkManager and its wait-online are enabled" \
     "$(ena NetworkManager.service) && $(ena NetworkManager-wait-online.service)"
 
 check "the boot stage persists saved networks and Bluetooth pairings" \
-    "grep -q /etc/NetworkManager/system-connections /system/oem/94_isotope_state.yaml && grep -q /var/lib/bluetooth /system/oem/94_isotope_state.yaml"
+    "grep -q /etc/NetworkManager/system-connections /system/oem/94_sengu_state.yaml && grep -q /var/lib/bluetooth /system/oem/94_sengu_state.yaml"
 check "getty@tty1 is enabled, not masked" "$(ena getty@tty1.service)"
 # Kairos' 09_systemd_services.yaml runs this at every boot; on a masked unit it
 # fails and the boot logs "failed to run systemctl enable getty@tty1".
@@ -93,7 +93,7 @@ dm() {
         check "$unit does not start while an install runs" \
             "grep -qx 'ConditionPathExists=!/run/cos/install_mode' $gate && grep -qx 'ConditionPathExists=!/run/cos/install_mode_interactive' $gate"
         check "$unit starts on an installed system or on the live desktop only" \
-            "grep -qx 'ConditionPathExists=|!/run/cos/live_mode' $gate && grep -qx 'ConditionPathExists=|/run/isotope/live-desktop' $gate"
+            "grep -qx 'ConditionPathExists=|!/run/cos/live_mode' $gate && grep -qx 'ConditionPathExists=|/run/sengu/live-desktop' $gate"
         check "$unit is not blocked by live_mode alone (the live desktop needs it)" \
             "! grep -qE '^ConditionPathExists=!/run/cos/live_mode' $gate"
     else
@@ -103,7 +103,7 @@ dm() {
     check "$unit gives tty1 to its login screen (Conflicts=$getty)" "grep -qx 'Conflicts=$getty' $file"
     check "$unit gives tty1 back when it fails (OnFailure=$getty)" "grep -qx 'OnFailure=$getty' $dropin"
     check "getty@tty1 can start again after the login screen gave up" \
-        "grep -qx 'StartLimitIntervalSec=0' /usr/lib/systemd/system/getty@tty1.service.d/20-isotope.conf"
+        "grep -qx 'StartLimitIntervalSec=0' /usr/lib/systemd/system/getty@tty1.service.d/20-sengu.conf"
 }
 dm ly@tty1 /usr/lib/systemd/system/ly@.service \
     /usr/lib/systemd/system/ly@.service.d/20-getty-fallback.conf 'getty@%i.service' \
@@ -117,7 +117,7 @@ dm cosmic-greeter /usr/lib/systemd/system/cosmic-greeter.service \
 # had BAT0, but there was no UPower on the system bus, which COSMIC's battery
 # applet and Noctalia read it from. Both units are wanted by multi-user.target
 # because Kairos never reaches graphical.target, their WantedBy=.
-if run "grep -qx FLAVOR=server /etc/isotope/release" >/dev/null 2>&1; then
+if run "grep -qx FLAVOR=server /etc/sengu/release" >/dev/null 2>&1; then
     echo "SKIP: UPower and power-profiles-daemon (server edition)"
 else
     for s in upower:/usr/lib/upowerd:org.freedesktop.UPower \
@@ -137,9 +137,9 @@ fi
 # (a file manager, the Backup page in Welcome). Its unit is wanted by
 # multi-user.target for the same reason as UPower's. The agent image removes
 # it; the server never had it.
-if run "grep -qx FLAVOR=server /etc/isotope/release" >/dev/null 2>&1; then
+if run "grep -qx FLAVOR=server /etc/sengu/release" >/dev/null 2>&1; then
     echo "SKIP: udisks2 (server edition)"
-elif run "grep -qx FLAVOR=agent /etc/isotope/release" >/dev/null 2>&1; then
+elif run "grep -qx FLAVOR=agent /etc/sengu/release" >/dev/null 2>&1; then
     check "udisks2 is removed from the agent image" \
         "! test -e /usr/lib/udisks2/udisksd && ! test -e /usr/lib/systemd/system/udisks2.service && ! test -L /etc/systemd/system/multi-user.target.wants/udisks2.service"
     check "exfatprogs is removed from the agent image" \
@@ -154,16 +154,16 @@ else
     check "udisks2: D-Bus policy and activation file are installed" \
         "test -f /usr/share/dbus-1/system.d/org.freedesktop.UDisks2.conf && grep -qx 'SystemdService=udisks2.service' /usr/share/dbus-1/system-services/org.freedesktop.UDisks2.service"
     check "udisks2: polkit actions and the session rule are installed" \
-        "test -f /usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy && r=/usr/share/polkit-1/rules.d/50-isotope-udisks.rules && grep -qF 'udisks2.filesystem-mount\"' \$r && grep -qF 'udisks2.eject-media\"' \$r && grep -qF 'udisks2.power-off-drive\"' \$r && grep -q 'subject.local && subject.active' \$r && ! (grep -v '^//' \$r | grep -q 'mount-system\\|unmount-others')"
+        "test -f /usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy && r=/usr/share/polkit-1/rules.d/50-sengu-udisks.rules && grep -qF 'udisks2.filesystem-mount\"' \$r && grep -qF 'udisks2.eject-media\"' \$r && grep -qF 'udisks2.power-off-drive\"' \$r && grep -q 'subject.local && subject.active' \$r && ! (grep -v '^//' \$r | grep -q 'mount-system\\|unmount-others')"
     check "udisks2: only a local active admin may format a disk" \
-        "r=/usr/share/polkit-1/rules.d/50-isotope-udisks.rules && grep -qF 'udisks2.modify-device\"' \$r && grep -qF 'isInGroup(\"admin\")' \$r && ! (grep -v '^//' \$r | grep -q 'modify-device-system\\|other-seat')"
+        "r=/usr/share/polkit-1/rules.d/50-sengu-udisks.rules && grep -qF 'udisks2.modify-device\"' \$r && grep -qF 'isInGroup(\"admin\")' \$r && ! (grep -v '^//' \$r | grep -q 'modify-device-system\\|other-seat')"
     # -V prints the version and exits 1: the check reads what it prints.
     check "exfatprogs: mkfs.exfat and exfatlabel run" \
         "mkfs.exfat --version 2>&1 | grep -q 'exfatprogs version' && exfatlabel --version 2>&1 | grep -q 'exfatprogs version'"
     check "udisks2: the Kairos partitions are ignored by udev" \
-        "r=/usr/lib/udev/rules.d/90-isotope-udisks-ignore.rules && grep -q 'COS_\\*.*UDISKS_IGNORE' \$r && grep -q 'crypto_LUKS.*UDISKS_IGNORE' \$r && grep -q 'COS_.*UDISKS_SYSTEM' \$r"
+        "r=/usr/lib/udev/rules.d/90-sengu-udisks-ignore.rules && grep -q 'COS_\\*.*UDISKS_IGNORE' \$r && grep -q 'crypto_LUKS.*UDISKS_IGNORE' \$r && grep -q 'COS_.*UDISKS_SYSTEM' \$r"
     check "udisks2: the udev rule has no syntax errors" \
-        "udevadm verify /usr/lib/udev/rules.d/90-isotope-udisks-ignore.rules"
+        "udevadm verify /usr/lib/udev/rules.d/90-sengu-udisks-ignore.rules"
 fi
 
 # Disk health: smartctl and smartd from the smartmontools layer, on every image
@@ -174,6 +174,6 @@ check "smartd is installed" "test -x /usr/sbin/smartd && test -f /usr/lib/system
 check "smartd is not enabled" \
     "! ls /etc/systemd/system/*.wants/smartd.service /usr/lib/systemd/system/*.wants/smartd.service 2>/dev/null | grep -q ."
 check "the preset keeps smartd off" \
-    "grep -qx 'disable smartd.service' /usr/lib/systemd/system-preset/80-isotope-smartd.preset"
+    "grep -qx 'disable smartd.service' /usr/lib/systemd/system-preset/80-sengu-smartd.preset"
 
 exit "$fail"

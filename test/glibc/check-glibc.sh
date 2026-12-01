@@ -15,7 +15,7 @@
 #                                      systemd-binfmt, no ELF of the image
 #                                      names ld-linux-x86-64.so.2, and a real
 #                                      glibc program (Ubuntu's /usr/bin/true)
-#                                      reaches `isotope glibc run --loader`.
+#                                      reaches `sengu glibc run --loader`.
 #                                      The server and the agent: none of it.
 #
 # IMAGE mode pulls the image glibc.conf names to take its /usr/bin/true;
@@ -36,12 +36,12 @@ finish() {
 }
 
 loader=usr/lib/ld-linux-x86-64.so.2
-rule_file=usr/lib/binfmt.d/isotope-appimage.conf
-handler=usr/libexec/isotope-appimage
-conf=usr/share/isotope/glibc.conf
-rule=':isotope-appimage:M:8:\x41\x49\x02::/usr/libexec/isotope-appimage:F'
+rule_file=usr/lib/binfmt.d/sengu-appimage.conf
+handler=usr/libexec/sengu-appimage
+conf=usr/share/sengu/glibc.conf
+rule=':sengu-appimage:M:8:\x41\x49\x02::/usr/libexec/sengu-appimage:F'
 help_page=docs/glibc-programs.md
-doc=usr/share/doc/isotope/glibc-programs.md
+doc=usr/share/doc/sengu/glibc-programs.md
 
 # An Ubuntu LTS image reference: docker.io/library/ubuntu:YY.04, YY even.
 # shellcheck disable=SC2317 # called through check
@@ -67,17 +67,17 @@ repo_mode() {
     stage Dockerfile server-config >"$tmp/srvcfg"
     desk=$tmp/desk server=$tmp/server srvcfg=$tmp/srvcfg
 
-    check "the loader's source exists" test -f tools/isotope-glibc-loader.c
+    check "the loader's source exists" test -f tools/sengu-glibc-loader.c
     check "the loader is built static-pie, with no PT_INTERP and no test hook" sh -c "
         grep -q 'cc -static-pie ' '$tmp/loader' &&
         grep -q '! readelf -lW /glibc-loader/$loader | grep -q INTERP' '$tmp/loader' &&
-        grep -q '! grep -q ISOTOPE_GLIBC_LOADER_TEST_ROOT' '$tmp/loader'"
+        grep -q '! grep -q SENGU_GLIBC_LOADER_TEST_ROOT' '$tmp/loader'"
     check "desktop-default copies the loader" grep -qx 'COPY --from=glibc-loader /glibc-loader /' "$desk"
-    check "the handler's source exists" test -f tools/isotope-appimage.c
+    check "the handler's source exists" test -f tools/sengu-appimage.c
     check "the handler is built static-pie, with no PT_INTERP and no test hook" sh -c "
-        grep -q 'cc -static-pie .*/build/isotope-appimage.c -o /appimage-handler/$handler' '$tmp/handler' &&
+        grep -q 'cc -static-pie .*/build/sengu-appimage.c -o /appimage-handler/$handler' '$tmp/handler' &&
         grep -q '! readelf -lW /appimage-handler/$handler | grep -q INTERP' '$tmp/handler' &&
-        grep -q '! grep -q ISOTOPE_APPIMAGE_TEST_ROOT' '$tmp/handler'"
+        grep -q '! grep -q SENGU_APPIMAGE_TEST_ROOT' '$tmp/handler'"
     check "desktop-default copies the handler" grep -qx 'COPY --from=appimage-handler /appimage-handler /' "$desk"
     check "desktop-default copies the help page to /$doc" grep -qx "COPY $help_page /$doc" "$desk"
     check "desktop-default stops without the handler or the help page" sh -c "
@@ -92,7 +92,7 @@ repo_mode() {
         grep -q 'test \"\$(readlink /lib64)\" = usr/lib' '$desk'"
     check "server-default has no loader, no handler, no glibc.conf and no help page" sh -c "! grep -q -e glibc-loader -e appimage-handler -e glibc.conf -e GLIBC_BOX_IMAGE -e glibc-programs.md '$server'"
     check "server-config copies no binfmt rule, no handler and no whole rootfs/common directory that holds them" sh -c "
-        ! grep -q -e binfmt.d -e isotope-appimage '$srvcfg' &&
+        ! grep -q -e binfmt.d -e sengu-appimage '$srvcfg' &&
         ! grep -qE '^COPY $C/(usr/(lib|libexec)/?)? ' '$srvcfg'"
 
     # The pin.
@@ -101,11 +101,11 @@ repo_mode() {
     check "GLIBC_BOX_IMAGE sits under its renovate comment" sh -c "
         grep -B1 '^ARG GLIBC_BOX_IMAGE=' Dockerfile | head -n 1 |
             grep -qx '# renovate: datasource=docker depName=docker.io/library/ubuntu'"
-    check "cmd/isotope falls back to the same image" \
-        grep -qF "glibcDefaultImage = \"$ref\"" cmd/isotope/glibc.go
-    check "cmd/isotope reads image= from /$conf" sh -c "
-        grep -qF 'confFile:   \"/$conf\"' cmd/isotope/glibc.go &&
-        grep -qF '[\"image\"]' cmd/isotope/glibc.go"
+    check "cmd/sengu falls back to the same image" \
+        grep -qF "glibcDefaultImage = \"$ref\"" cmd/sengu/glibc.go
+    check "cmd/sengu reads image= from /$conf" sh -c "
+        grep -qF 'confFile:   \"/$conf\"' cmd/sengu/glibc.go &&
+        grep -qF '[\"image\"]' cmd/sengu/glibc.go"
     check "renovate.json updates GLIBC_BOX_IMAGE to even-year .04 tags only" python3 -I - "$ref" <<'PY'
 import json, re, sys
 ref = sys.argv[1]
@@ -149,20 +149,20 @@ PY
 
     # The docs.
     check "the help page exists" test -f "$help_page"
-    check "isotope glibc --help names the help page in the image, then on GitHub" sh -c "
-        grep -n '/$doc on this system' cmd/isotope/glibc.go | cut -d: -f1 > '$tmp/l1' &&
-        grep -n 'blob/main/$help_page' cmd/isotope/glibc.go | cut -d: -f1 > '$tmp/l2' &&
+    check "sengu glibc --help names the help page in the image, then on GitHub" sh -c "
+        grep -n '/$doc on this system' cmd/sengu/glibc.go | cut -d: -f1 > '$tmp/l1' &&
+        grep -n 'blob/main/$help_page' cmd/sengu/glibc.go | cut -d: -f1 > '$tmp/l2' &&
         [ \$(wc -l < '$tmp/l1') = 1 ] && [ \$(wc -l < '$tmp/l2') = 1 ] && [ \$(cat '$tmp/l1') -lt \$(cat '$tmp/l2') ]"
     check "AGENTS.md has the Programs built for glibc row" grep -q '^| Programs built for glibc |' AGENTS.md
-    check "AGENTS.md's server table says the server has none of it" grep -q 'isotope glibc' <(sed -n '/^## The server edition/,/^## /p' AGENTS.md)
-    check "README.md mentions isotope glibc" grep -q 'isotope glibc' README.md
+    check "AGENTS.md's server table says the server has none of it" grep -q 'sengu glibc' <(sed -n '/^## The server edition/,/^## /p' AGENTS.md)
+    check "README.md mentions sengu glibc" grep -q 'sengu glibc' README.md
     rm -rf "$tmp"
 }
 
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor ref src elfs bad_elfs
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' 2>/dev/null || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' 2>/dev/null || true)
     echo "image $img, flavor ${flavor:-unknown}"
     in_image() { # in_image DESC CMD: CMD in the image, unprivileged
         if docker run --rm --network none --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
@@ -178,7 +178,7 @@ image_mode() {
         ;;
     sway | i3 | cosmic | niri) ;;
     *)
-        bad "unknown flavor '${flavor}' in $img's /etc/isotope/release"
+        bad "unknown flavor '${flavor}' in $img's /etc/sengu/release"
         return
         ;;
     esac
@@ -201,7 +201,7 @@ image_mode() {
     in_image "binfmt_misc is mounted on demand (the automount) and is a module or built in" \
         "test -L /usr/lib/systemd/system/sysinit.target.wants/proc-sys-fs-binfmt_misc.automount &&
          { ls /usr/lib/modules/*/kernel/fs/binfmt_misc.ko* || grep -qs '/binfmt_misc.ko\$' /usr/lib/modules/*/modules.builtin; }"
-    in_image "isotope has the glibc command" "isotope glibc help | grep -q 'isotope glibc run'"
+    in_image "sengu has the glibc command" "sengu glibc help | grep -q 'sengu glibc run'"
 
     work=$(mktemp -d)
     cid=""
@@ -230,7 +230,7 @@ image_mode() {
     cid=""
 
     # A real glibc program, as the kernel starts it on the image: Ubuntu's
-    # /usr/bin/true, run as a user, with a fake isotope that writes its
+    # /usr/bin/true, run as a user, with a fake sengu that writes its
     # arguments, mounted read-only over the real one.
     src=${GLIBC_TEST_IMAGE:-$ref}
     if [ -z "$src" ]; then
@@ -254,25 +254,25 @@ image_mode() {
     check "$src's /usr/bin/true ($real) is a glibc program" sh -c "
         tar -c -C '$work/prog' true | python3 -I test/glibc/scan-elf-interp.py |
             grep -qx '/true	/lib64/ld-linux-x86-64.so.2'"
-    cat >"$work/isotope" <<'SH'
+    cat >"$work/sengu" <<'SH'
 #!/bin/sh
 {
     for a in "$@"; do printf '%s\n' "$a"; done
-    printf 'ARGV0=%s\n' "${ISOTOPE_GLIBC_ARGV0-unset}"
+    printf 'ARGV0=%s\n' "${SENGU_GLIBC_ARGV0-unset}"
 } >/out/argv
 SH
-    chmod 755 "$work/isotope" "$work/prog/true"
+    chmod 755 "$work/sengu" "$work/prog/true"
     chmod 777 "$work/out"
     docker run --rm --network none --user 1000:1000 \
         -v "$work/prog:/opt/glibc-test:ro" \
-        -v "$work/isotope:/usr/bin/isotope:ro" \
+        -v "$work/sengu:/usr/bin/sengu:ro" \
         -v "$work/out:/out" \
         --entrypoint /opt/glibc-test/true "$img" a 'b c' >"$work/run.log" 2>&1 || true
     printf '%s\n' glibc run --loader -- /opt/glibc-test/true a 'b c' ARGV0=/opt/glibc-test/true >"$work/want"
     if cmp -s "$work/want" "$work/out/argv"; then
-        pass "a glibc program started on the image reaches isotope glibc run --loader -- PATH ARGS"
+        pass "a glibc program started on the image reaches sengu glibc run --loader -- PATH ARGS"
     else
-        bad "a glibc program started on the image reaches isotope glibc run --loader -- PATH ARGS"
+        bad "a glibc program started on the image reaches sengu glibc run --loader -- PATH ARGS"
         echo "    want:"; sed 's/^/      /' "$work/want"
         echo "    got:"; sed 's/^/      /' "$work/out/argv" 2>/dev/null || echo "      (nothing)"
         echo "    output:"; sed 's/^/      /' "$work/run.log"

@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Actions of sengu-updated. The defaults refuse everyone: the rule in
+  rules.d/50-sengu-update.rules grants every action to the admin group, and
+  the service never asks for interactive authentication.
+-->
+<policyconfig>
+  <vendor>Sengu</vendor>
+  <vendor_url>https://github.com/kairos-io/sengu</vendor_url>
+
+  <action id="io.kairos.sengu-update.apply">
+    <description>Install or cancel a Sengu system update</description>
+    <message>Only members of the admin group can install or cancel a system update.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.reboot">
+    <description>Restart the system to finish a Sengu update, or into the previous system</description>
+    <message>Only members of the admin group can restart the system from the updater.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.extensions">
+    <description>Install, enable, disable or remove a system extension</description>
+    <message>Only members of the admin group can change system extensions: they run as root.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+  <action id="io.kairos.sengu-update.recovery">
+    <description>Show, replace or reseal the disk recovery key</description>
+    <message>Only members of the admin group can change how the disk is unlocked.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.settings">
+    <description>Change a system setting, such as the language</description>
+    <message>Only members of the admin group can change system settings.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.backup">
+    <description>Back up this machine, or change when it backs up</description>
+    <message>Only members of the admin group can back up this machine.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.users">
+    <description>Add or remove users, set their passwords, or make them administrators</description>
+    <message>Authentication is required to manage the users of this computer</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.firewall">
+    <description>Turn the firewall on or off, or change the ports it lets in</description>
+    <message>Only members of the admin group can change the firewall.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.printers">
+    <description>Add or remove printers, or choose the default printer</description>
+    <message>Only members of the admin group can add or remove printers.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.restore">
+    <description>Restore a whole backup onto this new machine</description>
+    <message>Only members of the admin group can restore a backup onto this machine.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.shares">
+    <description>Mount or unmount your own network shares</description>
+    <message>Only the person at this computer's screen can mount a network share.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+  </action>
+
+  <action id="io.kairos.sengu-update.shares-nfs">
+    <description>Mount an NFS share</description>
+    <message>Only an administrator at this computer's screen can mount an NFS share.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

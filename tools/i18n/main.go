@@ -22,14 +22,14 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/sengu/pkg/i18n/gettext"
 )
 
 // poDir is the catalogs' directory, relative to the repository root.
 const poDir = "pkg/i18n/po"
 
 // importPath is the package whose calls are extracted.
-const importPath = "github.com/kairos-io/isotope/pkg/i18n"
+const importPath = "github.com/kairos-io/sengu/pkg/i18n"
 
 // domain is one catalog: the source directories its messages come from.
 // Each directory is read with its subdirectories, except testdata.
@@ -40,10 +40,10 @@ type domain struct {
 
 var domains = []domain{
 	{"guikit", []string{"pkg/guikit"}},
-	{"isotope-installer", []string{"cmd/isotope-install-gui", "cmd/isotope-install-ui", "pkg/installer"}},
-	{"isotope-system", []string{"cmd/isotope-system"}},
-	{"isotope-tray", []string{"cmd/isotope"}},
-	{"isotope-welcome", []string{"cmd/isotope-welcome"}},
+	{"sengu-installer", []string{"cmd/sengu-install-gui", "cmd/sengu-install-ui", "pkg/installer"}},
+	{"sengu-system", []string{"cmd/sengu-system"}},
+	{"sengu-tray", []string{"cmd/sengu"}},
+	{"sengu-welcome", []string{"cmd/sengu-welcome"}},
 }
 
 // pluralForms is the Plural-Forms header a new catalog gets, by language.
@@ -201,7 +201,7 @@ func merge(pot, old *gettext.File, lang, dom string) (*gettext.File, error) {
 			return nil, fmt.Errorf("no Plural-Forms known for %q: add it to pluralForms in tools/i18n/main.go", lang)
 		}
 		header = &gettext.Entry{Str: []string{
-			"Project-Id-Version: isotope " + dom + "\n" +
+			"Project-Id-Version: sengu " + dom + "\n" +
 				"Language: " + lang + "\n" +
 				"MIME-Version: 1.0\n" +
 				"Content-Type: text/plain; charset=UTF-8\n" +

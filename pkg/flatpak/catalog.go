@@ -435,9 +435,9 @@ func (c *Catalog) Search(q string) []App {
 	return out
 }
 
-// ReadPicks reads the IDs of Isotope Welcome's list of apps
-// (/usr/share/isotope/first-run-apps.list: group|ID|label|on or off), in
-// order: the Browse tab's "Isotope picks".
+// ReadPicks reads the IDs of Sengu Welcome's list of apps
+// (/usr/share/sengu/first-run-apps.list: group|ID|label|on or off), in
+// order: the Browse tab's "Sengu picks".
 func ReadPicks(path string) ([]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -458,5 +458,5 @@ func ReadPicks(path string) ([]string, error) {
 	return ids, sc.Err()
 }
 
-// PicksFile is Isotope Welcome's list of apps.
-const PicksFile = "/usr/share/isotope/first-run-apps.list"
+// PicksFile is Sengu Welcome's list of apps.
+const PicksFile = "/usr/share/sengu/first-run-apps.list"

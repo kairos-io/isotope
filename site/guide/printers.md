@@ -1,12 +1,12 @@
 # Printers
 
-Isotope prints to printers that work without a driver: network printers with IPP Everywhere, AirPrint or Mopria, and USB printers with IPP over USB. You do not install a driver.
+Sengu prints to printers that work without a driver: network printers with IPP Everywhere, AirPrint or Mopria, and USB printers with IPP over USB. You do not install a driver.
 
 Open the page: press [[Super+Escape]], choose **System**, then choose **Printers**.
 
 Only an administrator can add or remove printers, or choose the default printer. Every user can print.
 
-![The Printers page: the printers of the computer and the printers found on the network.](../../cmd/isotope-system/testdata/printers-admin.png)
+![The Printers page: the printers of the computer and the printers found on the network.](../../cmd/sengu-system/testdata/printers-admin.png)
 
 ## Add a printer
 
@@ -16,7 +16,7 @@ Only an administrator can add or remove printers, or choose the default printer.
 
 A USB printer is set up automatically while it is plugged in. It shows **Set up automatically while it is plugged in**.
 
-A printer that shows **Needs a driver** does not work without a driver. Isotope cannot use it.
+A printer that shows **Needs a driver** does not work without a driver. Sengu cannot use it.
 
 ## Print a test page
 

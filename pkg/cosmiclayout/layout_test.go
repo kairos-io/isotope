@@ -150,16 +150,16 @@ func TestCurrentLayout(t *testing.T) {
 	}
 }
 
-// isotopeLayout builds a layout with the shipped isotope id and the panel
+// senguLayout builds a layout with the shipped sengu id and the panel
 // directories Task 4 ships, in a temp dir.
-func isotopeLayout(t *testing.T) Layout {
+func senguLayout(t *testing.T) Layout {
 	t.Helper()
 	d := filepath.Join(t.TempDir(), SystemLayoutID)
 	for _, n := range []string{"com.system76.CosmicPanel", "com.system76.CosmicPanel.Panel", "com.system76.CosmicPanel.Dock"} {
 		os.MkdirAll(filepath.Join(d, n, "v1"), 0o755)
 		os.WriteFile(filepath.Join(d, n, "v1", "k"), []byte("v"), 0o644)
 	}
-	return Layout{ID: SystemLayoutID, Name: "Isotope", Dir: d}
+	return Layout{ID: SystemLayoutID, Name: "Sengu", Dir: d}
 }
 
 func TestApplySystemLayoutRemovesUserPanelDirs(t *testing.T) {
@@ -173,7 +173,7 @@ func TestApplySystemLayoutRemovesUserPanelDirs(t *testing.T) {
 	os.WriteFile(filepath.Join(tk, "k"), []byte("v"), 0o644)
 
 	r := &fakeRunner{}
-	if err := ApplyLayout(r, home, isotopeLayout(t)); err != nil {
+	if err := ApplyLayout(r, home, senguLayout(t)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(panel); err == nil {
@@ -189,7 +189,7 @@ func TestApplySystemLayoutRemovesUserPanelDirs(t *testing.T) {
 
 func TestCurrentLayoutIsSystemWhenUserHasNoPanelDirs(t *testing.T) {
 	ls, _ := Layouts(layoutFixtures)
-	ls = append([]Layout{isotopeLayout(t)}, ls...)
+	ls = append([]Layout{senguLayout(t)}, ls...)
 	home := t.TempDir()
 	if got := CurrentLayout(home, ls); got != SystemLayoutID {
 		t.Fatalf("empty home: %q", got)
@@ -203,7 +203,7 @@ func TestCurrentLayoutIsSystemWhenUserHasNoPanelDirs(t *testing.T) {
 
 func TestCurrentLayoutNotSystemWhenUserHasPanelDirs(t *testing.T) {
 	ls, _ := Layouts(layoutFixtures)
-	ls = append([]Layout{isotopeLayout(t)}, ls...)
+	ls = append([]Layout{senguLayout(t)}, ls...)
 	home := t.TempDir()
 	ApplyLayout(&fakeRunner{}, home, fixtureLayout(t, "bottom-panel"))
 	if got := CurrentLayout(home, ls); got != "bottom-panel" {
@@ -257,7 +257,7 @@ func readFile(t *testing.T, p string) string {
 	return string(b)
 }
 
-// dockKeys are the keys Isotope System's Look & feel page tunes on its own:
+// dockKeys are the keys Sengu System's Look & feel page tunes on its own:
 // they do not make a style.
 var dockKeys = map[string][]string{"com.system76.CosmicPanel.Dock": {"autohide", "size"}}
 
@@ -277,7 +277,7 @@ func writeUser(t *testing.T, home, rel, s string) {
 // value, or a file the layout does not have, does not match.
 func TestCurrentLayoutIgnoringSystemComparesValues(t *testing.T) {
 	ls, _ := Layouts(layoutFixtures)
-	iso := isotopeLayout(t)
+	iso := senguLayout(t)
 	ls = append([]Layout{iso}, ls...)
 	home := t.TempDir()
 	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != SystemLayoutID {
@@ -309,7 +309,7 @@ func TestCurrentLayoutIgnoringSystemComparesValues(t *testing.T) {
 // A copied layout matches by value too, its ignored keys aside.
 func TestCurrentLayoutIgnoringCopiedLayout(t *testing.T) {
 	ls, _ := Layouts(layoutFixtures)
-	ls = append([]Layout{isotopeLayout(t)}, ls...)
+	ls = append([]Layout{senguLayout(t)}, ls...)
 	home := t.TempDir()
 	ApplyLayout(&fakeRunner{}, home, fixtureLayout(t, "top-panel-and-bottom-dock"))
 	if got := CurrentLayoutIgnoring(home, ls, dockKeys); got != "top-panel-and-bottom-dock" {
@@ -335,7 +335,7 @@ func TestCurrentLayoutIgnoringCopiedLayout(t *testing.T) {
 // A copied layout that differs from the system one only in ignored keys is
 // the copy, not the system layout.
 func TestCurrentLayoutIgnoringPrefersTheCopy(t *testing.T) {
-	iso := isotopeLayout(t)
+	iso := senguLayout(t)
 	cp := filepath.Join(t.TempDir(), "dock-hides")
 	os.MkdirAll(cp, 0o755)
 	if err := copyDir(iso.Dir, cp); err != nil {

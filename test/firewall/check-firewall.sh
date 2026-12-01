@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The checks are strings that the inner sh expands, on purpose.
 # shellcheck disable=SC2016
-# Isotope's firewall (isotope-firewall.service, table inet isotope).
+# Sengu's firewall (sengu-firewall.service, table inet sengu).
 #
 #   test/firewall/check-firewall.sh --repo        the tree, and the loader
 #                                                 against a fake nft (CI)
@@ -37,13 +37,13 @@ finish() {
     exit "$fail"
 }
 
-unit=usr/lib/systemd/system/isotope-firewall.service
-link=etc/systemd/system/sysinit.target.wants/isotope-firewall.service
+unit=usr/lib/systemd/system/sengu-firewall.service
+link=etc/systemd/system/sysinit.target.wants/sengu-firewall.service
 
 # ---------------------------------------------------------------------------
 repo_mode() {
     local C=rootfs/common
-    local base=$C/usr/share/isotope/firewall.nft defaults=$C/usr/share/isotope/firewall-default.nft
+    local base=$C/usr/share/sengu/firewall.nft defaults=$C/usr/share/sengu/firewall-default.nft
     check "the unit exists" test -f "$C/$unit"
     check "the unit is linked into sysinit.target" \
         test "$(readlink "$C/$link")" = "/$unit"
@@ -52,31 +52,31 @@ repo_mode() {
     done
     check "the unit runs before network-pre.target" grep -qx 'Before=network-pre.target shutdown.target' "$C/$unit"
     check "the unit wants network-pre.target" grep -qx 'Wants=network-pre.target' "$C/$unit"
-    check "the unit loads with isotope-firewall load" grep -qx 'ExecStart=/usr/libexec/isotope-firewall load' "$C/$unit"
-    check "the unit reloads in one transaction (ExecReload is load, not unload)" grep -qx 'ExecReload=/usr/libexec/isotope-firewall load' "$C/$unit"
+    check "the unit loads with sengu-firewall load" grep -qx 'ExecStart=/usr/libexec/sengu-firewall load' "$C/$unit"
+    check "the unit reloads in one transaction (ExecReload is load, not unload)" grep -qx 'ExecReload=/usr/libexec/sengu-firewall load' "$C/$unit"
     check "the unit's start and reload are bounded" grep -qx 'TimeoutSec=30' "$C/$unit"
-    check "the unit unloads when it stops" grep -qx 'ExecStop=/usr/libexec/isotope-firewall unload' "$C/$unit"
-    check "isotope-updated reloads the unit, never restarts it" sh -c "grep -q '\"reload-or-restart\", \"isotope-firewall.service\"' cmd/isotope/firewall.go && ! grep -q '\"restart\", \"isotope-firewall' cmd/isotope/firewall.go"
-    check "the loader is executable" test -x "$C/usr/libexec/isotope-firewall"
-    check "no file flushes the ruleset or another table" sh -c "! grep -hv '^[[:space:]]*#' $base $defaults $C/usr/libexec/isotope-firewall | grep -q flush"
+    check "the unit unloads when it stops" grep -qx 'ExecStop=/usr/libexec/sengu-firewall unload' "$C/$unit"
+    check "sengu-updated reloads the unit, never restarts it" sh -c "grep -q '\"reload-or-restart\", \"sengu-firewall.service\"' cmd/sengu/firewall.go && ! grep -q '\"restart\", \"sengu-firewall' cmd/sengu/firewall.go"
+    check "the loader is executable" test -x "$C/usr/libexec/sengu-firewall"
+    check "no file flushes the ruleset or another table" sh -c "! grep -hv '^[[:space:]]*#' $base $defaults $C/usr/libexec/sengu-firewall | grep -q flush"
     check "the base ruleset drops input by default" grep -q 'type filter hook input priority filter; policy drop;' "$base"
     check "the base ruleset hooks only input" sh -c "[ \$(grep -c 'hook ' $base) = 1 ]"
     check "SSH is not a fixed rule (it can be removed)" sh -c "! grep -q 'dport 22' $base"
     check "SSH is in the default allowed list" grep -q 'tcp dport 22 accept comment "SSH"' "$defaults"
     check "no image has a separate server ruleset" sh -c "! find rootfs -name 'firewall-server.nft' | grep -q ."
     check "the server-config stage copies the unit, the loader and both rulesets" sh -c "
-        sed -n '/^FROM scratch AS server-config/,/^FROM /p' Dockerfile > /tmp/isotope-server-config.\$\$ &&
-        grep -q 'COPY $C/$unit /$unit' /tmp/isotope-server-config.\$\$ &&
-        grep -q 'COPY $C/usr/libexec/isotope-firewall /usr/libexec/isotope-firewall' /tmp/isotope-server-config.\$\$ &&
-        grep -q 'COPY $base $defaults /usr/share/isotope/' /tmp/isotope-server-config.\$\$ &&
-        grep -q 'COPY $C/etc/systemd/system/sysinit.target.wants/ ' /tmp/isotope-server-config.\$\$; rc=\$?; rm -f /tmp/isotope-server-config.\$\$; exit \$rc"
+        sed -n '/^FROM scratch AS server-config/,/^FROM /p' Dockerfile > /tmp/sengu-server-config.\$\$ &&
+        grep -q 'COPY $C/$unit /$unit' /tmp/sengu-server-config.\$\$ &&
+        grep -q 'COPY $C/usr/libexec/sengu-firewall /usr/libexec/sengu-firewall' /tmp/sengu-server-config.\$\$ &&
+        grep -q 'COPY $base $defaults /usr/share/sengu/' /tmp/sengu-server-config.\$\$ &&
+        grep -q 'COPY $C/etc/systemd/system/sysinit.target.wants/ ' /tmp/sengu-server-config.\$\$; rc=\$?; rm -f /tmp/sengu-server-config.\$\$; exit \$rc"
     check "the desktop and server stages stop on a base without nft" sh -c "[ \$(grep -c '^RUN test -x /usr/sbin/nft ||' Dockerfile) = 2 ]"
     check "the agent removes the unit, its link, the loader and both rulesets" sh -c "
-        grep -q 'rm -f /etc/systemd/system/sysinit.target.wants/isotope-firewall.service' Dockerfile.agent &&
-        grep -q '/usr/libexec/isotope-firewall /usr/share/isotope/firewall.nft' Dockerfile.agent &&
-        grep -q '/usr/share/isotope/firewall-default.nft' Dockerfile.agent"
+        grep -q 'rm -f /etc/systemd/system/sysinit.target.wants/sengu-firewall.service' Dockerfile.agent &&
+        grep -q '/usr/libexec/sengu-firewall /usr/share/sengu/firewall.nft' Dockerfile.agent &&
+        grep -q '/usr/share/sengu/firewall-default.nft' Dockerfile.agent"
     check "the polkit file declares the firewall action" \
-        grep -q '<action id="io.kairos.isotope-update.firewall">' "$C/usr/share/polkit-1/actions/io.kairos.isotope-update.policy"
+        grep -q '<action id="io.kairos.sengu-update.firewall">' "$C/usr/share/polkit-1/actions/io.kairos.sengu-update.policy"
 
     # The loader, against a fake nft that records what it is given.
     local w; w=$(mktemp -d)
@@ -94,15 +94,15 @@ case "$*" in
     in=$(cat)
     printf '%s\n' "$in" >>"$FAKE_NFT_LOG"
     if [ -n "${FAKE_NFT_FAIL_ON:-}" ] && printf '%s' "$in" | grep -q "$FAKE_NFT_FAIL_ON"; then exit 1; fi ;;
-"list table inet isotope") [ -z "${FAKE_NFT_NO_TABLE:-}" ] || exit 1 ;;
+"list table inet sengu") [ -z "${FAKE_NFT_NO_TABLE:-}" ] || exit 1 ;;
 esac
 exit 0
 EOF
     chmod +x "$w/bin/nft"
     run() { # run ARG: the loader, with the log in $w/log
         : >"$w/log"
-        ISOTOPE_FIREWALL_SHARE="$w/share" ISOTOPE_FIREWALL_ETC="$w/etc" ISOTOPE_FIREWALL_NFT="$w/bin/nft" \
-            ISOTOPE_FIREWALL_OEM="$w/oem.yaml" FAKE_NFT_LOG="$w/log" sh "$C/usr/libexec/isotope-firewall" "$@"
+        SENGU_FIREWALL_SHARE="$w/share" SENGU_FIREWALL_ETC="$w/etc" SENGU_FIREWALL_NFT="$w/bin/nft" \
+            SENGU_FIREWALL_OEM="$w/oem.yaml" FAKE_NFT_LOG="$w/log" sh "$C/usr/libexec/sengu-firewall" "$@"
     }
     run load >/dev/null
     check "load with no settings loads the base ruleset (on by default)" grep -q 'policy drop' "$w/log"
@@ -117,24 +117,24 @@ EOF
     check "an unreadable settings file loads the base rules without the defaults" \
         sh -c "grep -q 'policy drop' '$w/log' && ! grep -q 'dport 22' '$w/log'"
     rm "$w/oem.yaml"
-    printf 'table inet isotope {\n\tchain input {\n\t\ttcp dport 8080 accept comment "dev"\n\t}\n}\n' >"$w/etc/firewall.nft"
+    printf 'table inet sengu {\n\tchain input {\n\t\ttcp dport 8080 accept comment "dev"\n\t}\n}\n' >"$w/etc/firewall.nft"
     run load >/dev/null
     check "saved settings replace the defaults: SSH removed stays removed" \
         sh -c "awk '/policy drop/{a=NR} /dport 8080/{c=NR} END{exit !(a && c && a<c)}' '$w/log' && ! grep -q 'dport 22' '$w/log'"
     echo off >"$w/etc/firewall"
     run load >/dev/null
     check "off deletes the table and loads nothing" \
-        sh -c "grep -qx 'nft delete table inet isotope' '$w/log' && ! grep -q 'policy drop' '$w/log'"
+        sh -c "grep -qx 'nft delete table inet sengu' '$w/log' && ! grep -q 'policy drop' '$w/log'"
     : >"$w/log"
     FAKE_NFT_NO_TABLE=1 run unload
     check "unload without the table deletes nothing" sh -c "! grep -q delete '$w/log'"
     run unload
-    check "unload deletes only table inet isotope" \
-        sh -c "[ \"\$(grep '^nft ' '$w/log' | grep -v '^nft list ')\" = 'nft delete table inet isotope' ]"
+    check "unload deletes only table inet sengu" \
+        sh -c "[ \"\$(grep '^nft ' '$w/log' | grep -v '^nft list ')\" = 'nft delete table inet sengu' ]"
     echo on >"$w/etc/firewall"
     : >"$w/log"
-    if ISOTOPE_FIREWALL_SHARE="$w/share" ISOTOPE_FIREWALL_ETC="$w/etc" ISOTOPE_FIREWALL_NFT="$w/bin/nft" \
-        ISOTOPE_FIREWALL_OEM="$w/oem.yaml" FAKE_NFT_LOG="$w/log" FAKE_NFT_FAIL_ON='dport 8080' sh "$C/usr/libexec/isotope-firewall" load >/dev/null 2>&1; then
+    if SENGU_FIREWALL_SHARE="$w/share" SENGU_FIREWALL_ETC="$w/etc" SENGU_FIREWALL_NFT="$w/bin/nft" \
+        SENGU_FIREWALL_OEM="$w/oem.yaml" FAKE_NFT_LOG="$w/log" FAKE_NFT_FAIL_ON='dport 8080' sh "$C/usr/libexec/sengu-firewall" load >/dev/null 2>&1; then
         bad "a broken allowed-ports file fails the unit"
     else
         pass "a broken allowed-ports file fails the unit"
@@ -149,7 +149,7 @@ EOF
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release')
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release')
     echo "image $img, flavor ${flavor:-unknown}"
     in_image() { # in_image DESC CMD: CMD in the image, unprivileged
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
@@ -165,46 +165,46 @@ image_mode() {
     }
     if [ "$flavor" = agent ]; then
         in_image "the agent has no firewall unit or link" \
-            "! test -e /$unit && ! test -e /$link && ! find /etc/systemd /usr/lib/systemd -name 'isotope-firewall*' | grep -q ."
-        in_image "the agent has no firewall loader" "! test -e /usr/libexec/isotope-firewall"
+            "! test -e /$unit && ! test -e /$link && ! find /etc/systemd /usr/lib/systemd -name 'sengu-firewall*' | grep -q ."
+        in_image "the agent has no firewall loader" "! test -e /usr/libexec/sengu-firewall"
         in_image "the agent has no firewall ruleset" \
-            "! test -e /usr/share/isotope/firewall.nft && ! test -e /usr/share/isotope/firewall-default.nft"
+            "! test -e /usr/share/sengu/firewall.nft && ! test -e /usr/share/sengu/firewall-default.nft"
         finish
     fi
     in_image "nft is in the image" "test -x /usr/sbin/nft"
     in_image "the unit is enabled (linked into sysinit.target)" "test \"\$(readlink /$link)\" = /$unit && test -f /$unit"
     in_image "the unit is off on a live boot" "grep -qx 'ConditionPathExists=!/run/cos/live_mode' /$unit"
-    in_image "the unit reloads in one transaction" "grep -qx 'ExecReload=/usr/libexec/isotope-firewall load' /$unit"
+    in_image "the unit reloads in one transaction" "grep -qx 'ExecReload=/usr/libexec/sengu-firewall load' /$unit"
     in_image "nftables.service (flush ruleset) is not enabled" "! find /etc/systemd/system -name nftables.service | grep -q ."
-    in_netns "nft -c -f /usr/share/isotope/firewall.nft" "nft -c -f /usr/share/isotope/firewall.nft"
-    in_netns "nft -c -f /usr/share/isotope/firewall-default.nft" "nft -c -f /usr/share/isotope/firewall-default.nft"
-    in_netns "isotope-firewall check (every file, as the unit loads them)" "/usr/libexec/isotope-firewall check"
+    in_netns "nft -c -f /usr/share/sengu/firewall.nft" "nft -c -f /usr/share/sengu/firewall.nft"
+    in_netns "nft -c -f /usr/share/sengu/firewall-default.nft" "nft -c -f /usr/share/sengu/firewall-default.nft"
+    in_netns "sengu-firewall check (every file, as the unit loads them)" "/usr/libexec/sengu-firewall check"
     # The daemon's own output for notes that are hard on nft's parser
-    # (cmd/isotope TestFirewallRulesGolden writes it), with the image's nft.
-    if docker run --rm --network none --cap-add NET_ADMIN -v "$PWD/cmd/isotope/testdata/firewall-rules.nft:/tmp/rules.nft:ro" \
-        --entrypoint sh "$img" -c 'cat /usr/share/isotope/firewall.nft /tmp/rules.nft | nft -c -f -' >/dev/null 2>&1; then
-        pass "the image's nft takes the rules isotope-updated writes"
+    # (cmd/sengu TestFirewallRulesGolden writes it), with the image's nft.
+    if docker run --rm --network none --cap-add NET_ADMIN -v "$PWD/cmd/sengu/testdata/firewall-rules.nft:/tmp/rules.nft:ro" \
+        --entrypoint sh "$img" -c 'cat /usr/share/sengu/firewall.nft /tmp/rules.nft | nft -c -f -' >/dev/null 2>&1; then
+        pass "the image's nft takes the rules sengu-updated writes"
     else
-        bad "the image's nft takes the rules isotope-updated writes"
+        bad "the image's nft takes the rules sengu-updated writes"
     fi
     in_image "the polkit file declares the firewall action" \
-        "grep -q '<action id=\"io.kairos.isotope-update.firewall\">' /usr/share/polkit-1/actions/io.kairos.isotope-update.policy"
-    in_image "isotope has the firewall command" "isotope firewall help | grep -q 'allow PORT/PROTO'"
+        "grep -q '<action id=\"io.kairos.sengu-update.firewall\">' /usr/share/polkit-1/actions/io.kairos.sengu-update.policy"
+    in_image "sengu has the firewall command" "sengu firewall help | grep -q 'allow PORT/PROTO'"
     in_image "SSH is a default the administrator can remove, not a fixed rule" \
-        "grep -q 'tcp dport 22 accept' /usr/share/isotope/firewall-default.nft && ! grep -q 'dport 22' /usr/share/isotope/firewall.nft"
+        "grep -q 'tcp dport 22 accept' /usr/share/sengu/firewall-default.nft && ! grep -q 'dport 22' /usr/share/sengu/firewall.nft"
 }
 
 # ---------------------------------------------------------------------------
 # --load: the ruleset in the runner's own network namespace, next to Docker.
 load_mode() {
-    local img="$1" flavor web=isotope-fw-web host=isotope-fw-host net=isotope-fw-net ns=isotope-fw
+    local img="$1" flavor web=sengu-fw-web host=sengu-fw-host net=sengu-fw-net ns=sengu-fw
     local box=busybox:1.37 lan=""
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release')
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release')
     if [ "$flavor" = agent ]; then
         echo "SKIP: the agent has no firewall"
         finish
     fi
-    fw() { docker run --rm --privileged --network host --entrypoint /usr/libexec/isotope-firewall "$img" "$@"; }
+    fw() { docker run --rm --privileged --network host --entrypoint /usr/libexec/sengu-firewall "$img" "$@"; }
     nftc() { docker run --rm --privileged --network host --entrypoint nft "$img" "$@"; }
     has() { grep -q -e "$1" <<<"$2"; } # has PATTERN TEXT
     cleanup() {
@@ -279,10 +279,10 @@ load_mode() {
     before=$(nftc list tables | sort)
     echo "tables before:"; printf '  %s\n' "$before"
 
-    if fw load; then pass "isotope-firewall load"; else bad "isotope-firewall load"; fi
+    if fw load; then pass "sengu-firewall load"; else bad "sengu-firewall load"; fi
     rs=$(nftc list ruleset)
-    sed -n '/^table inet isotope/,/^}/p' <<<"$rs"
-    if has '^table inet isotope' "$rs"; then pass "the ruleset has table inet isotope"; else bad "the ruleset has table inet isotope"; fi
+    sed -n '/^table inet sengu/,/^}/p' <<<"$rs"
+    if has '^table inet sengu' "$rs"; then pass "the ruleset has table inet sengu"; else bad "the ruleset has table inet sengu"; fi
     if has 'hook input priority filter; policy drop;' "$rs"; then pass "its input chain drops by default"; else bad "its input chain drops by default"; fi
     if has 'tcp dport 22 accept comment "SSH"' "$rs"; then pass "SSH is allowed by default"; else bad "SSH is allowed by default"; fi
     after=$(nftc list tables | sort)
@@ -303,16 +303,16 @@ load_mode() {
     # A reload (the unit's ExecReload) replaces the table in one transaction:
     # the same rules, once.
     if fw load; then pass "a second load (the reload)"; else bad "a second load (the reload)"; fi
-    local rs2; rs2=$(nftc list table inet isotope)
-    if [ "$(grep -c 'dport 22' <<<"$rs2")" = 1 ] && [ "$(sed -n '/^table inet isotope/,/^}/p' <<<"$rs")" = "$rs2" ]; then
+    local rs2; rs2=$(nftc list table inet sengu)
+    if [ "$(grep -c 'dport 22' <<<"$rs2")" = 1 ] && [ "$(sed -n '/^table inet sengu/,/^}/p' <<<"$rs")" = "$rs2" ]; then
         pass "the reload leaves the same rules, once"
     else
         bad "the reload leaves the same rules, once"
     fi
 
-    if fw unload; then pass "isotope-firewall unload"; else bad "isotope-firewall unload"; fi
+    if fw unload; then pass "sengu-firewall unload"; else bad "sengu-firewall unload"; fi
     after=$(nftc list tables | sort)
-    if has 'inet isotope' "$after"; then bad "unload deletes table inet isotope"; else pass "unload deletes table inet isotope"; fi
+    if has 'inet sengu' "$after"; then bad "unload deletes table inet sengu"; else pass "unload deletes table inet sengu"; fi
     if [ "$after" = "$before" ]; then pass "unload keeps every other table"; else bad "unload keeps every other table"; fi
     check "after unload the host port answers again" from_lan 18081
     # Clean up here, not at exit: cleanup reads this function's locals, which

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assert the Isotope look is in a built image.
+# Assert the Sengu look is in a built image.
 #
 #   test/look/check-look.sh IMAGE DESKTOP
 #
@@ -42,7 +42,7 @@ if [ -z "$pin" ]; then echo "FAIL: no CONFLUX_COMMIT in the Dockerfile"; fail=1;
 fi
 check "Conflux holds only the theme (no Workspace, images, preview.png, update.sh, .github)" \
     "for n in Workspace images preview.png update.sh .github README.md; do test ! -e $C/\$n || exit 1; done"
-check "the Conflux alias links are listed in conflux-links.txt" "test -s /usr/share/isotope/conflux-links.txt"
+check "the Conflux alias links are listed in conflux-links.txt" "test -s /usr/share/sengu/conflux-links.txt"
 
 # An app ID resolves if Conflux has apps/scalable/<id>.svg, or it is listed in
 # conflux-missing.txt (an app with no fitting Conflux icon).
@@ -50,17 +50,17 @@ check "the Conflux alias links are listed in conflux-links.txt" "test -s /usr/sh
 resolve='
 id_ok() {
     test -e /usr/share/icons/Conflux/apps/scalable/$1.svg && return 0
-    grep -q "^$1 " /usr/share/isotope/conflux-missing.txt
+    grep -q "^$1 " /usr/share/sengu/conflux-missing.txt
 }'
 check "first-run apps have a Conflux icon or are listed as missing" \
-    "$resolve; test -f /usr/share/isotope/first-run-apps.list && grep -v '^#' /usr/share/isotope/first-run-apps.list | cut -d'|' -f2 | while read -r id; do [ -n \"\$id\" ] || continue; id_ok \$id || { echo \$id; exit 1; }; done"
-# The live launcher's icon (isotope-install.desktop, hidden in the image) and
+    "$resolve; test -f /usr/share/sengu/first-run-apps.list && grep -v '^#' /usr/share/sengu/first-run-apps.list | cut -d'|' -f2 | while read -r id; do [ -n \"\$id\" ] || continue; id_ok \$id || { echo \$id; exit 1; }; done"
+# The live launcher's icon (sengu-install.desktop, hidden in the image) and
 # the id the live welcome pins in COSMIC's dock at run time (not in the
 # default favorites above) follow the same rule.
 check "the live launcher's icon has a Conflux icon or is listed as missing" \
-    "$resolve; i=\$(sed -n 's/^Icon=//p' /usr/share/applications/isotope-install.desktop); test -n \"\$i\" && id_ok \$i"
-check "the live dock pin isotope-install has a Conflux icon or is listed as missing" \
-    "$resolve; id_ok isotope-install"
+    "$resolve; i=\$(sed -n 's/^Icon=//p' /usr/share/applications/sengu-install.desktop); test -n \"\$i\" && id_ok \$i"
+check "the live dock pin sengu-install has a Conflux icon or is listed as missing" \
+    "$resolve; id_ok sengu-install"
 if [ "$DESKTOP" = cosmic ]; then
     F=/usr/share/cosmic/com.system76.CosmicAppList/v1/favorites
     check "COSMIC favorites have a Conflux icon or are listed as missing" \
@@ -91,14 +91,14 @@ if [ "$DESKTOP" = cosmic ]; then
         "test -f /usr/share/xdg-desktop-portal/portals/gtk.portal && test -f /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.gtk.service"
 fi
 check "fuzzel uses Conflux" "grep -qx 'icon-theme=Conflux' /etc/xdg/fuzzel/fuzzel.ini"
-# The Isotope menu: COSMIC has its own fuzzel config (rounded, translucent,
+# The Sengu menu: COSMIC has its own fuzzel config (rounded, translucent,
 # accent selection, narrower); the other variants keep the shared one.
 if [ "$DESKTOP" = cosmic ]; then
-    check "COSMIC's fuzzel config is the Isotope COSMIC one (radius, line-height, accent row, session width)" \
-        "grep -qx 'radius=18' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'selection-text=141411ff' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'ISOTOPE_MENU_WIDTH=38' /etc/isotope/session"
+    check "COSMIC's fuzzel config is the Sengu COSMIC one (radius, line-height, accent row, session width)" \
+        "grep -qx 'radius=18' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'selection-text=141411ff' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'SENGU_MENU_WIDTH=38' /etc/sengu/session"
 else
     check "the shared fuzzel config is kept (no COSMIC menu style, no menu width override)" \
-        "grep -qx 'radius=8' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qs ISOTOPE_MENU_WIDTH /etc/isotope/session"
+        "grep -qx 'radius=8' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qs SENGU_MENU_WIDTH /etc/sengu/session"
 fi
 if [ "$DESKTOP" = i3 ]; then
     check "dunst uses Conflux" "grep -qx '[[:space:]]*icon_theme = Conflux' /etc/dunst/dunstrc"
@@ -112,7 +112,7 @@ if [ "$DESKTOP" = sway ]; then
         "p=\$(sed -n 's/^icon-path=//p' /etc/mako/config | tr ':' ' '); test -n \"\$p\"; for n in org.videolan.VLC protonvpn-tray; do f=; for d in \$p; do for x in \$d/*/[0-9]*/\$n.*; do test -e \"\$x\" && f=\$x; done; done; test -n \"\$f\" || exit 1; done"
 fi
 
-# --- COSMIC theme: the Isotope theme as COSMIC's system defaults ------------
+# --- COSMIC theme: the Sengu theme as COSMIC's system defaults ------------
 if [ "$DESKTOP" = cosmic ]; then
     T=/usr/share/cosmic/com.system76.CosmicTheme
     check "COSMIC theme dirs exist (dark, light, builders)" \
@@ -124,9 +124,9 @@ if [ "$DESKTOP" = cosmic ]; then
     for m in night:Dark day:Light; do
         want=$(accent_of "${m%%:*}"); M=${m##*:}
         if [ -z "$want" ]; then echo "FAIL: no ${m%%:*} accent in theme/palette.toml"; fail=1; continue; fi
-        check "COSMIC $M builder accent is the Isotope accent #$want" \
+        check "COSMIC $M builder accent is the Sengu accent #$want" \
             "grep -qi '#${want}ff' $T.$M.Builder/v2/accent"
-        check "COSMIC $M theme accent is the Isotope accent #$want" \
+        check "COSMIC $M theme accent is the Sengu accent #$want" \
             "grep -qi 'base: \"#${want}ff\"' $T.$M/v2/accent"
     done
     # The focused window's outline: 1 or 2 px, in the palette's dim (a neutral).
@@ -144,7 +144,7 @@ EOF_HINT
     done
 fi
 
-# --- COSMIC toolkit, compositor, panels and the Isotope layout -------------
+# --- COSMIC toolkit, compositor, panels and the Sengu layout -------------
 if [ "$DESKTOP" = cosmic ]; then
     K=/usr/share/cosmic/com.system76.CosmicTk/v1
     check "CosmicTk icon_theme is Conflux"     "grep -qx '\"Conflux\"' $K/icon_theme"
@@ -158,7 +158,7 @@ if [ "$DESKTOP" = cosmic ]; then
     check "every ELF that reads CosmicTk knows window_controls_left (patched libcosmic)" \
         "n=0; for f in \$(find /usr/bin /usr/libexec -type f 2>/dev/null); do head -c4 \$f | grep -q ELF || continue; grep -qa com.system76.CosmicTk \$f || continue; n=\$((n+1)); grep -qa window_controls_left \$f || { echo \$f; exit 1; }; done; [ \$n -gt 0 ]"
     # cosmic-settings-daemon runs `gsettings set ... button-layout` and, with no
-    # dconf, that user value overrides the schema default; the Isotope patch
+    # dconf, that user value overrides the schema default; the Sengu patch
     # (patches/cosmic/cosmic-settings-daemon) makes it write the left layout.
     check "cosmic-settings-daemon writes the left button layout (patched binary)" \
         "f=\$(command -v cosmic-settings-daemon || echo /usr/bin/cosmic-settings-daemon); test -x \$f && grep -qa 'close,minimize,maximize:' \$f"
@@ -170,31 +170,31 @@ if [ "$DESKTOP" = cosmic ]; then
     # the palette's neutral dim, not the accent (tools/gen-theme.py).
     check "CosmicComp active_hint is true"     "grep -qx true $P/active_hint"
     check "CosmicComp shadows tiled windows"   "grep -q 'shadow_tiled_windows: true' $P/appearance_settings"
-    L=/usr/share/cosmic-layouts/isotope
+    L=/usr/share/cosmic-layouts/sengu
     check "the wallpaper follows light and dark (autostart entry, COSMIC only)" \
-        "grep -qx 'Exec=isotope wallpaper-follow' /etc/xdg/autostart/isotope-wallpaper.desktop && grep -qx 'OnlyShowIn=COSMIC;' /etc/xdg/autostart/isotope-wallpaper.desktop && isotope help | grep -q wallpaper-follow"
-    check "the Isotope layout has an icon and a name" "test -s $L/icon.png && grep -q '^name en=\"Isotope\"' $L/layout.kdl"
-    check "the system panel defaults are the Isotope layout's (no drift)" \
+        "grep -qx 'Exec=sengu wallpaper-follow' /etc/xdg/autostart/sengu-wallpaper.desktop && grep -qx 'OnlyShowIn=COSMIC;' /etc/xdg/autostart/sengu-wallpaper.desktop && sengu help | grep -q wallpaper-follow"
+    check "the Sengu layout has an icon and a name" "test -s $L/icon.png && grep -q '^name en=\"Sengu\"' $L/layout.kdl"
+    check "the system panel defaults are the Sengu layout's (no drift)" \
         "set -- $L/com.system76.CosmicPanel*; test -d \$1 && for d in \"\$@\"; do o=/usr/share/cosmic/\$(basename \$d); test -d \$o || exit 1; a=\$(cd \$d && find . -type f -exec sha256sum {} + | sort); b=\$(cd \$o && find . -type f -exec sha256sum {} + | sort); test -n \"\$a\" && test \"\$a\" = \"\$b\" || exit 1; done"
-    check "the Isotope layout is listed first (lowest id)" \
+    check "the Sengu layout is listed first (lowest id)" \
         "own=\$(sed -n 's/^id //p' $L/layout.kdl); test -n \"\$own\"; for f in /usr/share/cosmic-layouts/*/layout.kdl; do [ \$f = $L/layout.kdl ] && continue; o=\$(sed -n 's/^id //p' \$f); [ \"\$own\" -lt \"\$o\" ] || exit 1; done; test \$(ls -d /usr/share/cosmic-layouts/*/ | wc -l) -gt 1"
 fi
 
-# --- COSMIC top bar: the Isotope mark, the focused app, quick settings (applets/)
+# --- COSMIC top bar: the Sengu mark, the focused app, quick settings (applets/)
 if [ "$DESKTOP" = cosmic ]; then
-    B=/usr/bin/isotope-applet-mark
-    check "isotope-applet-mark is installed and links (ldd clean)" \
+    B=/usr/bin/sengu-applet-mark
+    check "sengu-applet-mark is installed and links (ldd clean)" \
         "test -x $B && ldd $B >/dev/null && ! ldd $B 2>&1 | grep -q 'not found'"
-    check "isotope-applet-mark is built with the patched libcosmic (window_controls_left)" \
+    check "sengu-applet-mark is built with the patched libcosmic (window_controls_left)" \
         "grep -qa window_controls_left $B"
     check "the mark's icon is a symbolic icon in hicolor" \
-        "grep -q '<svg' /usr/share/icons/hicolor/scalable/apps/io.kairos.Isotope.Mark-symbolic.svg"
-    check "the mark's applet entry runs isotope-applet-mark, a panel applet with the host display" \
-        "D=/usr/share/applications/io.kairos.Isotope.Mark.desktop; grep -qx 'Exec=isotope-applet-mark' \$D && grep -qx 'X-CosmicApplet=true' \$D && grep -qx 'X-HostWaylandDisplay=true' \$D"
-    check "the mark opens isotope-menu, which is on the image" \
-        "grep -qa isotope-menu $B && test -x /usr/bin/isotope-menu"
+        "grep -q '<svg' /usr/share/icons/hicolor/scalable/apps/io.kairos.Sengu.Mark-symbolic.svg"
+    check "the mark's applet entry runs sengu-applet-mark, a panel applet with the host display" \
+        "D=/usr/share/applications/io.kairos.Sengu.Mark.desktop; grep -qx 'Exec=sengu-applet-mark' \$D && grep -qx 'X-CosmicApplet=true' \$D && grep -qx 'X-HostWaylandDisplay=true' \$D"
+    check "the mark opens sengu-menu, which is on the image" \
+        "grep -qa sengu-menu $B && test -x /usr/bin/sengu-menu"
     check "the top bar starts with the mark, then the workspaces" \
-        "grep -q '^Some((\[\"io.kairos.Isotope.Mark\", \"com.system76.CosmicAppletWorkspaces\"\]' /usr/share/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
+        "grep -q '^Some((\[\"io.kairos.Sengu.Mark\", \"com.system76.CosmicAppletWorkspaces\"\]' /usr/share/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
     # The workspaces themselves (cosmic-applet-workspaces' numbered
     # indicators), not the stock "Workspaces" button that opens the overview.
     check "the top bar has no Workspaces button" \
@@ -203,25 +203,25 @@ if [ "$DESKTOP" = cosmic ]; then
     # of its own), so the panel's padding is what insets it from the bar's edges.
     check "the top bar pads its applets so the workspace pill does not touch the edges" \
         "test \"\$(cat /usr/share/cosmic/com.system76.CosmicPanel.Panel/v1/padding)\" -ge 2"
-    # The quick settings (applets/isotope-quick) in place of the stock
+    # The quick settings (applets/sengu-quick) in place of the stock
     # network, Bluetooth, audio and power applets; battery and time stay.
-    Q=/usr/bin/isotope-applet-quick
-    check "isotope-applet-quick is installed and links (ldd clean)" \
+    Q=/usr/bin/sengu-applet-quick
+    check "sengu-applet-quick is installed and links (ldd clean)" \
         "test -x $Q && ldd $Q >/dev/null && ! ldd $Q 2>&1 | grep -q 'not found'"
-    check "isotope-applet-quick is built with the patched libcosmic (window_controls_left)" \
+    check "sengu-applet-quick is built with the patched libcosmic (window_controls_left)" \
         "grep -qa window_controls_left $Q"
     check "the quick settings' icon is a symbolic icon in hicolor" \
-        "grep -q '<svg' /usr/share/icons/hicolor/scalable/apps/io.kairos.Isotope.QuickSettings-symbolic.svg"
-    check "the quick settings' applet entry runs isotope-applet-quick, a panel applet" \
-        "D=/usr/share/applications/io.kairos.Isotope.QuickSettings.desktop; grep -qx 'Exec=isotope-applet-quick' \$D && grep -qx 'X-CosmicApplet=true' \$D"
+        "grep -q '<svg' /usr/share/icons/hicolor/scalable/apps/io.kairos.Sengu.QuickSettings-symbolic.svg"
+    check "the quick settings' applet entry runs sengu-applet-quick, a panel applet" \
+        "D=/usr/share/applications/io.kairos.Sengu.QuickSettings.desktop; grep -qx 'Exec=sengu-applet-quick' \$D && grep -qx 'X-CosmicApplet=true' \$D"
     check "the quick settings open COSMIC Settings' pages and cosmic-osd, which are on the image" \
         "grep -qa wireless $Q && grep -qa cosmic-osd $Q && test -x /usr/bin/cosmic-settings && test -x /usr/bin/cosmic-osd"
     # Users added in COSMIC Settings are lost at reboot (/etc is in memory), so
-    # it is built without its Users page; users change in Isotope System.
+    # it is built without its Users page; users change in Sengu System.
     check "COSMIC Settings has no Users page (no Users desktop file or policy)" \
         "test -x /usr/bin/cosmic-settings && ! test -e /usr/share/applications/com.system76.CosmicSettings.Users.desktop && ! test -e /usr/share/polkit-1/actions/com.system76.CosmicSettings.Users.policy"
     check "the top bar's right side is status area, notifications, quick settings, battery, time" \
-        "grep -qF '[\"com.system76.CosmicAppletStatusArea\", \"com.system76.CosmicAppletNotifications\", \"io.kairos.Isotope.QuickSettings\", \"com.system76.CosmicAppletBattery\", \"com.system76.CosmicAppletTime\"]' /usr/share/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
+        "grep -qF '[\"com.system76.CosmicAppletStatusArea\", \"com.system76.CosmicAppletNotifications\", \"io.kairos.Sengu.QuickSettings\", \"com.system76.CosmicAppletBattery\", \"com.system76.CosmicAppletTime\"]' /usr/share/cosmic/com.system76.CosmicPanel.Panel/v1/plugins_wings"
     # The stock applets the quick settings replace stay installed, so a user
     # can add them back.
     for id in Network Bluetooth Audio Power; do
@@ -236,11 +236,11 @@ fi
 
 # --- COSMIC login and lock screens: the centred, branded cosmic-greeter ----
 if [ "$DESKTOP" = cosmic ]; then
-    W=/usr/share/backgrounds/isotope
+    W=/usr/share/backgrounds/sengu
     # The soft wallpapers the patched greeter shows (tools/gen-wallpaper.py --blur).
     for m in night day; do
-        check "the login screen's soft $m wallpaper is a PNG ($W/isotope-desktop-$m-blur.png)" \
-            "test \"\$(head -c 4 $W/isotope-desktop-$m-blur.png | tail -c 3)\" = PNG"
+        check "the login screen's soft $m wallpaper is a PNG ($W/sengu-desktop-$m-blur.png)" \
+            "test \"\$(head -c 4 $W/sengu-desktop-$m-blur.png | tail -c 3)\" = PNG"
     done
     # The mark: the night brand under a dark theme, the day palette's mark
     # (ink shell, deep brand core) under a light one.
@@ -250,7 +250,7 @@ if [ "$DESKTOP" = cosmic ]; then
         want=$(role_of "$mode" "$role")
         if [ -z "$want" ]; then echo "FAIL: no $mode $role in theme/palette.toml"; fail=1; continue; fi
         check "the login screen's $file has the $mode $role $want" \
-            "grep -q '<svg' /usr/share/isotope/$file && grep -qi 'fill=\"$want\"' /usr/share/isotope/$file"
+            "grep -q '<svg' /usr/share/sengu/$file && grep -qi 'fill=\"$want\"' /usr/share/sengu/$file"
     done
     # The greeter is built with patches/cosmic/cosmic-greeter: it names both
     # marks and the soft wallpapers.
@@ -259,7 +259,7 @@ if [ "$DESKTOP" = cosmic ]; then
     # The same binary is COSMIC's lock screen (its locker): 0002 lays it out
     # as the login screen and logs this tag at start.
     check "cosmic-greeter's lock screen is the patched one (patches/cosmic/cosmic-greeter/0002)" \
-        "grep -qa isotope-lock-screen: /usr/bin/cosmic-greeter"
+        "grep -qa sengu-lock-screen: /usr/bin/cosmic-greeter"
     # A user with no wallpaper of their own (never logged in) and the screen
     # before a user is chosen get the system default, not COSMIC's nebula:
     # the greeter reads cosmic-bg's system "all" entry, which names a picture

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-// The hand-off between isotope-install-ui and the graphical installer
+// The hand-off between sengu-install-ui and the graphical installer
 // (install-gui), which it runs inside cage. Both read these, so they live
 // here.
 
@@ -21,13 +21,13 @@ const GUIRelaunchExit = 75
 const GUIShellExit = 76
 
 // RunDir is the installer's directory in /run: the passphrase hand-off, the
-// graphical installer's state and its markers. ISOTOPE_INSTALL_RUN_DIR moves
+// graphical installer's state and its markers. SENGU_INSTALL_RUN_DIR moves
 // the markers for tests.
 func RunDir() string {
-	if d := os.Getenv("ISOTOPE_INSTALL_RUN_DIR"); d != "" {
+	if d := os.Getenv("SENGU_INSTALL_RUN_DIR"); d != "" {
 		return d
 	}
-	return "/run/isotope-install"
+	return "/run/sengu-install"
 }
 
 // GUIStatePath is where the graphical installer keeps its answers across a

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // InstallLogPath is where the graphical installer keeps the whole install
@@ -75,7 +75,7 @@ func unescapeMount(s string) string {
 // leaves it where it is when there is none, and says where it is.
 func SaveInstallLog(src string, dirs []string) (string, error) {
 	for _, d := range dirs {
-		dst := filepath.Join(d, "isotope-install.log")
+		dst := filepath.Join(d, "sengu-install.log")
 		if err := copyFile(src, dst); err == nil {
 			return dst, nil
 		}

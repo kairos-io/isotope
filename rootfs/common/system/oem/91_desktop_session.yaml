@@ -9,10 +9,10 @@
 #
 # Guarded so it does NOT run on the ISO: the installed-system stage needs
 # /run/cos/live_mode to be absent. The live desktop (the ISO booted with no
-# install config; isotope-live-boot writes /run/isotope/live-desktop) has its
+# install config; sengu-live-boot writes /run/sengu/live-desktop) has its
 # own twin stage below. Where an install runs, ly's own ConditionPathExists
 # drop-in keeps it from stealing the VT from the installer.
-name: "Isotope session"
+name: "Sengu session"
 stages:
   boot:
     - if: '[ ! -f /run/cos/live_mode ]'
@@ -31,7 +31,7 @@ stages:
         # once cos-setup-boot completes, by which point later boot stages (e.g.
         # the agent appliance's account-creation stage) have already run.
         - systemctl start --no-block ly@tty1.service || true
-    - if: '[ -f /run/isotope/live-desktop ]'
+    - if: '[ -f /run/sengu/live-desktop ]'
       name: "start ly on the live desktop"
       commands:
         - mkdir -p /etc/systemd/system/multi-user.target.wants

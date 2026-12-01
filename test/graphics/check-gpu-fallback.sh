@@ -1,8 +1,8 @@
 #!/bin/sh
 # Check the software-rendering fallback without a GPU: the session hook
-# (rootfs/common/usr/libexec/isotope-gpu-env and /etc/profile.d/isotope-gpu.sh), the
-# notice (rootfs/common/usr/bin/isotope-gpu-notice), and that every variant wires
-# them before its compositor and at session start. isotope-gpu-probe,
+# (rootfs/common/usr/libexec/sengu-gpu-env and /etc/profile.d/sengu-gpu.sh), the
+# notice (rootfs/common/usr/bin/sengu-gpu-notice), and that every variant wires
+# them before its compositor and at session start. sengu-gpu-probe,
 # busctl, systemctl and id are fakes.
 #
 #   test/graphics/check-gpu-fallback.sh
@@ -13,9 +13,9 @@
 # shellcheck disable=SC2016,SC2317
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
-env_hook=$root/rootfs/common/usr/libexec/isotope-gpu-env
-profile=$root/rootfs/common/etc/profile.d/isotope-gpu.sh
-notice=$root/rootfs/common/usr/bin/isotope-gpu-notice
+env_hook=$root/rootfs/common/usr/libexec/sengu-gpu-env
+profile=$root/rootfs/common/etc/profile.d/sengu-gpu.sh
+notice=$root/rootfs/common/usr/bin/sengu-gpu-notice
 fail=0
 ok()  { echo "ok   $1"; }
 bad() { echo "FAIL $1"; fail=1; }
@@ -30,7 +30,7 @@ mkdir -p "$t/bin" "$t/run"
 log=$t/log
 # probe: answers with $PROBE_LINE and $PROBE_RC, logs each run.
 printf '%s\n' '#!/bin/sh' 'echo probe >> "$LOG"' 'echo "mesa says hello" >&2' \
-    'printf "%s\n" "$PROBE_LINE"' 'exit "$PROBE_RC"' > "$t/bin/isotope-gpu-probe"
+    'printf "%s\n" "$PROBE_LINE"' 'exit "$PROBE_RC"' > "$t/bin/sengu-gpu-probe"
 printf '%s\n' '#!/bin/sh' 'echo "busctl $*" >> "$LOG"' > "$t/bin/busctl"
 # systemctl --user: show-environment prints $SYSTEMD_ENV, the rest is logged.
 printf '%s\n' '#!/bin/sh' \
@@ -40,16 +40,16 @@ printf '%s\n' '#!/bin/sh' \
 printf '%s\n' '#!/bin/sh' 'echo "${FAKE_UID:-1000}"' > "$t/bin/id"
 chmod +x "$t/bin/"*
 
-VARS="LIBGL_ALWAYS_SOFTWARE GBM_ALWAYS_SOFTWARE WLR_RENDERER_ALLOW_SOFTWARE ISOTOPE_SOFTWARE_RENDERING"
+VARS="LIBGL_ALWAYS_SOFTWARE GBM_ALWAYS_SOFTWARE WLR_RENDERER_ALLOW_SOFTWARE SENGU_SOFTWARE_RENDERING"
 # hook RC LINE [VAR=VALUE...]: source the hook twice, under set -e, in a fresh
 # shell with the fake probe, and print the variables it sets.
 hook() {
     rc=$1 line=$2; shift 2
     env -i PATH="$t/bin:/usr/bin:/bin" LOG="$log" XDG_RUNTIME_DIR="$t/run" \
-        ISOTOPE_GPU_PROBE="$t/bin/isotope-gpu-probe" \
+        SENGU_GPU_PROBE="$t/bin/sengu-gpu-probe" \
         PROBE_RC="$rc" PROBE_LINE="$line" "$@" sh -ec '
             . "$1"
-            for v in $2 ISOTOPE_GPU_CHECKED; do
+            for v in $2 SENGU_GPU_CHECKED; do
                 eval "echo \"$v=\${$v:-}\""
             done
             . "$1"
@@ -58,11 +58,11 @@ hook() {
 has() { # LINE OUTPUT
     printf '%s\n' "$2" | grep -qx "$1"
 }
-marker=$t/run/isotope/software-rendering
-stamp=$t/run/isotope/software-rendering-noticed
+marker=$t/run/sengu/software-rendering
+stamp=$t/run/sengu/software-rendering-noticed
 
 : > "$log"
-mkdir -p "$t/run/isotope" && : > "$stamp"
+mkdir -p "$t/run/sengu" && : > "$stamp"
 out=$(hook 1 "hardware radeon: no Mesa driver for this GPU (EGL failed)" 2>&1)
 for v in $VARS; do
     check "probe exit 1: $v=1" has "$v=1" "$out"
@@ -85,8 +85,8 @@ check "probe crash: a marker with a generic line" grep -qx 'hardware unknown: no
 # the systemd user manager (niri-session's import-environment).
 : > "$stamp"
 : > "$log"
-out=$(hook 0 "AMD CEDAR" LIBGL_ALWAYS_SOFTWARE=1 GBM_ALWAYS_SOFTWARE=1 WLR_RENDERER_ALLOW_SOFTWARE=1 ISOTOPE_SOFTWARE_RENDERING=1 \
-    SYSTEMD_ENV="$(printf 'HOME=/home/a\nLIBGL_ALWAYS_SOFTWARE=1\nISOTOPE_SOFTWARE_RENDERING=1')")
+out=$(hook 0 "AMD CEDAR" LIBGL_ALWAYS_SOFTWARE=1 GBM_ALWAYS_SOFTWARE=1 WLR_RENDERER_ALLOW_SOFTWARE=1 SENGU_SOFTWARE_RENDERING=1 \
+    SYSTEMD_ENV="$(printf 'HOME=/home/a\nLIBGL_ALWAYS_SOFTWARE=1\nSENGU_SOFTWARE_RENDERING=1')")
 for v in $VARS; do
     check "probe exit 0: an earlier $v is taken back" has "$v=" "$out"
 done
@@ -101,9 +101,9 @@ check "probe exit 0: a user manager with no fallback is left alone" sh -c '! gre
 out=$(hook 0 "AMD CEDAR" LIBGL_ALWAYS_SOFTWARE=1)
 check "probe exit 0: the user's own LIBGL_ALWAYS_SOFTWARE stays" has 'LIBGL_ALWAYS_SOFTWARE=1' "$out"
 
-mkdir -p "$t/run/isotope" && echo "hardware radeon: old" > "$marker"
+mkdir -p "$t/run/sengu" && echo "hardware radeon: old" > "$marker"
 : > "$log"
-out=$(hook 2 "no DRM device" SYSTEMD_ENV="$(printf 'GBM_ALWAYS_SOFTWARE=1\nISOTOPE_SOFTWARE_RENDERING=1')")
+out=$(hook 2 "no DRM device" SYSTEMD_ENV="$(printf 'GBM_ALWAYS_SOFTWARE=1\nSENGU_SOFTWARE_RENDERING=1')")
 check "probe exit 2: no fallback" has 'LIBGL_ALWAYS_SOFTWARE=' "$out"
 check "probe exit 2: an old marker goes" test ! -e "$marker"
 check "probe exit 2: the user manager's stale variables are unset" \
@@ -118,8 +118,8 @@ check "the marker replaces a link instead of writing through it" \
 
 # The profile.d file, pointed at this tree's hook: the hook in a local
 # login, nothing over SSH or for root.
-sed "s|/usr/libexec/isotope-gpu-env|$env_hook|g" "$profile" > "$t/profile.sh"
-check "profile.d names /usr/libexec/isotope-gpu-env" grep -q '\. /usr/libexec/isotope-gpu-env' "$profile"
+sed "s|/usr/libexec/sengu-gpu-env|$env_hook|g" "$profile" > "$t/profile.sh"
+check "profile.d names /usr/libexec/sengu-gpu-env" grep -q '\. /usr/libexec/sengu-gpu-env' "$profile"
 : > "$log"
 HOOK=$t/profile.sh hook 1 "hardware radeon: x" >/dev/null
 check "profile.d runs the hook in a local login" test "$(grep -c probe "$log")" = 1
@@ -133,22 +133,22 @@ check "profile.d does nothing for root (sudo -i, su -)" test ! -s "$log"
 # The notice.
 note() {
     env -i PATH="$t/bin:/usr/bin:/bin" LOG="$log" XDG_RUNTIME_DIR="$t/run" \
-        ISOTOPE_RELEASE="$t/release" sh "$notice" "$@"
+        SENGU_RELEASE="$t/release" sh "$notice" "$@"
 }
 printf 'FLAVOR=sway\nGPU=full\n' > "$t/release"
-rm -rf "$t/run/isotope"
+rm -rf "$t/run/sengu"
 : > "$log"
 check "notice: nothing without the marker" test -z "$(note --print)"
 note
 check "notice: no notification without the marker" test ! -s "$log"
-mkdir -p "$t/run/isotope"
+mkdir -p "$t/run/sengu"
 echo "hardware radeon: no Mesa driver for this GPU (EGL failed)" > "$marker"
 text=$(note --print)
 check "notice: titled Software rendering" test "$(printf '%s\n' "$text" | head -n1)" = "Software rendering"
 check "notice: names the kernel driver" has '.*GPU (radeon), so the processor draws the screen.*' "$text"
 printf 'FLAVOR=sway\nGPU=vm\n' > "$t/release"
 check "notice: the vm image line on a real GPU points to the standard image" \
-    has '.*image is for virtual machines.*standard image in Isotope System, Desktop & image.*' "$(note --print)"
+    has '.*image is for virtual machines.*standard image in Sengu System, Desktop & image.*' "$(note --print)"
 printf 'FLAVOR=sway\nGPU=full\n' > "$t/release"
 echo "firmware simple-framebuffer: software (llvmpipe)" > "$marker"
 check "notice: the firmware framebuffer gets the nomodeset text" has '.*nomodeset.*' "$(note --print)"
@@ -168,22 +168,22 @@ note
 note
 check "notice: one notification per session" test "$(grep -c 'busctl --user call org.freedesktop.Notifications' "$log")" = 1
 check "notice: through Notify, with the server's own timeout (-1)" \
-    grep -q 'Notify susssasa{sv}i Isotope 0 video-display Software rendering .* 0 0 -1$' "$log"
+    grep -q 'Notify susssasa{sv}i Sengu 0 video-display Software rendering .* 0 0 -1$' "$log"
 
 # Wiring: every variant sources the hook before its compositor and starts
 # the notice at session start.
-check "sway: start-desktop sources the hook" grep -q '^\[ -r /usr/libexec/isotope-gpu-env \] && \. /usr/libexec/isotope-gpu-env' "$root/rootfs/sway/usr/bin/start-desktop"
-check "i3: start-desktop sources the hook" grep -q '^\[ -r /usr/libexec/isotope-gpu-env \] && \. /usr/libexec/isotope-gpu-env' "$root/rootfs/i3/usr/bin/start-desktop"
-check "COSMIC login screen: greetd runs isotope-greeter-start" grep -qx 'command = "isotope-greeter-start"' "$root/rootfs/cosmic/etc/greetd/cosmic-greeter.toml"
-check "COSMIC login screen: isotope-greeter-start sources the hook, then cosmic-greeter-start" \
-    sh -c 'grep -q "\. /usr/libexec/isotope-gpu-env" "$1" && grep -q "^exec cosmic-greeter-start" "$1" && test -x "$1"' sh "$root/rootfs/cosmic/usr/bin/isotope-greeter-start"
-check "COSMIC session: /etc/profile.d/isotope-gpu.sh (greetd sources /etc/profile first)" test -r "$profile"
-check "niri: the session entry runs isotope-niri-session" grep -qx 'Exec=isotope-niri-session' "$root/rootfs/niri/usr/share/wayland-sessions/niri.desktop"
-check "niri: isotope-niri-session sources the hook, then niri-session" \
-    sh -c 'grep -q "\. /usr/libexec/isotope-gpu-env" "$1" && grep -q "^exec niri-session" "$1" && test -x "$1"' sh "$root/rootfs/niri/usr/bin/isotope-niri-session"
-check "sway: the config starts the notice" sh -c 'grep -v "^[[:space:]]*#" "$1" | grep -qx "exec isotope-gpu-notice"' sh "$root/rootfs/sway/etc/sway/config"
-check "i3: the config starts the notice" sh -c 'grep -v "^[[:space:]]*#" "$1" | grep -qx "exec --no-startup-id isotope-gpu-notice"' sh "$root/rootfs/i3/etc/i3/config"
-check "niri: spawn-at-startup starts the notice" sh -c 'grep -v "^[[:space:]]*//" "$1" | grep -qx "spawn-at-startup \"isotope-gpu-notice\""' sh "$root/rootfs/niri/etc/niri/config.kdl"
-check "COSMIC: an autostart entry starts the notice" grep -qx 'Exec=isotope-gpu-notice' "$root/rootfs/cosmic/etc/xdg/autostart/isotope-gpu-notice.desktop"
+check "sway: start-desktop sources the hook" grep -q '^\[ -r /usr/libexec/sengu-gpu-env \] && \. /usr/libexec/sengu-gpu-env' "$root/rootfs/sway/usr/bin/start-desktop"
+check "i3: start-desktop sources the hook" grep -q '^\[ -r /usr/libexec/sengu-gpu-env \] && \. /usr/libexec/sengu-gpu-env' "$root/rootfs/i3/usr/bin/start-desktop"
+check "COSMIC login screen: greetd runs sengu-greeter-start" grep -qx 'command = "sengu-greeter-start"' "$root/rootfs/cosmic/etc/greetd/cosmic-greeter.toml"
+check "COSMIC login screen: sengu-greeter-start sources the hook, then cosmic-greeter-start" \
+    sh -c 'grep -q "\. /usr/libexec/sengu-gpu-env" "$1" && grep -q "^exec cosmic-greeter-start" "$1" && test -x "$1"' sh "$root/rootfs/cosmic/usr/bin/sengu-greeter-start"
+check "COSMIC session: /etc/profile.d/sengu-gpu.sh (greetd sources /etc/profile first)" test -r "$profile"
+check "niri: the session entry runs sengu-niri-session" grep -qx 'Exec=sengu-niri-session' "$root/rootfs/niri/usr/share/wayland-sessions/niri.desktop"
+check "niri: sengu-niri-session sources the hook, then niri-session" \
+    sh -c 'grep -q "\. /usr/libexec/sengu-gpu-env" "$1" && grep -q "^exec niri-session" "$1" && test -x "$1"' sh "$root/rootfs/niri/usr/bin/sengu-niri-session"
+check "sway: the config starts the notice" sh -c 'grep -v "^[[:space:]]*#" "$1" | grep -qx "exec sengu-gpu-notice"' sh "$root/rootfs/sway/etc/sway/config"
+check "i3: the config starts the notice" sh -c 'grep -v "^[[:space:]]*#" "$1" | grep -qx "exec --no-startup-id sengu-gpu-notice"' sh "$root/rootfs/i3/etc/i3/config"
+check "niri: spawn-at-startup starts the notice" sh -c 'grep -v "^[[:space:]]*//" "$1" | grep -qx "spawn-at-startup \"sengu-gpu-notice\""' sh "$root/rootfs/niri/etc/niri/config.kdl"
+check "COSMIC: an autostart entry starts the notice" grep -qx 'Exec=sengu-gpu-notice' "$root/rootfs/cosmic/etc/xdg/autostart/sengu-gpu-notice.desktop"
 check "the notice is executable" test -x "$notice"
 exit $fail

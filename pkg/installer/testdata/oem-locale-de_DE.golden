@@ -1,4 +1,4 @@
-name: "Isotope system locale"
+name: "Sengu system locale"
 stages:
   initramfs:
     - name: "Write /etc/locale.conf"

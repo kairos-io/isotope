@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sengu wallpaper
+Comment=Switches the Sengu wallpaper with light and dark
+Exec=sengu wallpaper-follow
+NoDisplay=true
+OnlyShowIn=COSMIC;
+X-GNOME-Autostart-enabled=true

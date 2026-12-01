@@ -8,8 +8,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
-	"github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/sengu/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/auth"
 )
 
 // ---------------------------------------------------------------------------
@@ -246,7 +246,7 @@ func TestMissingTokenRejected(t *testing.T) {
 func TestForgedScopeStillRequiresBearer(t *testing.T) {
 	_, v := adminCreds(t)
 	forged := []string{
-		"Bearer isotope:admin",          // the scope string, not a bearer
+		"Bearer sengu:admin",            // the scope string, not a bearer
 		"Bearer admin",                  // a bare claim
 		"Bearer true",                   // a boolean-ish claim
 		"admin",                         // no scheme, a bare claim

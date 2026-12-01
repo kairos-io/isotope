@@ -44,7 +44,7 @@ type file struct {
 	Shares []Saved `json:"shares"`
 }
 
-// Path is $XDG_CONFIG_HOME/isotope/shares.json, or ~/.config/... when
+// Path is $XDG_CONFIG_HOME/sengu/shares.json, or ~/.config/... when
 // XDG_CONFIG_HOME is not set.
 func Path() (string, error) {
 	dir := os.Getenv("XDG_CONFIG_HOME")
@@ -55,7 +55,7 @@ func Path() (string, error) {
 		}
 		dir = filepath.Join(home, ".config")
 	}
-	return filepath.Join(dir, "isotope", "shares.json"), nil
+	return filepath.Join(dir, "sengu", "shares.json"), nil
 }
 
 // Load reads the list. A missing file is an empty list. An entry that does
@@ -162,7 +162,7 @@ type Credentials struct {
 // Lines are the pipe's lines.
 func (c Credentials) Lines() []string { return []string{c.User, c.Domain, c.Password} }
 
-// Mounter is isotope-updated's MountShare as the session calls it.
+// Mounter is sengu-updated's MountShare as the session calls it.
 type Mounter interface {
 	MountShare(url string, o Options, c Credentials) (mountpoint string, err error)
 }
@@ -291,7 +291,7 @@ func (a AutoMount) Run(list []Saved) map[string]string {
 		if !strings.HasSuffix(why, ".") {
 			why += "."
 		}
-		a.Notify("Could not mount "+j.s.Name, why+" Open Isotope System's Disks page to mount it.")
+		a.Notify("Could not mount "+j.s.Name, why+" Open Sengu System's Disks page to mount it.")
 	}
 	for try := 1; try <= tries && len(todo) > 0; try++ {
 		if try > 1 {

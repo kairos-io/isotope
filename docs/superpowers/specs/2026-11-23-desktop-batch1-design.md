@@ -1,6 +1,6 @@
 # Desktop batch 1: VPN, Bluetooth, Intel video, firewall
 
-Tracking issue: kairos-community/isotope#136 (batch 1). Hadron dependency:
+Tracking issue: kairos-io/sengu#136 (batch 1). Hadron dependency:
 kairos-io/kairos#6193.
 
 ## Why
@@ -14,15 +14,15 @@ Common desktop tasks have no graphical path today:
 
 Each of these needs a terminal now, or does not work at all. Batch 1 is the
 set that is cheap because the base is already there. The kernel has every
-driver, NetworkManager and BlueZ are built, and Isotope System has the
+driver, NetworkManager and BlueZ are built, and Sengu System has the
 pattern (a page, D-Bus to the service, polkit where root is needed).
 
 ## Goals
 
 - Every item works on all four desktops (sway, i3, niri, COSMIC) and is
-  controlled from Isotope System, plus the existing menus where they already
+  controlled from Sengu System, plus the existing menus where they already
   cover the job.
-- Root-owned changes go through `isotope-updated` and polkit, admin only.
+- Root-owned changes go through `sengu-updated` and polkit, admin only.
   Changes the session may already make (NetworkManager has
   `auth-polkit=false` on the desktops; BlueZ allows the active session) go
   straight from the app, as the Network page does today (`system/nm.go`).
@@ -42,7 +42,7 @@ pattern (a page, D-Bus to the service, polkit where root is needed).
 **Talking to the services.** The candidates were:
 - (a) The app calls each service's D-Bus API directly, as `system/nm.go`
   does for NetworkManager.
-- (b) Everything goes through `isotope-updated`.
+- (b) Everything goes through `sengu-updated`.
 - (c) Shelling out to `nmcli`, `bluetoothctl` and `wpctl`.
 
 Pick: (a) for NetworkManager, BlueZ, OBEX and PipeWire, which already allow
@@ -52,7 +52,7 @@ menus that already do it are the reason we want a page.
 
 **The Bluetooth page versus the shells' own panels.** COSMIC and Noctalia
 have Bluetooth panels.
-- (a) Isotope System's Bluetooth page on every desktop. The existing menus
+- (a) Sengu System's Bluetooth page on every desktop. The existing menus
   and the quick settings open it for details.
 - (b) Link out to COSMIC Settings and Noctalia, as the Network page does for
   some details.
@@ -83,15 +83,15 @@ page on every desktop is the variant rule.
   - The form asks for the server, the protocol (Cisco AnyConnect, Palo Alto
     GlobalProtect, Fortinet, Juniper or Pulse) and a user name.
   - Connecting asks for the password, and a second factor if the server
-    asks, in an Isotope dialog. The app is NetworkManager's secret agent
+    asks, in a Sengu dialog. The app is NetworkManager's secret agent
     while the page is open.
   - The build adds the `openconnect` library (with GnuTLS or OpenSSL,
     whichever the image has, and libxml2) and the `NetworkManager-openconnect`
     service plugin, built without its GTK auth dialog.
-  - The tray must also answer secrets when the app is closed. Isotope's
-    `isotope-update tray` is always running in the session, so it registers
+  - The tray must also answer secrets when the app is closed. Sengu's
+    `sengu-update tray` is always running in the session, so it registers
     a NetworkManager secret agent that opens the same dialog through
-    `isotope system network --vpn-secret`. This is open question 2.
+    `sengu system network --vpn-secret`. This is open question 2.
 
 ### 2. Bluetooth (new Bluetooth page, PipeWire codecs, LE Audio, OBEX)
 
@@ -115,16 +115,16 @@ page on every desktop is the variant rule.
   - **Actions:** pair, connect, disconnect and forget.
   - **Pairing:** the app registers an `org.bluez.Agent1` while the page is
     open. A PIN or passkey request, or a confirmation of a displayed code,
-    opens an Isotope dialog.
+    opens a Sengu dialog.
   - **Headphones:** a "Sound quality" choice lists the A2DP profiles that
     WirePlumber offers for the device, such as `a2dp-sink-sbc` and
     `a2dp-sink-aac`. It shows the codec in use and sets the profile through
     PipeWire's D-Bus-free API (`pw-cli`'s protocol through the Go `pipewire`
     client, or `wpctl set-profile`). That choice of mechanism is open
     question 3.
-  - **Menus:** `isotope-bluetooth-menu` (sway, i3), the Isotope menu's
+  - **Menus:** `sengu-bluetooth-menu` (sway, i3), the Sengu menu's
     Bluetooth entry, and the COSMIC quick settings' Bluetooth row (its detail
-    link) open `isotope system bluetooth`. The menus keep their fast actions.
+    link) open `sengu system bluetooth`. The menus keep their fast actions.
 - **File transfer (OBEX):**
   - BlueZ is built with `--enable-obex`. `obex.service` (obexd) runs as a
     user service, D-Bus activated on the session bus.
@@ -133,13 +133,13 @@ page on every desktop is the variant rule.
     Progress shows on the row.
   - **Receiving:** obexd refuses incoming files unless an
     `org.bluez.obex.Agent1` is registered. The always-running tray registers
-    it. An incoming file opens a small Isotope dialog,
-    `isotope-system ask bluetooth-file`: the device, the file name and the
+    it. An incoming file opens a small Sengu dialog,
+    `sengu-system ask bluetooth-file`: the device, the file name and the
     size, with Accept and Decline. Files land in `~/Downloads`. With no
     answer in 60 s, the transfer is refused.
 
 The tray answers VPN secrets the same way, with
-`isotope-system ask vpn-secret`. The dialog prints its answer as JSON on
+`sengu-system ask vpn-secret`. The dialog prints its answer as JSON on
 stdout, and the tray hands it to NetworkManager. One dialog mechanism serves
 every desktop, whatever the notification server supports.
 
@@ -148,7 +148,7 @@ every desktop, whatever the notification server supports.
 The guest agent comes from a hadron-layers layer (`qemu-guest-agent`, not
 Hadron's default image). The `vm` image line copies that layer's files in
 at build time, pinned by version. The `full` line can install it with
-`isotope ext`. Its unit binds to the guest agent's virtio port, so it never
+`sengu ext`. Its unit binds to the guest agent's virtio port, so it never
 starts on bare metal.
 
 smartmontools (`smartctl`, `smartd`) comes from a hadron-layers layer
@@ -164,32 +164,32 @@ exists in the VA driver directory and its libraries resolve with `ldd`.
 
 ### 4. Firewall (needs nftables from Hadron #6193)
 
-- **The ruleset:** `/usr/share/isotope/firewall.nft`.
+- **The ruleset:** `/usr/share/sengu/firewall.nft`.
   - inet filter;
   - input policy drop;
   - allow established and related traffic, loopback, ICMP and ICMPv6, DHCP
     and DHCPv6 replies, and mDNS;
   - on the server, allow SSH (22/tcp).
-- **The allowed ports:** the user's ports are in `/etc/isotope/firewall.nft`,
+- **The allowed ports:** the user's ports are in `/etc/sengu/firewall.nft`,
   generated.
-- **The unit:** `isotope-firewall.service` loads both with `nft -f` at boot,
+- **The unit:** `sengu-firewall.service` loads both with `nft -f` at boot,
   before `network-pre.target`.
 - **Defaults:** on for desktops and the server. The live ISO has it off, so
   installation over SSH still works.
-- **Isotope System, Network page, a "Firewall" row:** on and off, and
+- **Sengu System, Network page, a "Firewall" row:** on and off, and
   "Allow incoming…" to add a port, a protocol and a description, or to
-  remove one. These call `isotope-updated`'s new `FirewallStatus`,
+  remove one. These call `sengu-updated`'s new `FirewallStatus`,
   `SetFirewall(on)`, `AllowPort(port, proto, note)` and `DenyPort(...)`,
-  behind polkit `io.kairos.isotope-update.firewall` (admin only, no Flatpak
+  behind polkit `io.kairos.sengu-update.firewall` (admin only, no Flatpak
   callers).
-- **Persistence:** the daemon writes `/oem/94_isotope_firewall.yaml`, an
-  initramfs stage that rewrites `/etc/isotope/firewall.nft` and the on or
-  off flag at every boot, as `91_isotope_locale.yaml` does. So the settings
+- **Persistence:** the daemon writes `/oem/94_sengu_firewall.yaml`, an
+  initramfs stage that rewrites `/etc/sengu/firewall.nft` and the on or
+  off flag at every boot, as `91_sengu_locale.yaml` does. So the settings
   survive a reboot.
-- **The CLI:** `isotope firewall [status|on|off|allow PORT/PROTO|deny PORT/PROTO]`
+- **The CLI:** `sengu firewall [status|on|off|allow PORT/PROTO|deny PORT/PROTO]`
   for the server and SSH users, through the same daemon calls.
-- **Docker:** Docker adds its own iptables-nft chains. The Isotope ruleset
-  uses its own table (`inet isotope`) and never flushes others, so Docker
+- **Docker:** Docker adds its own iptables-nft chains. The Sengu ruleset
+  uses its own table (`inet sengu`) and never flushes others, so Docker
   keeps working. Check this with a published container port in the image
   test.
 
@@ -201,7 +201,7 @@ exists in the VA driver directory and its libraries resolve with `ldd`.
 3. The VPN section of the Network page: the WireGuard import, then
    OpenConnect.
 4. OBEX send and receive.
-5. The firewall, once Hadron #6193 ships `nft` and Isotope's `HADRON_VERSION`
+5. The firewall, once Hadron #6193 ships `nft` and Sengu's `HADRON_VERSION`
    includes it.
 
 Each step is its own PR, so a long one (OpenConnect) does not hold the
@@ -217,7 +217,7 @@ others.
   - `obexd` and its unit exist;
   - the NetworkManager OpenConnect plugin's `.name` file and service binary
     exist;
-  - `isotope-firewall.service` is enabled and its ruleset parses
+  - `sengu-firewall.service` is enabled and its ruleset parses
     (`nft -c -f`).
 - **Not testable in CI:** real headphones, a real VPN server, phone
   transfers. These go in the PR's manual test list.
@@ -225,6 +225,6 @@ others.
 ## Decisions (maintainer, 2026-11-23)
 
 1. OpenConnect v1: password and a typed second factor. SAML (web sign-in) is a follow-up on #136.
-2. The tray (`isotope-update tray`) registers the NetworkManager secret agent and the OBEX agent, and opens Isotope dialogs. No new session service.
+2. The tray (`sengu-update tray`) registers the NetworkManager secret agent and the OBEX agent, and opens Sengu dialogs. No new session service.
 3. Codec switching uses `wpctl set-profile`, the only CLI call in the page.
 4. The firewall is on by default on installed desktops and the server (inbound blocked, SSH allowed on the server); off on the live ISO.

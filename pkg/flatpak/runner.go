@@ -111,7 +111,7 @@ func (ExecRunner) Start(name string, args ...string) (Process, error) {
 	if dir == "" {
 		dir = os.TempDir()
 	}
-	w, err := os.CreateTemp(dir, "isotope-flatpak-*.log")
+	w, err := os.CreateTemp(dir, "sengu-flatpak-*.log")
 	if err != nil {
 		return nil, err
 	}

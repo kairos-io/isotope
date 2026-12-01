@@ -115,9 +115,9 @@ func polygon(gtx layout.Context, pts []f32.Point, scale float32, off f32.Point, 
 	paint.FillShape(gtx.Ops, c, clip.Outline{Path: p.End()}.Op())
 }
 
-// The Isotope mark, M1: a hexagon shell on its point, its sixth side lifted
+// The Sengu mark, M1: a hexagon shell on its point, its sixth side lifted
 // off at the upper right, and a round core. The points are docs/assets/
-// isotope-mark.svg's, in its 512x512 box.
+// sengu-mark.svg's, in its 512x512 box.
 var (
 	markShell = []f32.Point{{X: 423.12, Y: 171.21}, {X: 423.12, Y: 376.01}, {X: 245.76, Y: 478.41},
 		{X: 68.40, Y: 376.01}, {X: 68.40, Y: 171.21}, {X: 245.76, Y: 68.81}, {X: 245.76, Y: 104.29},
@@ -140,7 +140,7 @@ func Breath(t time.Time) float32 {
 	return float32(math.Sin(s * 2 * math.Pi))
 }
 
-// Mark draws the Isotope mark in a square of size dp. lit puts the core's
+// Mark draws the Sengu mark in a square of size dp. lit puts the core's
 // light around it, as on the splash; push lifts the sixth side further out
 // (the breathing on the welcome and installing pages). opacity lays it on the
 // desktop colour.

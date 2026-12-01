@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/rpc"
+	"github.com/kairos-io/sengu/internal/agent/rpc"
 )
 
 // fakeBroker records pause/resume calls so a test can assert the controller

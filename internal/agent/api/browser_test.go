@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 func intPtr(v int) *int { return &v }

@@ -18,12 +18,12 @@ module="$(go list -m)"
 # stage file, stage name, program package. A stage built FROM another stage
 # inherits its COPY lines (system-build is FROM welcome-build).
 stages=(
-	"Dockerfile install-ui-build ./cmd/isotope-install-ui"
-	"Dockerfile install-gui-build ./cmd/isotope-install-gui"
-	"Dockerfile welcome-build ./cmd/isotope-welcome"
-	"Dockerfile system-build ./cmd/isotope-system"
-	"Dockerfile update-build ./cmd/isotope"
-	"Dockerfile.agent agent-gobuild ./cmd/isotope-agent"
+	"Dockerfile install-ui-build ./cmd/sengu-install-ui"
+	"Dockerfile install-gui-build ./cmd/sengu-install-gui"
+	"Dockerfile welcome-build ./cmd/sengu-welcome"
+	"Dockerfile system-build ./cmd/sengu-system"
+	"Dockerfile update-build ./cmd/sengu"
+	"Dockerfile.agent agent-gobuild ./cmd/sengu-agent"
 )
 
 # copies FILE STAGE: the repository paths the stage's COPY lines name

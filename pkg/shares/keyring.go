@@ -10,7 +10,7 @@ import (
 )
 
 // SecretService is Keyring over the freedesktop Secret Service on the
-// session bus (gnome-keyring on every Isotope desktop). The secret travels
+// session bus (gnome-keyring on every Sengu desktop). The secret travels
 // with the "plain" algorithm: the session bus is the user's own, as
 // libsecret's fallback. Items carry the attributes xdg:schema, url and user,
 // and go to the default collection, the login keyring that
@@ -19,8 +19,8 @@ import (
 // page.
 type SecretService struct{ Conn *dbus.Conn }
 
-// Schema is the xdg:schema attribute of Isotope's share passwords.
-const Schema = "io.kairos.isotope.NetworkShare"
+// Schema is the xdg:schema attribute of Sengu's share passwords.
+const Schema = "io.kairos.sengu.NetworkShare"
 
 const (
 	ssName       = "org.freedesktop.secrets"

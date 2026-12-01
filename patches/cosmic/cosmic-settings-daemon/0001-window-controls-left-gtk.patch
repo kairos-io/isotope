@@ -1,4 +1,4 @@
-Isotope: GTK's window button layout follows window_controls_left.
+Sengu: GTK's window button layout follows window_controls_left.
 
 What: src/theme.rs builds the GTK `button-layout` string in a pure function,
 `gnome_button_layout`, and mirrors it when the CosmicTk key
@@ -10,9 +10,9 @@ changes. A unit test covers all eight cases.
 
 Why: at startup and on those changes cosmic-settings-daemon runs `gsettings set
 org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'`.
-Isotope has no dconf, so GLib uses its keyfile backend and the value lands in
+Sengu has no dconf, so GLib uses its keyfile backend and the value lands in
 ~/.config/glib-2.0/settings/keyfile, which overrides the schema default
-`close,minimize,maximize:` of 91_isotope-cosmic.gschema.override. Flatpak and
+`close,minimize,maximize:` of 91_sengu-cosmic.gschema.override. Flatpak and
 GTK apps (through xdg-desktop-portal-gtk) then got the buttons on the right
 while COSMIC's own windows had them on the left.
 
@@ -54,7 +54,7 @@ revision the libcosmic patch applies to).
  
 -fn set_gnome_button_layout(show_maximize: bool, show_minimize: bool) {
 +/// GTK's `button-layout` for the window buttons: `left` mirrors upstream's
-+/// layout (buttons before the colon, close first) for Isotope's left controls.
++/// layout (buttons before the colon, close first) for Sengu's left controls.
 +fn gnome_button_layout(show_maximize: bool, show_minimize: bool, left: bool) -> &'static str {
 +    match (left, show_maximize, show_minimize) {
 +        (false, true, true) => ":minimize,maximize,close",

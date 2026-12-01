@@ -1,7 +1,7 @@
 # COSMIC patches
 
-Isotope's changes to the COSMIC components that `tools/cosmic-build.sh` builds
-from source. The Dockerfile copies this directory to `/usr/share/isotope-patches`
+Sengu's changes to the COSMIC components that `tools/cosmic-build.sh` builds
+from source. The Dockerfile copies this directory to `/usr/share/sengu-patches`
 (override with `COSMIC_PATCHES`).
 
 Layout:
@@ -12,42 +12,42 @@ Layout:
   directory's base name.
 - `libcosmic/*.patch` is applied, in name order, to every libcosmic git checkout
   that the repo's `Cargo.lock` names (`git+https://github.com/pop-os/libcosmic`).
-  Each checkout gets a stamp `.isotope-patched-<sha256 of these patches>` and is
+  Each checkout gets a stamp `.sengu-patched-<sha256 of these patches>` and is
   patched once; components built later in the same stage see it already patched.
 
 Current patches: `libcosmic/0001-window-controls-left.patch` (window buttons
 on the left), `cosmic-settings-daemon/0001-window-controls-left-gtk.patch`
 (GTK's `button-layout` follows that key, so Flatpak and GTK apps match) and
-`cosmic-greeter/0001-isotope-centred-login.patch` (the login screen) and
-`cosmic-greeter/0002-isotope-lock-screen.patch` (the lock screen in the same
+`cosmic-greeter/0001-sengu-centred-login.patch` (the login screen) and
+`cosmic-greeter/0002-sengu-lock-screen.patch` (the lock screen in the same
 look; it applies after 0001) and
-`cosmic-comp/0001-isotope-effects-config.patch` (cosmic-comp reads and
-watches Isotope's window effect settings, the cosmic-config context
-`io.kairos.Isotope.Effects`; the first patch of the effects series, see
+`cosmic-comp/0001-sengu-effects-config.patch` (cosmic-comp reads and
+watches Sengu's window effect settings, the cosmic-config context
+`io.kairos.Sengu.Effects`; the first patch of the effects series, see
 `docs/superpowers/specs/2026-11-30-cosmic-effects-design.md`) and
-`cosmic-comp/0002-isotope-effect-framework.patch` (the window effect
+`cosmic-comp/0002-sengu-effect-framework.patch` (the window effect
 framework: a window with a running effect is drawn from an offscreen
 texture through one effect shader; and the first effect, a new window that
 grows from its dock icon or fades in; it applies after 0001) and
-`cosmic-comp/0003-isotope-close-effects.patch` (a closing window is captured
+`cosmic-comp/0003-sengu-close-effects.patch` (a closing window is captured
 to a texture before its surface goes and shrinks and fades, fades, or burns
 away from the bottom up; it applies after 0002) and
-`cosmic-comp/0004-isotope-genie.patch` (a minimized window pours into its
+`cosmic-comp/0004-sengu-genie.patch` (a minimized window pours into its
 dock icon through a funnel and pours back out when it is restored; it
 applies after 0003) and
-`cosmic-comp/0005-isotope-spring-maximize.patch` (a window maximizes,
+`cosmic-comp/0005-sengu-spring-maximize.patch` (a window maximizes,
 restores and snaps to an edge with a spring that overshoots slightly,
 instead of COSMIC's tween; it applies after 0004) and
-`cosmic-comp/0006-isotope-wobbly.patch` (a window moved by the pointer
+`cosmic-comp/0006-sengu-wobbly.patch` (a window moved by the pointer
 bends like jelly on a 4x4 spring grid and settles when it is let go; it
 applies after 0005) and
-`cosmic-applets/0001-isotope-dock-magnify.patch` (with `magnify` on in
-`io.kairos.Isotope.Effects`, the dock's icons grow under the pointer, the
+`cosmic-applets/0001-sengu-dock-magnify.patch` (with `magnify` on in
+`io.kairos.Sengu.Effects`, the dock's icons grow under the pointer, the
 neighbours less, like macOS; each icon keeps its slot and grows away from
 the screen edge into a strip one icon thick, and the app list's desktop
-entry asks for that strip with `X-IsotopeOverflow=true`) and
-`cosmic-panel/0001-isotope-applet-overflow.patch` (the panel gives such an
-applet the strip's thickness in `ISOTOPE_OVERFLOW_SIZE`, from the panel size
+entry asks for that strip with `X-SenguOverflow=true`) and
+`cosmic-panel/0001-sengu-applet-overflow.patch` (the panel gives such an
+applet the strip's thickness in `SENGU_OVERFLOW_SIZE`, from the panel size
 it passes as `COSMIC_PANEL_SIZE`; when the applet's window has the strip, the
 panel makes its layer surface one icon thicker on the side away from the
 edge, transparent and without input, and drops it while autohidden; the
@@ -88,4 +88,4 @@ The `Cargo.lock` of each repo `cosmic-build.sh` builds (the Dockerfile
 revisions, so one patch serves them all. When an epoch bump makes a patch fail
 on one revision, the build stops at that component: list the revisions again
 (`gh api` the `Cargo.lock` of each repo at the new tag) and refresh the patch.
-`applets/` (Isotope's own applets) must pin one of the revisions above.
+`applets/` (Sengu's own applets) must pin one of the revisions above.

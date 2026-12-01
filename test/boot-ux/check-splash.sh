@@ -22,17 +22,17 @@ check() {
 
 check "kairos-splash is our binary, not the stock symlink" \
     'test -x /usr/bin/kairos-splash && ! test -L /usr/bin/kairos-splash'
-check "binary is the isotope splash" \
+check "binary is the sengu splash" \
     'grep -aq "built on Hadron, by Kairos" /usr/bin/kairos-splash'
-check "non-tty fallback prints ISOTOPE" '/usr/bin/kairos-splash | grep -q ISOTOPE'
+check "non-tty fallback prints SENGU" '/usr/bin/kairos-splash | grep -q SENGU'
 check "renders a framebuffer frame" \
     'mkdir -p /run/t && /usr/bin/kairos-splash --render=/run/t/f.ppm --size=320x200 && test "$(stat -c %s /run/t/f.ppm)" -eq $((15 + 320 * 200 * 3))'
 check "splash shows the release version" \
-    'test -s /etc/kairos/branding/splash/version && /usr/bin/kairos-splash | grep -q "ISOTOPE v"'
+    'test -s /etc/kairos/branding/splash/version && /usr/bin/kairos-splash | grep -q "SENGU v"'
 check "booted splash unit enabled" \
     'test -L /etc/systemd/system/multi-user.target.wants/kairos-splash.service'
 check "booted splash ordered before ly on tty1" \
-    'grep -qx "Before=ly@tty1.service" /usr/lib/systemd/system/kairos-splash.service.d/10-isotope.conf'
+    'grep -qx "Before=ly@tty1.service" /usr/lib/systemd/system/kairos-splash.service.d/10-sengu.conf'
 # The splash this replaced must be gone entirely, or two animations fight
 # over tty1.
 # bootvine, which the splash hands the screen to on D. Installed, never
@@ -43,8 +43,8 @@ check "bootvine.service installed but not enabled" \
 check "the splash offers D only when bootvine is there" \
     'grep -aq "Press D for boot details" /usr/bin/kairos-splash'
 check "installed GRUB menu has the boot details entry" \
-    'grep -q "^menuentry \"\${display_name} (boot details)\" --id isotope-boot-details" /etc/kairos/branding/grubmenu.cfg && grep -q " isotope.bootvine$" /etc/kairos/branding/grubmenu.cfg'
-check "no leftover isotope-splash unit or dracut module" \
-    '! test -e /usr/lib/systemd/system/isotope-splash.service && ! test -e /usr/lib/dracut/modules.d/50isotope-splash && ! test -e /etc/dracut.conf.d/50-isotope-splash.conf'
+    'grep -q "^menuentry \"\${display_name} (boot details)\" --id sengu-boot-details" /etc/kairos/branding/grubmenu.cfg && grep -q " sengu.bootvine$" /etc/kairos/branding/grubmenu.cfg'
+check "no leftover sengu-splash unit or dracut module" \
+    '! test -e /usr/lib/systemd/system/sengu-splash.service && ! test -e /usr/lib/dracut/modules.d/50sengu-splash && ! test -e /etc/dracut.conf.d/50-sengu-splash.conf'
 
 exit "$fail"

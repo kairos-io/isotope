@@ -1,4 +1,4 @@
-# dunst notifications for the i3 variant: the Isotope palette.
+# dunst notifications for the i3 variant: the Sengu palette.
 # Colours: generated from theme/palette.toml by tools/gen-theme.py.
 [global]
     monitor = 0

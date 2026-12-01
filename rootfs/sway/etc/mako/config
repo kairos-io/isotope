@@ -1,7 +1,7 @@
-# mako notifications for the Sway variant: the Isotope palette.
+# mako notifications for the Sway variant: the Sengu palette.
 # Colours: generated from theme/palette.toml by tools/gen-theme.py.
 font=Inter Variable 10.5
-# Icons come from Conflux (the Isotope icon theme). mako globs <path>/*/<size>/<name>.*.
+# Icons come from Conflux (the Sengu icon theme). mako globs <path>/*/<size>/<name>.*.
 icon-path=/usr/share/icons/Conflux:/usr/share/icons/hicolor
 background-color=#141411f2
 text-color=#f4f5f2
@@ -16,7 +16,7 @@ default-timeout=6000
 max-visible=5
 anchor=top-right
 
-# Do not disturb (isotope-notify-key dnd): nothing is shown; the notifications
+# Do not disturb (sengu-notify-key dnd): nothing is shown; the notifications
 # are kept and appear when the mode is turned off.
 [mode=do-not-disturb]
 invisible=1

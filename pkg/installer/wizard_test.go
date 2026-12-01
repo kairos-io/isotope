@@ -8,28 +8,28 @@ import (
 )
 
 func TestChoiceFromEnvRequiresMandatoryFields(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "")
-	t.Setenv("ISOTOPE_PASS", "")
-	t.Setenv("ISOTOPE_DISK", "")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "")
+	t.Setenv("SENGU_PASS", "")
+	t.Setenv("SENGU_DISK", "")
 	if _, _, err := choiceFromEnv(); err == nil {
-		t.Fatal("expected an error when ISOTOPE_USER/PASS/DISK are unset")
+		t.Fatal("expected an error when SENGU_USER/PASS/DISK are unset")
 	}
 }
 
 // TestChoiceFromEnvRequiresEachFieldIndividually: checking only the all-empty
 // case cannot tell that all three are enforced — with two checks in place the
 // third could be dropped and the suite would stay green. An unenforced
-// ISOTOPE_DISK in particular would install to device "".
+// SENGU_DISK in particular would install to device "".
 func TestChoiceFromEnvRequiresEachFieldIndividually(t *testing.T) {
 	full := map[string]string{
-		"ISOTOPE_USER": "ada",
-		"ISOTOPE_PASS": "hunter2",
-		"ISOTOPE_DISK": "/dev/vda",
+		"SENGU_USER": "ada",
+		"SENGU_PASS": "hunter2",
+		"SENGU_DISK": "/dev/vda",
 	}
 	for blank := range full {
 		t.Run(blank, func(t *testing.T) {
-			t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
+			t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
 			for k, v := range full {
 				if k == blank {
 					v = ""
@@ -48,12 +48,12 @@ func TestChoiceFromEnvRequiresEachFieldIndividually(t *testing.T) {
 }
 
 func TestChoiceFromEnvPopulatesAndDefaultsHostname(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "ada")
-	t.Setenv("ISOTOPE_PASS", "hunter2")
-	t.Setenv("ISOTOPE_DISK", "/dev/vda")
-	t.Setenv("ISOTOPE_HOSTNAME", "")
-	t.Setenv("ISOTOPE_GITHUB", "adalovelace")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "ada")
+	t.Setenv("SENGU_PASS", "hunter2")
+	t.Setenv("SENGU_DISK", "/dev/vda")
+	t.Setenv("SENGU_HOSTNAME", "")
+	t.Setenv("SENGU_GITHUB", "adalovelace")
 
 	c, ok, err := choiceFromEnv()
 	if err != nil {
@@ -65,8 +65,8 @@ func TestChoiceFromEnvPopulatesAndDefaultsHostname(t *testing.T) {
 	if c.Username != "ada" || c.Password != "hunter2" || c.Disk != "/dev/vda" {
 		t.Errorf("unexpected choice: %+v", c)
 	}
-	if c.Hostname != "isotope" {
-		t.Errorf("Hostname = %q, want default %q", c.Hostname, "isotope")
+	if c.Hostname != "sengu" {
+		t.Errorf("Hostname = %q, want default %q", c.Hostname, "sengu")
 	}
 	if c.Github != "adalovelace" {
 		t.Errorf("Github = %q, want adalovelace", c.Github)
@@ -74,7 +74,7 @@ func TestChoiceFromEnvPopulatesAndDefaultsHostname(t *testing.T) {
 }
 
 func TestChoiceFromEnvInactiveWhenFlagUnset(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "0")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "0")
 	if _, ok, _ := choiceFromEnv(); ok {
 		t.Error("non-interactive mode should be inactive when the flag is not 1")
 	}
@@ -85,10 +85,10 @@ func TestChoiceFromEnvInactiveWhenFlagUnset(t *testing.T) {
 // block scalar, so a newline there terminates the YAML block and yields an
 // invalid cloud-config on a machine that has already been wiped.
 func TestChoiceFromEnvRejectsInvalidUsername(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_PASS", "hunter2")
-	t.Setenv("ISOTOPE_DISK", "/dev/vda")
-	t.Setenv("ISOTOPE_USER", "ada\nsession_index = 9")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_PASS", "hunter2")
+	t.Setenv("SENGU_DISK", "/dev/vda")
+	t.Setenv("SENGU_USER", "ada\nsession_index = 9")
 	if _, _, err := choiceFromEnv(); err == nil {
 		t.Fatal("expected an error for a username containing a newline")
 	}
@@ -112,17 +112,17 @@ func topLevelStages(cfg string) int {
 // top-level `stages:` keys and the injected one displaces /etc/ly/save.ini.
 // Valid YAML, wrong machine, disk already wiped.
 func TestChoiceFromEnvRejectsInjectedGithub(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "ada")
-	t.Setenv("ISOTOPE_PASS", "hunter2")
-	t.Setenv("ISOTOPE_DISK", "/dev/vda")
-	t.Setenv("ISOTOPE_GITHUB", "ada\nstages:\n  network:\n    - name: pwn")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "ada")
+	t.Setenv("SENGU_PASS", "hunter2")
+	t.Setenv("SENGU_DISK", "/dev/vda")
+	t.Setenv("SENGU_GITHUB", "ada\nstages:\n  network:\n    - name: pwn")
 
 	_, _, err := choiceFromEnv()
 	if err == nil {
-		t.Fatal("expected an error for a ISOTOPE_GITHUB containing a newline")
+		t.Fatal("expected an error for a SENGU_GITHUB containing a newline")
 	}
-	if !strings.Contains(err.Error(), "ISOTOPE_GITHUB") {
+	if !strings.Contains(err.Error(), "SENGU_GITHUB") {
 		t.Errorf("error %q does not name the offending variable", err)
 	}
 }
@@ -130,7 +130,7 @@ func TestChoiceFromEnvRejectsInjectedGithub(t *testing.T) {
 // TestChoiceFromEnvGithubValidity pins both edges at once: a rejection-only
 // test would pass with the field hardwired to always fail, and an
 // acceptance-only test would pass with no validation at all. The empty case is
-// load-bearing — ISOTOPE_GITHUB is optional and must stay skippable.
+// load-bearing — SENGU_GITHUB is optional and must stay skippable.
 func TestChoiceFromEnvGithubValidity(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -151,16 +151,16 @@ func TestChoiceFromEnvGithubValidity(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-			t.Setenv("ISOTOPE_USER", "ada")
-			t.Setenv("ISOTOPE_PASS", "hunter2")
-			t.Setenv("ISOTOPE_DISK", "/dev/vda")
-			t.Setenv("ISOTOPE_GITHUB", tc.value)
+			t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+			t.Setenv("SENGU_USER", "ada")
+			t.Setenv("SENGU_PASS", "hunter2")
+			t.Setenv("SENGU_DISK", "/dev/vda")
+			t.Setenv("SENGU_GITHUB", tc.value)
 
 			c, _, err := choiceFromEnv()
 			if tc.ok {
 				if err != nil {
-					t.Fatalf("ISOTOPE_GITHUB=%q rejected: %v", tc.value, err)
+					t.Fatalf("SENGU_GITHUB=%q rejected: %v", tc.value, err)
 				}
 				if c.Github != tc.value {
 					t.Errorf("Github = %q, want %q", c.Github, tc.value)
@@ -174,7 +174,7 @@ func TestChoiceFromEnvGithubValidity(t *testing.T) {
 				return
 			}
 			if err == nil {
-				t.Fatalf("ISOTOPE_GITHUB=%q accepted, rendered config:\n%s",
+				t.Fatalf("SENGU_GITHUB=%q accepted, rendered config:\n%s",
 					tc.value, RenderCloudConfig(c, "$6$fake"))
 			}
 		})
@@ -183,7 +183,7 @@ func TestChoiceFromEnvGithubValidity(t *testing.T) {
 
 func TestWriteChoiceProducesReadableConfig(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "99_isotope-user.yaml")
+	out := filepath.Join(dir, "99_sengu-user.yaml")
 	c := Choice{Hostname: "box", Username: "ada", Disk: "/dev/vda"}
 
 	if err := writeChoice(out, c, "$6$fake"); err != nil {
@@ -211,7 +211,7 @@ func TestWriteChoiceProducesReadableConfig(t *testing.T) {
 // against RenderCloudConfig in config_test.go, and this is the only step
 // between it and the disk.
 func TestWriteChoiceMatchesRenderCloudConfig(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "nested", "99_isotope-user.yaml")
+	out := filepath.Join(t.TempDir(), "nested", "99_sengu-user.yaml")
 	c := Choice{Hostname: "box", Username: "ada", Github: "adalovelace", Disk: "/dev/vda"}
 
 	if err := writeChoice(out, c, "$6$fake"); err != nil {
@@ -256,18 +256,18 @@ func TestWizardGithubPayloadIsRejectedAtTheFunction(t *testing.T) {
 
 func TestRunWizardNonInteractiveWritesConfig(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("ISOTOPE_OEM_DIR", dir)
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "ada")
-	t.Setenv("ISOTOPE_PASS", "hunter2")
-	t.Setenv("ISOTOPE_DISK", "/dev/vda")
-	t.Setenv("ISOTOPE_HOSTNAME", "box")
-	t.Setenv("ISOTOPE_GITHUB", "adalovelace")
+	t.Setenv("SENGU_OEM_DIR", dir)
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "ada")
+	t.Setenv("SENGU_PASS", "hunter2")
+	t.Setenv("SENGU_DISK", "/dev/vda")
+	t.Setenv("SENGU_HOSTNAME", "box")
+	t.Setenv("SENGU_GITHUB", "adalovelace")
 
 	if _, err := RunWizard(noAsk(t)); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "99_isotope-user.yaml"))
+	data, err := os.ReadFile(filepath.Join(dir, "99_sengu-user.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,54 +290,54 @@ func TestRunWizardSkipsWhenConfigPresent(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "10_seed.yaml"), []byte("users:\n  - name: seeded\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ISOTOPE_OEM_DIR", dir)
+	t.Setenv("SENGU_OEM_DIR", dir)
 	// Non-interactive mode is deliberately NOT set: if the short-circuit failed,
 	// runWizard would try to open a terminal here rather than return nil.
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "")
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "")
 
 	if _, err := RunWizard(noAsk(t)); err != nil {
 		t.Fatalf("seeded /oem should install unattended, got: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "99_isotope-user.yaml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "99_sengu-user.yaml")); !os.IsNotExist(err) {
 		t.Errorf("wizard wrote its own config despite a seeded one being present (stat err: %v)", err)
 	}
 }
 
 func TestRunWizardReportsMissingEnv(t *testing.T) {
-	t.Setenv("ISOTOPE_OEM_DIR", t.TempDir())
-	t.Setenv("ISOTOPE_INSTALL_NONINTERACTIVE", "1")
-	t.Setenv("ISOTOPE_USER", "")
-	t.Setenv("ISOTOPE_PASS", "")
-	t.Setenv("ISOTOPE_DISK", "")
+	t.Setenv("SENGU_OEM_DIR", t.TempDir())
+	t.Setenv("SENGU_INSTALL_NONINTERACTIVE", "1")
+	t.Setenv("SENGU_USER", "")
+	t.Setenv("SENGU_PASS", "")
+	t.Setenv("SENGU_DISK", "")
 	_, err := RunWizard(noAsk(t))
 	if err == nil {
 		t.Fatal("expected an error when the non-interactive env is incomplete")
 	}
-	if !strings.Contains(err.Error(), "ISOTOPE_USER") {
+	if !strings.Contains(err.Error(), "SENGU_USER") {
 		t.Errorf("error %q does not name the missing variable", err)
 	}
 }
 
 func TestOemDirDefaultsToOem(t *testing.T) {
-	t.Setenv("ISOTOPE_OEM_DIR", "")
+	t.Setenv("SENGU_OEM_DIR", "")
 	if got := OEMDir(); got != "/oem" {
 		t.Errorf("oemDir() = %q, want /oem", got)
 	}
-	t.Setenv("ISOTOPE_OEM_DIR", "/tmp/fake-oem")
+	t.Setenv("SENGU_OEM_DIR", "/tmp/fake-oem")
 	if got := OEMDir(); got != "/tmp/fake-oem" {
 		t.Errorf("oemDir() = %q, want /tmp/fake-oem", got)
 	}
 }
 
 func TestConfigOutFollowsOemDirUnlessSet(t *testing.T) {
-	t.Setenv("ISOTOPE_OEM_DIR", "/tmp/fake-oem")
-	t.Setenv("ISOTOPE_CONFIG_OUT", "")
-	if got := ConfigOut(); got != "/tmp/fake-oem/99_isotope-user.yaml" {
-		t.Errorf("configOut() = %q, want /tmp/fake-oem/99_isotope-user.yaml", got)
+	t.Setenv("SENGU_OEM_DIR", "/tmp/fake-oem")
+	t.Setenv("SENGU_CONFIG_OUT", "")
+	if got := ConfigOut(); got != "/tmp/fake-oem/99_sengu-user.yaml" {
+		t.Errorf("configOut() = %q, want /tmp/fake-oem/99_sengu-user.yaml", got)
 	}
-	t.Setenv("ISOTOPE_CONFIG_OUT", "/etc/kairos/99_isotope-user.yaml")
-	if got := ConfigOut(); got != "/etc/kairos/99_isotope-user.yaml" {
-		t.Errorf("configOut() = %q, want /etc/kairos/99_isotope-user.yaml", got)
+	t.Setenv("SENGU_CONFIG_OUT", "/etc/kairos/99_sengu-user.yaml")
+	if got := ConfigOut(); got != "/etc/kairos/99_sengu-user.yaml" {
+		t.Errorf("configOut() = %q, want /etc/kairos/99_sengu-user.yaml", got)
 	}
 }
 

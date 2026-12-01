@@ -473,7 +473,7 @@ func contains(xs []string, x string) bool {
 }
 
 func TestReadPicks(t *testing.T) {
-	ids, err := ReadPicks("../../rootfs/common/usr/share/isotope/first-run-apps.list")
+	ids, err := ReadPicks("../../rootfs/common/usr/share/sengu/first-run-apps.list")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -635,10 +635,10 @@ func TestExecRunnerStartFollowsAFile(t *testing.T) {
 	if len(lines) != 3 || lines[1] != "Installing… ██ 50%" {
 		t.Errorf("lines %q", lines)
 	}
-	if _, err := (ExecRunner{}).Start("isotope-no-such-flatpak"); !errors.Is(err, ErrNoFlatpak) {
+	if _, err := (ExecRunner{}).Start("sengu-no-such-flatpak"); !errors.Is(err, ErrNoFlatpak) {
 		t.Errorf("missing command: %v", err)
 	}
-	if _, err := (ExecRunner{}).Output(context.Background(), "isotope-no-such-flatpak"); !errors.Is(err, ErrNoFlatpak) {
+	if _, err := (ExecRunner{}).Output(context.Background(), "sengu-no-such-flatpak"); !errors.Is(err, ErrNoFlatpak) {
 		t.Errorf("missing command: %v", err)
 	}
 }

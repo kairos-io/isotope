@@ -1,26 +1,26 @@
-# Isotope's website on GitHub Pages
+# Sengu's website on GitHub Pages
 
 ## Why
 
-Isotope has no page of its own. People land on the README, which is long and
+Sengu has no page of its own. People land on the README, which is long and
 written for people who already know what Kairos and Hadron are. The maintainer
 asked for "a cool page, show the project, explain what it is, offer download
 buttons".
 
-The Pages site of kairos-community/isotope already serves one file:
+The Pages site of kairos-io/sengu already serves one file:
 `extensions.json`, the system extension catalog. Installed systems read it at
-`https://kairos-community.github.io/isotope/extensions.json`
-(`rootfs/common/etc/isotope/extensions.conf`, `cmd/isotope/ext.go`). A Pages
+`https://sengu.io/extensions.json`
+(`rootfs/common/etc/sengu/extensions.conf`, `cmd/sengu/ext.go`). A Pages
 deployment replaces the whole site, so the website and the catalog must be one
-artifact. Losing the catalog breaks `isotope ext` on every installed machine.
+artifact. Losing the catalog breaks `sengu ext` on every installed machine.
 
 ## Goals
 
-- One page that says what Isotope is (an immutable, A/B Linux built on Hadron,
+- One page that says what Sengu is (an immutable, A/B Linux built on Hadron,
   by Kairos), shows the four desktops and the features that ship, and offers
   the downloads.
 - Download buttons for the latest release: four desktops in the full and the vm
-  line, and Isotope Server. Each says which ISO it is, its size, and links its
+  line, and Sengu Server. Each says which ISO it is, its size, and links its
   checksum. A short "which one do I pick?" guide.
 - No version in the source. The links come from the latest release at build
   time, with the release page as the fallback.
@@ -31,7 +31,7 @@ artifact. Losing the catalog breaks `isotope ext` on every installed machine.
 ## Non-goals
 
 - A docs site. "Docs" links to the README and docs/DEVELOPMENT.md on GitHub.
-- A light theme. Isotope is dark first; the page follows the night palette.
+- A light theme. Sengu is dark first; the page follows the night palette.
 - The agent appliance and the Trusted Boot ISOs as buttons. They are linked
   through the release page, as the README does.
 
@@ -44,12 +44,12 @@ writes the finished site to a directory, `_site/` by default.
 |---|---|
 | Header | The mark and wordmark, links to Desktops, Features, Download, Docs, GitHub |
 | Hero | The night wallpaper ("Hydrogen"), the plain pitch, Download and GitHub buttons, the version the buttons point at. The mark plays the boot splash's sequence once: the core lights, the shell takes the light, the sixth side lifts |
-| How updates work | The A/B sequence in four real steps, with the `isotope` commands |
-| Desktops | COSMIC, niri + Noctalia, Sway, i3: a small drawing of how each arranges windows, who it is for, `isotope switch` |
+| How updates work | The A/B sequence in four real steps, with the `sengu` commands |
+| Desktops | COSMIC, niri + Noctalia, Sway, i3: a small drawing of how each arranges windows, who it is for, `sengu switch` |
 | Features | System extensions, disk encryption (installer screenshot), backups, the firewall, the live desktop (live welcome screenshot), glibc programs (coming soon: Flatpak and Distrobox today) |
-| Isotope Server | What it has, in one short block |
+| Sengu Server | What it has, in one short block |
 | Download | The picker (real computer or VM; which desktop), then the matrix of ISOs: rows are the desktops and Server, columns are the full and vm lines |
-| Footer | GitHub, docs, releases, the Apache-2.0 licence (applets GPL-3.0), "Isotope, built on Hadron, by Kairos" |
+| Footer | GitHub, docs, releases, the Apache-2.0 licence (applets GPL-3.0), "Sengu, built on Hadron, by Kairos" |
 
 Copy keeps to what AGENTS.md and the README say ships. No other distribution is
 named.
@@ -58,7 +58,7 @@ named.
 
 - Colours: `build.py` reads `theme/palette.toml` and writes the `[night]` roles
   as CSS custom properties, so the site cannot drift from the desktop. Brand
-  yellow (`brand`, `brand_glow`) only for what names Isotope and the primary
+  yellow (`brand`, `brand_glow`) only for what names Sengu and the primary
   action; the theme ivory (`accent`) for links and focus; graphite neutrals.
 - Type: the faces the GUI tools ship (`pkg/guikit/fonts`): Urbanist SemiBold
   for display (the wordmark's face), Inter for text, JetBrains Mono for
@@ -84,7 +84,7 @@ set). For each `*.iso.build.json` asset of that release it reads the manifest
 `iso_sha256`. It keeps sway, i3, niri, cosmic (full and vm) and server, without
 Trusted Boot, and joins each with its ISO asset (URL, size) and its `.sha256`
 asset. If a manifest cannot be read, the asset name
-`isotope-<flavor>[-vm]-<tag>-amd64.iso` is parsed instead. The page shows the
+`sengu-<flavor>[-vm]-<tag>-amd64.iso` is parsed instead. The page shows the
 tag, the date, the size and the first characters of the SHA-256.
 
 When the API fails, or a release has no ISO for a cell, the build still

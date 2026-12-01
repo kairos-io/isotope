@@ -1,14 +1,14 @@
 #!/bin/sh
 # Guards the libcosmic revision on a COSMIC epoch bump. Renovate bumps
 # COSMIC_VERSION in the Dockerfile, but applets/Cargo.lock,
-# tools/isotope-cosmic-theme/Cargo.lock and the table in patches/cosmic/README.md
+# tools/sengu-cosmic-theme/Cargo.lock and the table in patches/cosmic/README.md
 # stay behind. For the COSMIC_VERSION in the Dockerfile this fetches the
 # Cargo.lock of every repo the README table lists, at tag epoch-<version>, and
 # fails when:
 #
 # - the README heading names another epoch than COSMIC_VERSION;
 # - a repo's libcosmic revs differ from its README row;
-# - applets/ or tools/isotope-cosmic-theme/ is on another libcosmic rev than
+# - applets/ or tools/sengu-cosmic-theme/ is on another libcosmic rev than
 #   cosmic-applets at that tag.
 #
 # Needs network, unless COSMIC_LOCKS_DIR names a directory of fixtures
@@ -17,10 +17,10 @@
 #   test/cosmic-build/check-libcosmic-rev.sh
 #
 # Environment: COSMIC_VERSION (default: the Dockerfile's first), COSMIC_LOCKS_DIR,
-# ISOTOPE_ROOT (the tree to check, default: this repository).
+# SENGU_ROOT (the tree to check, default: this repository).
 set -eu
 
-root=${ISOTOPE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
+root=${SENGU_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 readme=$root/patches/cosmic/README.md
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
@@ -80,7 +80,7 @@ while read -r listed repo; do
 done < "$work/pairs"
 
 [ -n "$applets_rev" ] || { echo "FAIL: cosmic-applets is not in the README table" >&2; exit 1; }
-for lock in applets/Cargo.lock tools/isotope-cosmic-theme/Cargo.lock; do
+for lock in applets/Cargo.lock tools/sengu-cosmic-theme/Cargo.lock; do
     have=$(lock_revs "$root/$lock")
     if [ "$have" != "$applets_rev" ]; then
         bad "$lock pins libcosmic ${have:-nothing}, cosmic-applets at epoch-$version pins $applets_rev: update libcosmic in $lock (cargo update -p libcosmic --precise <full sha of $applets_rev>)"
@@ -88,6 +88,6 @@ for lock in applets/Cargo.lock tools/isotope-cosmic-theme/Cargo.lock; do
 done
 
 if [ "$fail" = 0 ]; then
-    echo "ok: libcosmic $applets_rev at epoch-$version matches applets/, tools/isotope-cosmic-theme/ and the README table"
+    echo "ok: libcosmic $applets_rev at epoch-$version matches applets/, tools/sengu-cosmic-theme/ and the README table"
 fi
 exit $fail

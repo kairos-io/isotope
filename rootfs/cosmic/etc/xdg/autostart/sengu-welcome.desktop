@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to Sengu
+Comment=The first-login setup: language, network, appearance, apps
+Exec=sengu-welcome --login
+NoDisplay=true
+OnlyShowIn=COSMIC;
+X-GNOME-Autostart-enabled=true

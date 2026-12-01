@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // testConfig returns a Manager config suited to tests: process-group fallback
@@ -139,9 +139,9 @@ func TestTerminalEnvAndCwd(t *testing.T) {
 	m := newTestManager(t)
 	dir := t.TempDir()
 	out, err := m.Bash(context.Background(), api.BashInput{
-		Command: "printf '%s|%s' \"$PWD\" \"$ISOTOPE_TEST\"",
+		Command: "printf '%s|%s' \"$PWD\" \"$SENGU_TEST\"",
 		Cwd:     dir,
-		Env:     []string{"ISOTOPE_TEST=xyzzy"},
+		Env:     []string{"SENGU_TEST=xyzzy"},
 	})
 	if err != nil {
 		t.Fatalf("Terminal returned error: %v", err)
@@ -158,7 +158,7 @@ func TestTerminalEnvAndCwd(t *testing.T) {
 		t.Errorf("cwd = %q, want %q", gotDir, wantDir)
 	}
 	if parts[1] != "xyzzy" {
-		t.Errorf("env ISOTOPE_TEST = %q, want xyzzy", parts[1])
+		t.Errorf("env SENGU_TEST = %q, want xyzzy", parts[1])
 	}
 }
 

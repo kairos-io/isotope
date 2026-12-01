@@ -57,7 +57,7 @@ else
 	pass "every PAM service of the image names modules and services that exist (not counting \"-\" lines)"
 fi
 check_dash() { # every line naming the fingerprint modules starts with "-"
-	grep -rHs -e pam_fprintd -e pam_isotope_unix /etc/pam.d /usr/lib/pam.d | grep -v ':[[:space:]]*-' | grep -v ':[[:space:]]*#'
+	grep -rHs -e pam_fprintd -e pam_sengu_unix /etc/pam.d /usr/lib/pam.d | grep -v ':[[:space:]]*-' | grep -v ':[[:space:]]*#'
 }
 if [ -n "$(check_dash)" ]; then
 	bad "a fingerprint line without \"-\": $(check_dash)"
@@ -66,7 +66,7 @@ else
 fi
 
 # --- the user and the services ------------------------------------------------
-pw='Isotope-fp-check-1'
+pw='Sengu-fp-check-1'
 shell=$(grep -E '^/' /etc/shells 2>/dev/null | while read -r s; do [ -x "$s" ] && { echo "$s"; break; }; done)
 [ -n "$shell" ] || shell=/bin/sh
 useradd -m -s "$shell" fptest >/dev/null 2>&1 || true
@@ -102,14 +102,14 @@ passwords() { # passwords WHEN: the right password opens, a wrong one does not
 }
 
 # --- 2. without the extension -------------------------------------------------
-if [ -n "$(modfile pam_fprintd.so)" ] || [ -n "$(modfile pam_isotope_unix.so)" ]; then
-	bad "the image itself has pam_fprintd.so or pam_isotope_unix.so (they belong to the extension)"
+if [ -n "$(modfile pam_fprintd.so)" ] || [ -n "$(modfile pam_sengu_unix.so)" ]; then
+	bad "the image itself has pam_fprintd.so or pam_sengu_unix.so (they belong to the extension)"
 fi
 passwords "without the extension"
 
 # --- 3. the extension merged, no reader or no finger ---------------------------
 cp "$P/pam_fprintd.so" /usr/lib/security/pam_fprintd.so
-ln -sf pam_unix.so /usr/lib/security/pam_isotope_unix.so
+ln -sf pam_unix.so /usr/lib/security/pam_sengu_unix.so
 echo unavail >/run/fp-stub
 passwords "with the extension and no reader"
 

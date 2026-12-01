@@ -1,7 +1,7 @@
-// Package isorelease is what an Isotope system knows about its own release
-// (/etc/isotope/release) and the release tags: the image line, the image
+// Package isorelease is what a Sengu system knows about its own release
+// (/etc/sengu/release) and the release tags: the image line, the image
 // tag of a flavor, line and release, and the order of release tags. The
-// isotope command (cmd/isotope/) and Isotope System (cmd/isotope-system/) share it, so
+// sengu command (cmd/sengu/) and Sengu System (cmd/sengu-system/) share it, so
 // they compute the same image for the same release.
 package isorelease
 
@@ -15,15 +15,15 @@ import (
 
 // DefaultFile is written by the Dockerfile's kairos stage. It is the one
 // place the installed system records which image line it upgrades along.
-const DefaultFile = "/etc/isotope/release"
+const DefaultFile = "/etc/sengu/release"
 
 // Release is the identity of the running system.
 type Release struct {
 	Flavor        string // sway, i3, cosmic, niri, agent or server
-	Version       string // the isotope release tag, e.g. v0.1.0
+	Version       string // the sengu release tag, e.g. v0.1.0
 	HadronVersion string // the Hadron base release, e.g. v0.6.3
-	ImageRepo     string // e.g. ghcr.io/kairos-io/isotope
-	GitHubRepo    string // e.g. kairos-io/isotope
+	ImageRepo     string // e.g. ghcr.io/kairos-io/sengu
+	GitHubRepo    string // e.g. kairos-io/sengu
 	// GPU is the image line: GPUFull or GPUVM. Releases up to v0.0.7 wrote
 	// no GPU key; Load reads them as GPUFull (see Line).
 	GPU string
@@ -58,7 +58,7 @@ const (
 
 // Line is the image line this system upgrades along. A release file without a
 // GPU key comes from v0.0.7 or earlier: those were GPU=vm images, but their
-// own isotope-update can only pull <flavor>-<tag>, which is the full line now,
+// own sengu-update can only pull <flavor>-<tag>, which is the full line now,
 // and the full image runs in a VM too. So they are on the full line. A
 // Trusted Boot system is on the uki line whatever its GPU key says.
 func (r Release) Line() string {
@@ -90,9 +90,9 @@ func (r Release) ImageFor(tag string) string {
 }
 
 // File is the release file to read: DefaultFile, or the test's
-// ISOTOPE_UPDATE_RELEASE_FILE.
+// SENGU_UPDATE_RELEASE_FILE.
 func File() string {
-	if p := os.Getenv("ISOTOPE_UPDATE_RELEASE_FILE"); p != "" {
+	if p := os.Getenv("SENGU_UPDATE_RELEASE_FILE"); p != "" {
 		return p
 	}
 	return DefaultFile
@@ -100,7 +100,7 @@ func File() string {
 
 // Load reads a KEY=value file. Values may be quoted. Every key the
 // upgrade path needs must be present: a half-written file would otherwise make
-// isotope-update pull an image reference like ":-v1.0.0".
+// sengu-update pull an image reference like ":-v1.0.0".
 func Load(path string) (Release, error) {
 	kv, err := ReadKV(path)
 	if err != nil {
@@ -140,8 +140,8 @@ func Load(path string) (Release, error) {
 	return r, nil
 }
 
-// ReadKV reads a KEY=value file, the format of /etc/isotope/release
-// and /etc/isotope/session. Blank lines and # comments are skipped;
+// ReadKV reads a KEY=value file, the format of /etc/sengu/release
+// and /etc/sengu/session. Blank lines and # comments are skipped;
 // values may be quoted.
 func ReadKV(path string) (map[string]string, error) {
 	f, err := os.Open(path)

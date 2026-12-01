@@ -1,5 +1,5 @@
-// Package i18n translates the user-visible strings of Isotope's graphical
-// tools (Isotope System, Isotope Welcome, the installer) and of the tray.
+// Package i18n translates the user-visible strings of Sengu's graphical
+// tools (Sengu System, Sengu Welcome, the installer) and of the tray.
 //
 // The catalogs are gettext PO files embedded in the binary
 // (po/<domain>/<lang>.po). A message is its English source string; a
@@ -10,7 +10,7 @@
 // Mark a string where it is written:
 //
 //	i18n.T("Check for updates")
-//	i18n.Tf("Isotope %s is available", v)
+//	i18n.Tf("Sengu %s is available", v)
 //	i18n.Nf("%d app update", "%d app updates", n, n)
 //	i18n.X("verb", "Open")              // a context for a short, ambiguous word
 //	var title = i18n.Mark("Updates")    // marked only; translate with T(title) where it is shown
@@ -19,7 +19,7 @@
 // of literals): tools/i18n reads them from the source to write the
 // catalogs' templates. A format string with two or more verbs that a
 // translation may reorder should use indexed verbs (%[1]s, %[2]d).
-// Pure Go: cmd/isotope links it.
+// Pure Go: cmd/sengu links it.
 package i18n
 
 import (
@@ -32,7 +32,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kairos-io/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/sengu/pkg/i18n/gettext"
 )
 
 //go:embed po/*/*.po

@@ -35,11 +35,11 @@ finish() {
     exit "$fail"
 }
 
-timer_dropin=usr/lib/systemd/system/fwupd-refresh.timer.d/10-isotope.conf
-service_dropin=usr/lib/systemd/system/fwupd-refresh.service.d/10-isotope.conf
-rule=usr/share/polkit-1/rules.d/50-isotope-fwupd.rules
-state=system/oem/94_isotope_state.yaml
-markers='/run/cos/live_mode /run/cos/install_mode /run/cos/uki_install_mode /run/isotope/live-desktop'
+timer_dropin=usr/lib/systemd/system/fwupd-refresh.timer.d/10-sengu.conf
+service_dropin=usr/lib/systemd/system/fwupd-refresh.service.d/10-sengu.conf
+rule=usr/share/polkit-1/rules.d/50-sengu-fwupd.rules
+state=system/oem/94_sengu_state.yaml
+markers='/run/cos/live_mode /run/cos/install_mode /run/cos/uki_install_mode /run/sengu/live-desktop'
 
 # Each stage's lines, one file per stage, for the checks' greps.
 S=$(mktemp -d)
@@ -61,19 +61,19 @@ repo_mode() {
     check "the refresh timer is daily (fwupd's own is hourly)" sh -c "
         grep -qx 'OnCalendar=' $C/$timer_dropin && grep -qx 'OnCalendar=daily' $C/$timer_dropin &&
         [ \$(grep -c '^OnCalendar=' $C/$timer_dropin) = 2 ] && grep -qx 'Persistent=true' $C/$timer_dropin"
-    check "the refresh skips a metered connection" grep -qx 'ExecCondition=/usr/bin/isotope unmetered' "$C/$service_dropin"
+    check "the refresh skips a metered connection" grep -qx 'ExecCondition=/usr/bin/sengu unmetered' "$C/$service_dropin"
     check "/var/lib/fwupd is kept across reboots" grep -Eq '/var/lib/fwupd( |;)' "$C/$state"
     check "every fwupd stage installs its licence" sh -c "
         grep -q 'L=/libusb/usr/share/licenses/libusb && install -d' Dockerfile &&
         grep -q 'install -Dm644 COPYING /fwupd-efi/usr/share/licenses/fwupd-efi/COPYING' Dockerfile &&
         grep -q 'install -Dm644 COPYING /fwupd/usr/share/licenses/fwupd/COPYING' Dockerfile"
     check "a restart waits for a firmware write (logind's block inhibitors)" sh -c "
-        grep -q 'd.restartBlocked()' cmd/isotope/daemon.go && grep -q 'd.blockers = logindBlockers(conn)' cmd/isotope/dbus.go"
+        grep -q 'd.restartBlocked()' cmd/sengu/daemon.go && grep -q 'd.blockers = logindBlockers(conn)' cmd/sengu/dbus.go"
     check "the polkit rule: admin only, the password for all but a plain update, the refresh user for the remotes" sh -c "
         grep -q 'if (!subject.isInGroup(\"admin\")) {' $C/$rule && grep -q 'return polkit.Result.AUTH_ADMIN_KEEP;' $C/$rule &&
         grep -q 'subject.user == \"fwupd-refresh\"' $C/$rule"
-    check "the polkit rule sorts before fwupd's own" sh -c "[ \"\$(printf '%s\n' 50-isotope-fwupd.rules org.freedesktop.fwupd.rules | LC_ALL=C sort | head -1)\" = 50-isotope-fwupd.rules ]"
-    check "the polkit harness runs the fwupd rule" grep -q '50-isotope-fwupd.rules' test/polkit/check-polkit-rules.sh
+    check "the polkit rule sorts before fwupd's own" sh -c "[ \"\$(printf '%s\n' 50-sengu-fwupd.rules org.freedesktop.fwupd.rules | LC_ALL=C sort | head -1)\" = 50-sengu-fwupd.rules ]"
+    check "the polkit harness runs the fwupd rule" grep -q '50-sengu-fwupd.rules' test/polkit/check-polkit-rules.sh
     stages
     check "the stages build fwupd-efi, fwupd and the runtime files" sh -c "
         grep -q '^FROM toolchain AS fwupd-efi\$' Dockerfile && grep -q '^FROM toolchain AS fwupd\$' Dockerfile &&
@@ -99,16 +99,16 @@ repo_mode() {
     check "the kairos stage adds the fwupd-refresh user" grep -q 'systemd-sysusers fwupd.conf' "$S/kairos"
     check "the agent removes fwupd, its timer, rules and user" sh -c "
         grep -q '/usr/bin/fwupdmgr' Dockerfile.agent && grep -q 'timers.target.wants/fwupd-refresh.timer' Dockerfile.agent &&
-        grep -q '50-isotope-fwupd.rules' Dockerfile.agent && grep -q 'userdel fwupd-refresh' Dockerfile.agent"
-    check "the tray watches for firmware updates" grep -q 'go watchFirmware(' cmd/isotope/tray.go
+        grep -q '50-sengu-fwupd.rules' Dockerfile.agent && grep -q 'userdel fwupd-refresh' Dockerfile.agent"
+    check "the tray watches for firmware updates" grep -q 'go watchFirmware(' cmd/sengu/tray.go
     finish
 }
 
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor trusted m
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
-    trusted=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^TRUSTED_BOOT=//p" /etc/isotope/release' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
+    trusted=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^TRUSTED_BOOT=//p" /etc/sengu/release' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }
@@ -135,8 +135,8 @@ image_mode() {
         in_image "the refresh service never runs with $m" "grep -qx 'ConditionPathExists=!$m' /$service_dropin"
     done
     in_image "the refresh user exists" "grep -q '^fwupd-refresh:' /etc/passwd"
-    in_image "Isotope's fwupd rule is there" "test -f /$rule"
-    in_image "the refresh skips a metered connection" "grep -qx 'ExecCondition=/usr/bin/isotope unmetered' /$service_dropin"
+    in_image "Sengu's fwupd rule is there" "test -f /$rule"
+    in_image "the refresh skips a metered connection" "grep -qx 'ExecCondition=/usr/bin/sengu unmetered' /$service_dropin"
     in_image "the licences of fwupd, fwupd-efi and libusb are there" "test -s /usr/share/licenses/fwupd/COPYING && test -s /usr/share/licenses/fwupd-efi/COPYING && test -s /usr/share/licenses/libusb/COPYING"
     in_image "/var/lib/fwupd is kept across reboots" "grep -Eq '/var/lib/fwupd( |;)' /$state"
     if [ "$flavor" = server ] || [ "$trusted" = true ]; then

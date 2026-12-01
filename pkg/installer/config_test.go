@@ -89,7 +89,7 @@ func TestRenderCloudConfigIncludesSSHWhenGithubSet(t *testing.T) {
 
 func TestConfigPresentDetectsUsersOrInstallBlock(t *testing.T) {
 	dir := t.TempDir()
-	out := filepath.Join(dir, "99_isotope-user.yaml")
+	out := filepath.Join(dir, "99_sengu-user.yaml")
 
 	// Empty dir: nothing present.
 	if got, err := ConfigPresent(dir, out); err != nil || got {
@@ -118,7 +118,7 @@ func TestConfigPresentIgnoresUnrelatedKeys(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "10_other.yaml"), []byte("stages:\n  boot: []\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ConfigPresent(dir, filepath.Join(dir, "99_isotope-user.yaml"))
+	got, err := ConfigPresent(dir, filepath.Join(dir, "99_sengu-user.yaml"))
 	if err != nil || got {
 		t.Fatalf("got %v err %v, want false nil", got, err)
 	}
@@ -135,7 +135,7 @@ func TestConfigPresentIgnoresUnrelatedKeys(t *testing.T) {
 // alone do not distinguish Abs from a naive compare.
 func TestConfigPresentIgnoresOwnOutputAcrossPathSpellings(t *testing.T) {
 	const body = "users:\n  - name: x\n"
-	const outName = "99_isotope-user.yaml"
+	const outName = "99_sengu-user.yaml"
 
 	t.Run("relative oemDir, absolute outPath", func(t *testing.T) {
 		dir := t.TempDir()
@@ -157,7 +157,7 @@ func TestConfigPresentIgnoresOwnOutputAcrossPathSpellings(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Chdir(dir)
-		// Glob yields "<dir>/99_isotope-user.yaml" against a bare relative name.
+		// Glob yields "<dir>/99_sengu-user.yaml" against a bare relative name.
 		got, err := ConfigPresent(dir, outName)
 		if err != nil || got {
 			t.Fatalf("got %v err %v, want false nil", got, err)
@@ -302,7 +302,7 @@ func opensslPasswd(t *testing.T, plain string, extra ...string) string {
 
 // An install config on the ISO root (AuroraBoot --cloud-config) or in the cdrom
 // datasource's 95_userdata counts, like one in /oem. The live boot stage
-// (rootfs/common/usr/libexec/isotope-live-boot) uses the same places.
+// (rootfs/common/usr/libexec/sengu-live-boot) uses the same places.
 func TestConfigPresentIsoRootAndUserdata(t *testing.T) {
 	const withKey = "#cloud-config\ninstall:\n  auto: true\n"
 	const withoutKey = "stages:\n  boot: []\n"
@@ -324,7 +324,7 @@ func TestConfigPresentIsoRootAndUserdata(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
 			oem, iso := filepath.Join(root, "o"), filepath.Join(root, "i")
-			t.Setenv("ISOTOPE_ISO_DIR", iso)
+			t.Setenv("SENGU_ISO_DIR", iso)
 			path := filepath.Join(root, c.file)
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
@@ -335,7 +335,7 @@ func TestConfigPresentIsoRootAndUserdata(t *testing.T) {
 			if err := os.WriteFile(path, []byte(c.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			got, err := ConfigPresent(oem, filepath.Join(oem, "99_isotope-user.yaml"))
+			got, err := ConfigPresent(oem, filepath.Join(oem, "99_sengu-user.yaml"))
 			if err != nil || got != c.want {
 				t.Fatalf("got %v err %v, want %v", got, err, c.want)
 			}
@@ -346,8 +346,8 @@ func TestConfigPresentIsoRootAndUserdata(t *testing.T) {
 // With such a config the wizard is skipped and the install runs unattended.
 func TestRunWizardSkipsForIsoRootConfig(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("ISOTOPE_ISO_DIR", root)
-	t.Setenv("ISOTOPE_OEM_DIR", t.TempDir())
+	t.Setenv("SENGU_ISO_DIR", root)
+	t.Setenv("SENGU_OEM_DIR", t.TempDir())
 	if err := os.WriteFile(filepath.Join(root, "config.yaml"), []byte("install:\n  auto: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

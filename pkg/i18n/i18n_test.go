@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/kairos-io/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/sengu/pkg/i18n/gettext"
 )
 
 const fixtureIT = `msgid ""
@@ -21,8 +21,8 @@ msgid "Updates"
 msgstr "Aggiornamenti"
 
 #, go-format
-msgid "Isotope %s is available"
-msgstr "Isotope %s è disponibile"
+msgid "Sengu %s is available"
+msgstr "Sengu %s è disponibile"
 
 #, go-format
 msgid "%[1]s on %[2]s"
@@ -93,7 +93,7 @@ func TestTranslate(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{T("Updates"), "Aggiornamenti"},
 		{T("Close"), "Chiudi"}, // from the second domain
-		{Tf("Isotope %s is available", "v1.2"), "Isotope v1.2 è disponibile"},
+		{Tf("Sengu %s is available", "v1.2"), "Sengu v1.2 è disponibile"},
 		{Tf("%[1]s on %[2]s", "a", "b"), "b: a"},
 		{X("verb", "Open"), "Apri"},
 		{T("Open"), "Open"}, // no context: not the verb's entry
@@ -205,7 +205,7 @@ func TestShippedCatalogs(t *testing.T) {
 }
 
 // TestSessionLocaleReachesTheCatalog: the LANG values the Welcome page and
-// the installer write (/etc/locale.conf, exported by isotope-locale.sh)
+// the installer write (/etc/locale.conf, exported by sengu-locale.sh)
 // select the catalog.
 func TestSessionLocaleReachesTheCatalog(t *testing.T) {
 	t.Cleanup(func() { SetLanguage() })

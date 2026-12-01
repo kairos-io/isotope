@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // propertyEnum returns the enum values the published schema for In advertises

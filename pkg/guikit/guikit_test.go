@@ -146,7 +146,7 @@ func TestControlsLeft(t *testing.T) {
 func TestTitleBarLayoutHeight(t *testing.T) {
 	th := &Theme{Shaper: NewShaper()}
 	for _, left := range []bool{true, false} {
-		bar := &TitleBar{Title: "Welcome to Isotope", Left: left}
+		bar := &TitleBar{Title: "Welcome to Sengu", Left: left}
 		gtx := layout.Context{
 			Ops:         new(op.Ops),
 			Metric:      unit.Metric{PxPerDp: 1, PxPerSp: 1},

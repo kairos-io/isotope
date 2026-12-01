@@ -1,20 +1,20 @@
-# Isotope user guide
+# Sengu user guide
 
-This guide tells you how to install Isotope and how to use it every day. Each page is about one task or one part of the system.
+This guide tells you how to install Sengu and how to use it every day. Each page is about one task or one part of the system.
 
-> This guide follows the development version of Isotope. Some features on these pages can be missing from the release on your computer. The release notes tell you what each release contains. To read them, open **Isotope System**, go to **About**, and click **What's new in this release**.
+> This guide follows the development version of Sengu. Some features on these pages can be missing from the release on your computer. The release notes tell you what each release contains. To read them, open **Sengu System**, go to **About**, and click **What's new in this release**.
 
 ## Get started
 
-- [Install Isotope](install.md): download the ISO, try the live desktop, run the installer, encrypt the disk, and use the Trusted Boot edition.
-- [First login and Isotope Welcome](first-login.md): the language, the network, the look and your first apps.
-- [Desktops, the Isotope menu and keys](desktops.md): the four desktops and the keys that work on all of them.
+- [Install Sengu](install.md): download the ISO, try the live desktop, run the installer, encrypt the disk, and use the Trusted Boot edition.
+- [First login and Sengu Welcome](first-login.md): the language, the network, the look and your first apps.
+- [Desktops, the Sengu menu and keys](desktops.md): the four desktops and the keys that work on all of them.
 
-## Isotope System, page by page
+## Sengu System, page by page
 
-- [Isotope System](isotope-system.md): open it, and find the page you need.
+- [Sengu System](sengu-system.md): open it, and find the page you need.
 - [Apps](apps.md): find, install, update and remove apps from Flathub.
-- [Updates](updates.md): install a new release of Isotope, automatic updates and firmware updates.
+- [Updates](updates.md): install a new release of Sengu, automatic updates and firmware updates.
 - [Desktop and image](desktop-and-image.md): change to another desktop or image.
 - [Look and feel](look-and-feel.md): on COSMIC, the dock, the panel and the window effects.
 - [Extensions](extensions.md): add programs to the system.
@@ -39,6 +39,6 @@ This guide tells you how to install Isotope and how to use it every day. Each pa
 |---|---|
 | Administrator | A user in the `admin` group. Only administrators can install updates, change the system and manage other users. The account that the installer makes is an administrator. |
 | Super | The key with the Windows logo. On a Mac keyboard, the Command key. |
-| Isotope menu | The menu that opens with [[Super+Escape]]. It is the same on every desktop. |
-| Isotope System | The window that manages the computer: updates, apps, network, users and more. |
-| Release | A version of Isotope, for example v0.2.0. Each release is one complete system image. |
+| Sengu menu | The menu that opens with [[Super+Escape]]. It is the same on every desktop. |
+| Sengu System | The window that manages the computer: updates, apps, network, users and more. |
+| Release | A version of Sengu, for example v0.2.0. Each release is one complete system image. |

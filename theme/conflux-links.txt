@@ -1,7 +1,7 @@
 # <app-id> <Conflux icon name>
 # The Dockerfile `icon-themes` stage links apps/scalable/<app-id>.svg to
 # <Conflux icon name>.svg in the installed Conflux theme, for the app IDs
-# Isotope shows that Conflux does not name itself. An app with no fitting
+# Sengu shows that Conflux does not name itself. An app with no fitting
 # Conflux icon goes in conflux-missing.txt instead.
 
 # COSMIC apps
@@ -12,7 +12,7 @@ com.system76.CosmicStore software-store
 
 # The live session's installer: the launcher's icon, and the dock pin id
 # the live welcome adds on COSMIC (welcome/dockpin.go liveDockPinID).
-isotope-install software-store
+sengu-install software-store
 
 # First-run apps (first-run-apps.list)
 org.videolan.VLC vlc

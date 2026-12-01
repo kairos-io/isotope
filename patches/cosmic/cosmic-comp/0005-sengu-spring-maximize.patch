@@ -1,0 +1,546 @@
+From bb2645bab3803e601fc1ef9e001d2fae96d99e91 Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Tue, 1 Dec 2026 00:06:07 +0000
+Subject: [PATCH 5/6] Sengu: spring maximize and restore
+
+What: with maximize = Spring (the default) and the effects on, the
+floating layer's geometry animation (Animation::Tiled) follows a spring
+instead of COSMIC's 200 ms EaseInOutCubic tween. That animation draws a
+window that is maximized (a floating, tiled or sticky one: they all go
+through FloatingLayout::map_maximized), restored to the floating layer,
+and snapped to an edge or corner.
+
+- floating/motion.rs: MaximizeMotion is Upstream (COSMIC's tween,
+  unchanged) or Spring { settle }. The spring is spring.rs's (from niri)
+  from 0 to 1, at rest at the start, with damping ratio 0.75: it
+  overshoots the target by 2.8 % of the change. Its stiffness is set so
+  that its amplitude is 5e-4 of the change (0.5 px of 1000 px) at the
+  settle time, 300 ms times the speed setting (180 ms Fast, 480 ms Slow).
+  The position and the size are each moved by the same spring fraction.
+  The animation ends when every edge is within 0.5 px of its target and
+  moves slower than 30 px/s, or at 3 settle times at the latest; then the
+  window is drawn at the exact target.
+- Only the drawn geometry springs: the client is configured to its final
+  size once, as upstream. A drawn size is never below 1 px (a large
+  shrink overshoots by more than the target size). The overshoot can take
+  the drawn window past the output's edge by at most the overshoot.
+- Shell::update_animations gives each floating layer the motion of the
+  settings (FloatingLayout::update_animation_state(motion)); a new
+  animation keeps the motion it started with, so a settings change never
+  makes a running one jump.
+- maximize = Linear, or the effects off: upstream's tween and duration,
+  unchanged ("Linear" is COSMIC's own motion).
+- The tiling layout's own animations (a window going back into the tiling
+  tree when it is unmaximized, tree changes) blend whole trees on their
+  own timeline and stay upstream.
+
+Why: Sengu's look asks for a maximize and restore with a slight spring
+overshoot.
+
+Made against cosmic-comp epoch-1.11.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ src/shell/layout/floating/mod.rs    |  72 ++++++-
+ src/shell/layout/floating/motion.rs | 288 ++++++++++++++++++++++++++++
+ src/shell/mod.rs                    |   9 +-
+ src/shell/workspace.rs              |  11 +-
+ 4 files changed, 370 insertions(+), 10 deletions(-)
+ create mode 100644 src/shell/layout/floating/motion.rs
+
+diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
+index 127d2e2..5a4c604 100644
+--- a/src/shell/layout/floating/mod.rs
++++ b/src/shell/layout/floating/mod.rs
+@@ -54,7 +54,9 @@ use crate::{
+ };
+ 
+ mod grabs;
++mod motion;
+ pub use self::grabs::*;
++pub use self::motion::MaximizeMotion;
+ 
+ pub const ANIMATION_DURATION: Duration = Duration::from_millis(200);
+ pub const MINIMIZE_ANIMATION_DURATION: Duration = Duration::from_millis(320);
+@@ -71,6 +73,9 @@ pub struct FloatingLayout {
+     dirty: AtomicBool,
+     pub theme: cosmic::Theme,
+     pub appearance: AppearanceConfig,
++    /// Sengu: the motion of the maximize, restore and snap animations
++    /// started from now on (`update_animation_state` keeps it current).
++    maximize_motion: MaximizeMotion,
+ }
+ 
+ #[derive(Debug)]
+@@ -78,6 +83,8 @@ enum Animation {
+     Tiled {
+         start: Instant,
+         previous_geometry: Rectangle<i32, Local>,
++        /// Sengu: upstream's tween or a spring.
++        motion: MaximizeMotion,
+     },
+     Minimize {
+         start: Instant,
+@@ -171,7 +178,11 @@ impl Animation {
+             | Animation::Unminimize {
+                 target_geometry, ..
+             } => (MINIMIZE_ANIMATION_DURATION, *target_geometry),
+-            Animation::Tiled { .. } => {
++            Animation::Tiled {
++                start,
++                previous_geometry,
++                motion,
++            } => {
+                 let target_geometry = if let Some(target_rect) =
+                     tiled_state.map(|state| state.relative_geometry(output_geometry, gaps))
+                 {
+@@ -179,7 +190,11 @@ impl Animation {
+                 } else {
+                     current_geometry
+                 };
+-                (ANIMATION_DURATION, target_geometry)
++                return motion.geometry(
++                    *previous_geometry,
++                    target_geometry,
++                    Instant::now().duration_since(*start),
++                );
+             }
+         };
+         let previous_rect = *self.previous_geometry();
+@@ -423,6 +438,7 @@ impl FloatingLayout {
+                     Animation::Tiled {
+                         start: Instant::now(),
+                         previous_geometry,
++                        motion: self.maximize_motion,
+                     },
+                 );
+             }
+@@ -664,6 +680,7 @@ impl FloatingLayout {
+                 Animation::Tiled {
+                     start: Instant::now(),
+                     previous_geometry,
++                    motion: self.maximize_motion,
+                 },
+             );
+         }
+@@ -1462,10 +1479,57 @@ impl FloatingLayout {
+         self.dirty.swap(false, Ordering::SeqCst) || !self.animations.is_empty()
+     }
+ 
+-    pub fn update_animation_state(&mut self) {
++    /// Ends the animations that are done. Sengu: `motion` is the motion
++    /// of the maximize, restore and snap animations started from now on.
++    pub fn update_animation_state(&mut self, motion: MaximizeMotion) {
++        self.maximize_motion = motion;
+         let was_empty = self.animations.is_empty();
+-        self.animations.retain(|_, anim| {
++        // Only a spring needs the target; it runs every main-loop
++        // iteration, so no layer map lookup without one.
++        let springs = self.animations.values().any(|anim| {
++            matches!(
++                anim,
++                Animation::Tiled {
++                    motion: MaximizeMotion::Spring { .. },
++                    ..
++                }
++            )
++        });
++        let output_geometry = springs
++            .then(|| {
++                self.space.outputs().next().map(|output| {
++                    let layers = layer_map_for_output(output);
++                    layers.non_exclusive_zone()
++                })
++            })
++            .flatten();
++        let gaps = self.gaps();
++        let space = &self.space;
++        self.animations.retain(|elem, anim| {
+             let duration = match anim {
++                Animation::Tiled {
++                    start,
++                    previous_geometry,
++                    motion: motion @ MaximizeMotion::Spring { .. },
++                } => {
++                    // The spring ends when it is at rest: the target is
++                    // where `render` draws it.
++                    let current = space.element_geometry(elem).map(RectExt::as_local);
++                    let target = elem
++                        .floating_tiled
++                        .lock()
++                        .unwrap()
++                        .as_ref()
++                        .zip(output_geometry)
++                        .map(|(state, output)| state.relative_geometry(output, gaps))
++                        .or(current)
++                        .unwrap_or(*previous_geometry);
++                    return !motion.finished(
++                        *previous_geometry,
++                        target,
++                        Instant::now().duration_since(*start),
++                    );
++                }
+                 Animation::Tiled { .. } => ANIMATION_DURATION,
+                 Animation::Shake { .. } => SHAKE_ANIMATION_DURATION,
+                 _ => MINIMIZE_ANIMATION_DURATION,
+diff --git a/src/shell/layout/floating/motion.rs b/src/shell/layout/floating/motion.rs
+new file mode 100644
+index 0000000..db3418f
+--- /dev/null
++++ b/src/shell/layout/floating/motion.rs
+@@ -0,0 +1,288 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Sengu: how a floating window moves to its new geometry when it is
++//! maximized, restored or snapped to an edge (`Animation::Tiled`).
++//!
++//! `Upstream` is COSMIC's motion: an EaseInOutCubic tween over 200 ms.
++//! `Spring` (the `maximize = Spring` setting) follows an underdamped spring
++//! that overshoots the target by about 3 % of the change and settles in
++//! about 300 ms times the speed setting. Only the drawn geometry springs;
++//! the client is configured to its final size once, as upstream.
++
++use std::time::Duration;
++
++use keyframe::{ease, functions::EaseInOutCubic};
++use smithay::utils::Rectangle;
++
++use super::ANIMATION_DURATION;
++use crate::{
++    backend::render::animations::spring::{Spring, SpringParams},
++    config::effects::{EffectsConfig, MaximizeEffect},
++    utils::{prelude::Local, tween::EaseRectangle},
++};
++
++/// The spring's settle time at Normal speed.
++pub const SPRING_SETTLE: Duration = Duration::from_millis(300);
++/// The damping ratio: a peak overshoot of exp(-pi*z/sqrt(1-z^2)), 2.8 %.
++const DAMPING_RATIO: f64 = 0.75;
++/// The spring's amplitude, as a fraction of the change, at the settle
++/// time: 0.5 px of a 1000 px change.
++const SETTLE_EPSILON: f64 = 5e-4;
++/// The animation ends when every edge is this close to its target...
++const REST_DISTANCE_PX: f64 = 0.5;
++/// ...and moves slower than this (px/s).
++const REST_SPEED_PX: f64 = 30.0;
++/// It ends at this many settle times at the latest.
++const MAX_SETTLES: u32 = 3;
++
++#[derive(Debug, Clone, Copy, PartialEq, Default)]
++pub enum MaximizeMotion {
++    /// COSMIC's tween.
++    #[default]
++    Upstream,
++    /// A spring that settles in `settle`.
++    Spring { settle: Duration },
++}
++
++impl MaximizeMotion {
++    /// The motion `config` asks for: `Spring` with the effects on, else
++    /// upstream's.
++    pub fn from_config(config: &EffectsConfig) -> MaximizeMotion {
++        if config.enabled && config.maximize == MaximizeEffect::Spring {
++            let settle = config.duration(SPRING_SETTLE);
++            if !settle.is_zero() {
++                return MaximizeMotion::Spring { settle };
++            }
++        }
++        MaximizeMotion::Upstream
++    }
++
++    /// The geometry drawn `elapsed` after the start of a move from
++    /// `previous` to `target`.
++    pub fn geometry(
++        &self,
++        previous: Rectangle<i32, Local>,
++        target: Rectangle<i32, Local>,
++        elapsed: Duration,
++    ) -> Rectangle<i32, Local> {
++        match *self {
++            MaximizeMotion::Upstream => upstream_geometry(previous, target, elapsed),
++            MaximizeMotion::Spring { settle } => {
++                if self.finished(previous, target, elapsed) {
++                    return target;
++                }
++                let s = spring(settle).value_at(elapsed);
++                let lerp = |a: i32, b: i32| {
++                    (f64::from(a) + (f64::from(b) - f64::from(a)) * s).round() as i32
++                };
++                Rectangle::new(
++                    (
++                        lerp(previous.loc.x, target.loc.x),
++                        lerp(previous.loc.y, target.loc.y),
++                    )
++                        .into(),
++                    // An overshooting shrink must not reach zero.
++                    (
++                        lerp(previous.size.w, target.size.w).max(1),
++                        lerp(previous.size.h, target.size.h).max(1),
++                    )
++                        .into(),
++                )
++            }
++        }
++    }
++
++    /// Whether the move has ended `elapsed` after its start: the window is
++    /// then drawn at `target`.
++    pub fn finished(
++        &self,
++        previous: Rectangle<i32, Local>,
++        target: Rectangle<i32, Local>,
++        elapsed: Duration,
++    ) -> bool {
++        match *self {
++            MaximizeMotion::Upstream => elapsed >= ANIMATION_DURATION,
++            MaximizeMotion::Spring { settle } => {
++                if elapsed >= settle * MAX_SETTLES {
++                    return true;
++                }
++                let change = max_change(previous, target);
++                let spring = spring(settle);
++                let s = spring.value_at(elapsed);
++                let dt = Duration::from_millis(1);
++                let speed = (spring.value_at(elapsed + dt) - s) / dt.as_secs_f64();
++                change * (1.0 - s).abs() < REST_DISTANCE_PX && change * speed.abs() < REST_SPEED_PX
++            }
++        }
++    }
++}
++
++/// COSMIC's geometry for `Animation::Tiled`.
++fn upstream_geometry(
++    previous: Rectangle<i32, Local>,
++    target: Rectangle<i32, Local>,
++    elapsed: Duration,
++) -> Rectangle<i32, Local> {
++    let progress =
++        elapsed.min(ANIMATION_DURATION).as_secs_f64() / ANIMATION_DURATION.as_secs_f64();
++    ease(
++        EaseInOutCubic,
++        EaseRectangle(previous),
++        EaseRectangle(target),
++        progress,
++    )
++    .unwrap()
++}
++
++/// The largest change of an edge or a size, in pixels.
++fn max_change(previous: Rectangle<i32, Local>, target: Rectangle<i32, Local>) -> f64 {
++    [
++        target.loc.x - previous.loc.x,
++        target.loc.y - previous.loc.y,
++        target.size.w - previous.size.w,
++        target.size.h - previous.size.h,
++    ]
++    .into_iter()
++    .map(|d| f64::from(d).abs())
++    .fold(0.0, f64::max)
++}
++
++/// The spring from 0 to 1, at rest at the start, with an amplitude of
++/// SETTLE_EPSILON at `settle`.
++fn spring(settle: Duration) -> Spring {
++    // The amplitude is exp(-beta*t)/sqrt(1-z^2).
++    let beta = (1.0 / (SETTLE_EPSILON * (1.0 - DAMPING_RATIO * DAMPING_RATIO).sqrt())).ln()
++        / settle.as_secs_f64().max(1e-3);
++    let omega0 = beta / DAMPING_RATIO;
++    Spring {
++        from: 0.0,
++        to: 1.0,
++        initial_velocity: 0.0,
++        params: SpringParams::new(DAMPING_RATIO, omega0 * omega0, SETTLE_EPSILON),
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, Local> {
++        Rectangle::new((x, y).into(), (w, h).into())
++    }
++
++    const SPRING: MaximizeMotion = MaximizeMotion::Spring {
++        settle: SPRING_SETTLE,
++    };
++
++    fn ms(n: u64) -> Duration {
++        Duration::from_millis(n)
++    }
++
++    #[test]
++    fn spring_settles_at_target() {
++        let previous = rect(400, 300, 800, 600);
++        let target = rect(0, 0, 1920, 1048);
++        for motion in [
++            SPRING,
++            MaximizeMotion::Spring { settle: ms(180) },
++            MaximizeMotion::Spring { settle: ms(480) },
++        ] {
++            let MaximizeMotion::Spring { settle } = motion else {
++                unreachable!()
++            };
++            assert_eq!(motion.geometry(previous, target, settle * 3), target);
++            assert!(motion.finished(previous, target, settle * 3));
++            // And back: a restore.
++            assert_eq!(motion.geometry(target, previous, settle * 3), previous);
++        }
++        // It is still moving early on.
++        assert!(!SPRING.finished(previous, target, ms(50)));
++        assert_ne!(SPRING.geometry(previous, target, ms(50)), target);
++        // A 1000 px move rests at about the settle time, well before 3x.
++        let far = rect(1000, 0, 800, 600);
++        let near = rect(0, 0, 800, 600);
++        let rest = (0..=900u64)
++            .find(|t| SPRING.finished(far, near, ms(*t)))
++            .unwrap();
++        assert!((250..=450).contains(&rest), "rests at {rest} ms");
++    }
++
++    #[test]
++    fn spring_overshoots_slightly() {
++        let previous = rect(400, 300, 800, 600);
++        let target = rect(0, 0, 1920, 1048);
++        let change = f64::from(target.size.w - previous.size.w);
++        let peak = (0..=900u64)
++            .map(|t| SPRING.geometry(previous, target, ms(t)).size.w)
++            .max()
++            .unwrap();
++        let overshoot = f64::from(peak - target.size.w) / change;
++        assert!(
++            (0.01..=0.06).contains(&overshoot),
++            "overshoot {:.2} %",
++            overshoot * 100.0
++        );
++        // Restore: it undershoots the smaller size by as much.
++        let low = (0..=900u64)
++            .map(|t| SPRING.geometry(target, previous, ms(t)).size.w)
++            .min()
++            .unwrap();
++        let undershoot = f64::from(previous.size.w - low) / change;
++        assert!((0.01..=0.06).contains(&undershoot));
++    }
++
++    #[test]
++    fn linear_is_upstream() {
++        let previous = rect(400, 300, 800, 600);
++        let target = rect(0, 0, 1920, 1048);
++        for t in [0, 1, 17, 50, 99, 100, 133, 180, 199, 200, 250, 1000] {
++            let upstream = ease(
++                EaseInOutCubic,
++                EaseRectangle(previous),
++                EaseRectangle(target),
++                Duration::from_millis(t).min(ms(200)).as_secs_f64() / 0.2,
++            )
++            .unwrap();
++            assert_eq!(
++                MaximizeMotion::Upstream.geometry(previous, target, ms(t)),
++                upstream,
++                "at {t} ms"
++            );
++            assert_eq!(
++                MaximizeMotion::Upstream.finished(previous, target, ms(t)),
++                t >= 200
++            );
++        }
++        // Linear, or the effects off, is upstream's.
++        let mut config = EffectsConfig::default();
++        assert_eq!(MaximizeMotion::from_config(&config), SPRING);
++        config.speed = 0.6;
++        assert_eq!(
++            MaximizeMotion::from_config(&config),
++            MaximizeMotion::Spring { settle: ms(180) }
++        );
++        config.maximize = MaximizeEffect::Linear;
++        assert_eq!(
++            MaximizeMotion::from_config(&config),
++            MaximizeMotion::Upstream
++        );
++        config.maximize = MaximizeEffect::Spring;
++        config.enabled = false;
++        assert_eq!(
++            MaximizeMotion::from_config(&config),
++            MaximizeMotion::Upstream
++        );
++    }
++
++    #[test]
++    fn spring_never_negative_size() {
++        // A large shrink: the overshoot (about 100 px) is larger than the
++        // target size.
++        let previous = rect(0, 0, 3840, 2160);
++        let target = rect(1900, 1050, 20, 10);
++        for t in 0..=1000u64 {
++            let g = SPRING.geometry(previous, target, ms(t));
++            assert!(g.size.w >= 1 && g.size.h >= 1, "{g:?} at {t} ms");
++        }
++    }
++}
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index 049e2dc..c5387cf 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -129,7 +129,7 @@ use self::{
+         window_items,
+     },
+     layout::{
+-        floating::{FloatingLayout, ResizeState},
++        floating::{FloatingLayout, MaximizeMotion, ResizeState},
+         tiling::{NodeDesc, ResizeForkGrab, TilingLayout},
+     },
+ };
+@@ -2676,11 +2676,14 @@ impl Shell {
+ 
+     pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
+         let mut clients = HashMap::new();
++        // Sengu: maximize = Spring springs the floating maximize, restore
++        // and snap animations.
++        let maximize_motion = MaximizeMotion::from_config(self.effects.config());
+         for set in self.workspaces.sets.values_mut() {
+-            set.sticky_layer.update_animation_state();
++            set.sticky_layer.update_animation_state(maximize_motion);
+         }
+         for workspace in self.workspaces.spaces_mut() {
+-            clients.extend(workspace.update_animations());
++            clients.extend(workspace.update_animations(maximize_motion));
+         }
+         clients
+     }
+diff --git a/src/shell/workspace.rs b/src/shell/workspace.rs
+index e68bb22..7eaab2f 100644
+--- a/src/shell/workspace.rs
++++ b/src/shell/workspace.rs
+@@ -7,7 +7,7 @@ use crate::{
+     shell::{
+         ANIMATION_DURATION, OverviewMode, SeatMoveGrabState,
+         layout::{
+-            floating::{FloatingLayout, TiledCorners},
++            floating::{FloatingLayout, MaximizeMotion, TiledCorners},
+             tiling::TilingLayout,
+         },
+     },
+@@ -547,7 +547,12 @@ impl Workspace {
+             || self.dirty.swap(false, Ordering::SeqCst)
+     }
+ 
+-    pub fn update_animations(&mut self) -> HashMap<ClientId, Client> {
++    /// Sengu: `maximize_motion` is that of the floating layer's maximize,
++    /// restore and snap animations.
++    pub fn update_animations(
++        &mut self,
++        maximize_motion: MaximizeMotion,
++    ) -> HashMap<ClientId, Client> {
+         for f in self.fullscreen_surfaces.iter_mut() {
+             if let Some(start) = f.start_at.as_ref() {
+                 let duration_since = Instant::now().duration_since(*start);
+@@ -569,7 +574,7 @@ impl Workspace {
+         });
+ 
+         let clients = self.tiling_layer.update_animation_state();
+-        self.floating_layer.update_animation_state();
++        self.floating_layer.update_animation_state(maximize_motion);
+         clients
+     }
+ 

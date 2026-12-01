@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Sengu Menu
+Comment=The Sengu mark, which opens the Sengu menu, and the name of the focused app
+Type=Application
+Exec=sengu-applet-mark
+Terminal=false
+Categories=COSMIC;
+Keywords=COSMIC;Applet;Sengu;Menu;
+Icon=io.kairos.Sengu.Mark-symbolic
+StartupNotify=true
+NoDisplay=true
+X-CosmicApplet=true
+X-HostWaylandDisplay=true

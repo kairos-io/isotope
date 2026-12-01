@@ -6,7 +6,7 @@
 // etc/i3/config.d/99-cua-compat.conf.
 //
 // The probe writes three artifacts the Task 4 collector waits on, all under
-// /run/user/1000/isotope-cua-compat: result.json (the typed probe.Result),
+// /run/user/1000/sengu-cua-compat: result.json (the typed probe.Result),
 // cua-desktop.png (a full-display Cua capture), and result.status (exactly
 // PASS or FAIL, written last). All writes are atomic (temp file + rename).
 //
@@ -33,19 +33,19 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-io/isotope/internal/agent/cua"
-	"github.com/kairos-io/isotope/internal/agent/probe"
+	"github.com/kairos-io/sengu/internal/agent/cua"
+	"github.com/kairos-io/sengu/internal/agent/probe"
 )
 
 const (
-	runtimeDir    = "/run/user/1000/isotope-cua-compat"
-	gtkStatePath  = "/run/user/1000/isotope-cua-gtk-state.json"
+	runtimeDir    = "/run/user/1000/sengu-cua-compat"
+	gtkStatePath  = "/run/user/1000/sengu-cua-gtk-state.json"
 	driverBinary  = "/usr/bin/cua-driver"
-	gtkTitle      = "Isotope Cua GTK Fixture"
-	chromiumTitle = "Isotope Cua Chromium Fixture"
+	gtkTitle      = "Sengu Cua GTK Fixture"
+	chromiumTitle = "Sengu Cua Chromium Fixture"
 
 	deliveryForeground = "foreground"
-	typedText          = "isotope"
+	typedText          = "sengu"
 	namedKey           = "F5"
 	chromiumTypedText  = "cua"
 	chromiumCDPPort    = 9222

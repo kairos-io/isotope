@@ -1,0 +1,8 @@
+# The session name sengu-live-boot gives ly (the .desktop file name).
+SESSION=cosmic
+DESKTOP_NAME=COSMIC
+DISPLAY_NAME=Wayland
+# The terminal sengu-update tray opens its dialogs in; split on spaces,
+# the command and its arguments follow.
+TERMINAL_EXEC="cosmic-term -e"
+SENGU_MENU_WIDTH=38

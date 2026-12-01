@@ -42,7 +42,7 @@ func TestSaveInstallLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	where, err := SaveInstallLog(src, []string{filepath.Join(dir, "gone"), stick})
-	if err != nil || where != filepath.Join(stick, "isotope-install.log") {
+	if err != nil || where != filepath.Join(stick, "sengu-install.log") {
 		t.Fatalf("%q %v", where, err)
 	}
 	if b, _ := os.ReadFile(where); string(b) != "INFO one\nERROR two\n" {

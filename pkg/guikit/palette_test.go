@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kairos-io/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/sengu/pkg/cosmictheme"
 )
 
 func TestInstallerPaletteIsTheColValues(t *testing.T) {
@@ -71,14 +71,14 @@ func checkContrast(t *testing.T, name string, p Palette) {
 	}
 }
 
-func TestIsotopePaletteContrast(t *testing.T) {
-	checkContrast(t, "night", IsotopePalette(true))
-	checkContrast(t, "day", IsotopePalette(false))
+func TestSenguPaletteContrast(t *testing.T) {
+	checkContrast(t, "night", SenguPalette(true))
+	checkContrast(t, "day", SenguPalette(false))
 }
 
 var cosmicDir = filepath.Join("..", "cosmictheme", "testdata", "usr", "share", "cosmic")
 
-func TestCosmicPaletteFromIsotopeTheme(t *testing.T) {
+func TestCosmicPaletteFromSenguTheme(t *testing.T) {
 	th := cosmictheme.Load([]string{cosmicDir}, os.ReadFile)
 	p := CosmicPalette(th)
 	if p.Window != RGB(0x141411) || p.Group != RGB(0x1d1d1a) || p.Suggested != RGB(0xe9e7c1) {
@@ -91,7 +91,7 @@ func TestCosmicPaletteFromIsotopeTheme(t *testing.T) {
 	if p.RadiusS != 8 || p.RadiusM != 16 {
 		t.Errorf("radii %v %v", p.RadiusS, p.RadiusM)
 	}
-	checkContrast(t, "COSMIC Isotope dark", p)
+	checkContrast(t, "COSMIC Sengu dark", p)
 }
 
 func TestCosmicPaletteLight(t *testing.T) {
@@ -107,7 +107,7 @@ func TestCosmicPaletteLight(t *testing.T) {
 	if p.Dark || p.Group != RGB(0xffffff) || p.Window != RGB(0xf4f5f2) {
 		t.Fatalf("light: dark %v group %v window %v", p.Dark, p.Group, p.Window)
 	}
-	checkContrast(t, "COSMIC Isotope light", p)
+	checkContrast(t, "COSMIC Sengu light", p)
 }
 
 func TestCosmicPaletteFallsBackPerKey(t *testing.T) {
@@ -115,11 +115,11 @@ func TestCosmicPaletteFallsBackPerKey(t *testing.T) {
 	th := cosmictheme.Theme{Dark: true, Accent: cosmictheme.Component{Base: red, On: RGB(0xffffff), Focus: red},
 		Have: map[string]bool{cosmictheme.KeyAccent: true}}
 	p := CosmicPalette(th)
-	want := IsotopePalette(true)
+	want := SenguPalette(true)
 	if p.Accent != red {
 		t.Fatalf("accent %v", p.Accent)
 	}
 	if p.Window != want.Window || p.Group != want.Group || p.Text != want.Text || p.Button != want.Button {
-		t.Errorf("keys not in the theme must stay Isotope's: %+v", p)
+		t.Errorf("keys not in the theme must stay Sengu's: %+v", p)
 	}
 }

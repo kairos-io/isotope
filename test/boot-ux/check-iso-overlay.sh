@@ -21,7 +21,7 @@ set -euo pipefail
 DIR="${1:-build/sway-desktop/iso/iso-overlay}"
 EXPECTED_SUBTITLE="${2:-sway · wayland · kairos}"
 CFG="$DIR/boot/grub2/grub.cfg"
-THEME="$DIR/boot/grub2/themes/isotope/theme.txt"
+THEME="$DIR/boot/grub2/themes/sengu/theme.txt"
 QUIET='quiet splash loglevel=3 udev.log_level=3 systemd.show_status=false rd.systemd.show_status=false'
 fail=0
 check() {
@@ -30,26 +30,26 @@ check() {
 }
 
 # The desktop menu (auroraboot/live-grub-desktop.cfg.tmpl) leads with a live
-# desktop entry and names its install entries "Install Isotope*"; the server and
+# desktop entry and names its install entries "Install Sengu*"; the server and
 # agent menu is the old one. test/live/check-grub.sh covers the live entries.
-if [ -f "$CFG" ] && grep -q -- '--id isotope-live ' "$CFG"; then
-    DEFAULT_TITLE="Isotope"; DEFAULT_ID="isotope-live"
-    INSTALL="Install Isotope"; SAFE="Install Isotope (safe graphics)"; TEXT="Install Isotope (text)"
+if [ -f "$CFG" ] && grep -q -- '--id sengu-live ' "$CFG"; then
+    DEFAULT_TITLE="Sengu"; DEFAULT_ID="sengu-live"
+    INSTALL="Install Sengu"; SAFE="Install Sengu (safe graphics)"; TEXT="Install Sengu (text)"
 else
-    DEFAULT_TITLE="isotope"; DEFAULT_ID="isotope-install"
-    INSTALL="isotope"; SAFE="isotope (safe graphics)"; TEXT="isotope (text installer)"
+    DEFAULT_TITLE="sengu"; DEFAULT_ID="sengu-install"
+    INSTALL="sengu"; SAFE="sengu (safe graphics)"; TEXT="sengu (text installer)"
 fi
 
 # Body of the named menuentry, from its opening line to the closing brace.
 entry() { awk -v pat="menuentry \"$1\"" 'index($0, pat)==1, /^}/' "$CFG"; }
 
 check "grub.cfg staged"                 "test -f '$CFG'"
-check "theme.txt staged"                "test -f '$DIR/boot/grub2/themes/isotope/theme.txt'"
-check "font staged"                     "test -f '$DIR/boot/grub2/themes/isotope/unicode.pf2'"
-check "background staged"               "test -f '$DIR/boot/grub2/themes/isotope/background.tga'"
-check "wordmark staged"                 "test -f '$DIR/boot/grub2/themes/isotope/wordmark.tga'"
-check "selected-entry slices staged"    "test \$(ls '$DIR'/boot/grub2/themes/isotope/select_*.tga | wc -l) -eq 9"
-check "menu fonts staged"               "test -f '$DIR/boot/grub2/themes/isotope/inter-medium-18.pf2' -a -f '$DIR/boot/grub2/themes/isotope/inter-medium-24.pf2'"
+check "theme.txt staged"                "test -f '$DIR/boot/grub2/themes/sengu/theme.txt'"
+check "font staged"                     "test -f '$DIR/boot/grub2/themes/sengu/unicode.pf2'"
+check "background staged"               "test -f '$DIR/boot/grub2/themes/sengu/background.tga'"
+check "wordmark staged"                 "test -f '$DIR/boot/grub2/themes/sengu/wordmark.tga'"
+check "selected-entry slices staged"    "test \$(ls '$DIR'/boot/grub2/themes/sengu/select_*.tga | wc -l) -eq 9"
+check "menu fonts staged"               "test -f '$DIR/boot/grub2/themes/sengu/inter-medium-18.pf2' -a -f '$DIR/boot/grub2/themes/sengu/inter-medium-24.pf2'"
 check "live menu loads the menu fonts"  "grep -q 'loadfont .*inter-medium-24.pf2' '$CFG'"
 check "no unrendered placeholders in grub.cfg" \
     "test -f '$CFG' && ! grep -q '{{' '$CFG'"
@@ -60,48 +60,48 @@ check "no unrendered placeholder in theme.txt" \
 # menu claiming "agent · xlibre · kairos" while the installed system said i3.
 check "theme subtitle is '$EXPECTED_SUBTITLE'" \
     "test -f '$THEME' && grep -qF '$EXPECTED_SUBTITLE' '$THEME'"
-check "menu is retitled to isotope"      "grep -q 'menuentry \"$INSTALL\"' '$CFG'"
+check "menu is retitled to sengu"      "grep -q 'menuentry \"$INSTALL\"' '$CFG'"
 # One install entry (AuroraBoot#869): immucore turns install-mode-interactive
 # into /run/cos/install_mode_interactive, which 90_desktop_installer.yaml hooks.
 check "default names its entry by id" \
     "grep -qx 'set default=\"$DEFAULT_ID\"' '$CFG' && grep -q 'menuentry \"$DEFAULT_TITLE\" --id $DEFAULT_ID ' '$CFG'"
 check "install entry is there by id" \
-    "grep -q 'menuentry \"$INSTALL\" --id isotope-install ' '$CFG'"
+    "grep -q 'menuentry \"$INSTALL\" --id sengu-install ' '$CFG'"
 check "no stale Kairos titles"          "test -f '$CFG' && ! grep -q 'menuentry \"Kairos' '$CFG'"
 check "default entry asks for the interactive installer" \
     "entry '$INSTALL' | grep -q ' install-mode-interactive '"
 # The unattended install-mode entry, the plain "manual" boot and remote
 # recovery (AuroraBoot#880) are retired upstream.
 check "no plain install-mode entry"     "test -f '$CFG' && ! grep -qE ' install-mode( |\$)' '$CFG'"
-check "no manual entry"                 "test -f '$CFG' && ! grep -q 'menuentry \"isotope (manual)\"' '$CFG'"
+check "no manual entry"                 "test -f '$CFG' && ! grep -q 'menuentry \"sengu (manual)\"' '$CFG'"
 check "no remote recovery entry"        "test -f '$CFG' && ! grep -q 'remote_recovery' '$CFG'"
 check "quiet cmdline on the default entry" \
     "entry '$INSTALL' | grep -qF '$QUIET'"
 check "console palette on the default entry" \
-    "grep -q '^set isotope_vt_palette=\"vt.default_red=' '$CFG' && entry '$INSTALL' | grep -qF ' \$isotope_vt_palette'"
+    "grep -q '^set sengu_vt_palette=\"vt.default_red=' '$CFG' && entry '$INSTALL' | grep -qF ' \$sengu_vt_palette'"
 # The normal entries load the graphics driver and its firmware; "safe
 # graphics" is the same install with nomodeset, for machines where that driver
 # hangs or shows nothing.
 check "no nomodeset on the default entry" \
     "test -f '$CFG' && ! entry '$INSTALL' | grep -q nomodeset"
 # The desktop ISOs start the graphical installer; this entry keeps the text
-# one (isotope-install-ui reads isotope.installer=text).
-check "text installer entry"            "entry '$TEXT' | grep -q ' install-mode-interactive isotope.installer=text '"
+# one (sengu-install-ui reads sengu.installer=text).
+check "text installer entry"            "entry '$TEXT' | grep -q ' install-mode-interactive sengu.installer=text '"
 check "only the text entry asks for text" \
-    "test -f '$CFG' && [ \"\$(grep -c '^[^#]*isotope.installer=text' '$CFG')\" -eq 1 ]"
+    "test -f '$CFG' && [ \"\$(grep -c '^[^#]*sengu.installer=text' '$CFG')\" -eq 1 ]"
 check "safe graphics entry installs with nomodeset" \
     "entry '$SAFE' | grep -q 'vga=795 nomodeset install-mode-interactive '"
 check "debug entry left verbose" \
-    "entry 'isotope (debug)' | grep -q 'rd.debug' && ! entry 'isotope (debug)' | grep -q 'quiet'"
-# Boot details: the install entry plus isotope.bootvine, which the splash
+    "entry 'sengu (debug)' | grep -q 'rd.debug' && ! entry 'sengu (debug)' | grep -q 'quiet'"
+# Boot details: the install entry plus sengu.bootvine, which the splash
 # must see (so `splash` too). bootvine quiets the console, so not on debug.
 check "boot details entry starts bootvine from the splash" \
-    "entry 'isotope (boot details)' | grep -q ' quiet splash ' && entry 'isotope (boot details)' | grep -q ' isotope.bootvine '"
-# Kernel errors reach the console only on boot details (isotope-console-level).
+    "entry 'sengu (boot details)' | grep -q ' quiet splash ' && entry 'sengu (boot details)' | grep -q ' sengu.bootvine '"
+# Kernel errors reach the console only on boot details (sengu-console-level).
 check "boot details entry passes loglevel=4, the install entry loglevel=3" \
-    "entry 'isotope (boot details)' | grep -q ' loglevel=4 ' && ! entry 'isotope (boot details)' | grep -q ' loglevel=3 ' && entry '$INSTALL' | grep -q ' loglevel=3 '"
+    "entry 'sengu (boot details)' | grep -q ' loglevel=4 ' && ! entry 'sengu (boot details)' | grep -q ' loglevel=3 ' && entry '$INSTALL' | grep -q ' loglevel=3 '"
 check "debug entry has no bootvine" \
-    "test -f '$CFG' && ! entry 'isotope (debug)' | grep -q bootvine"
+    "test -f '$CFG' && ! entry 'sengu (debug)' | grep -q bootvine"
 # Hadron ships dracut 110 or newer, which renamed rd.live.overlay.overlayfs to
 # rd.overlay and logs a deprecation warning for the old name.
 check "every live entry asks for the overlay as rd.overlay" \
@@ -115,7 +115,7 @@ check "no echo in the menu entries"     "test -f '$CFG' && ! grep -q '^[^#]*echo
 # Unquoted, an empty model makes the Thor test true on every machine.
 check "Thor test is quoted"             "grep -qF 'if [ \"\${model}\" = \"Thor\" ]' '$CFG'"
 check "smbios runs only on arm64"       "grep -B1 '^ *smbios ' '$CFG' | grep -qF '\${grub_cpu}\" = \"arm64\"'"
-check "theme load is guarded"           "grep -q 'if \[ -f (\$root)/boot/grub2/themes/isotope/theme.txt \]' '$CFG'"
+check "theme load is guarded"           "grep -q 'if \[ -f (\$root)/boot/grub2/themes/sengu/theme.txt \]' '$CFG'"
 # The ISO's GRUB core has no gfxmenu built in: without these the live menu prints
 # "file `/boot/grub2/x86_64-efi/gfxmenu.mod' not found" and drops to text mode.
 check "gfxmenu module staged (EFI)"     "test -f '$DIR/boot/grub2/x86_64-efi/gfxmenu.mod'"

@@ -4,13 +4,13 @@
 
 The top of the repository mixes seven Go modules (wired with `replace ../x`)
 and seven `rootfs*` folders. Programs and libraries sit together (`update/`
-is the `isotope` program and also holds `isorelease` and `recoverykey`,
+is the `sengu` program and also holds `isorelease` and `recoverykey`,
 which `system` imports). The maintainer wants a conventional layout: programs
 under `cmd/`, shared libraries under `pkg/`, image trees under `rootfs/`.
 
 ## Goals
 
-- One Go module at the root, `github.com/kairos-community/isotope`, with no
+- One Go module at the root, `github.com/kairos-io/sengu`, with no
   `replace` lines.
 - Programs in `cmd/<binary>/`, shared libraries in `pkg/<name>/`, the agent's
   private packages in `internal/agent/`.
@@ -44,18 +44,18 @@ under `cmd/`, shared libraries under `pkg/`, image trees under `rootfs/`.
 
 | Today | After |
 |---|---|
-| `update/` (package main) | `cmd/isotope/` |
+| `update/` (package main) | `cmd/sengu/` |
 | `update/isorelease/` | `pkg/isorelease/` |
 | `update/recoverykey/` | `pkg/recoverykey/` |
-| `system/` | `cmd/isotope-system/` |
-| `welcome/` | `cmd/isotope-welcome/` |
-| `install-ui/` (package main) | `cmd/isotope-install-ui/` |
+| `system/` | `cmd/sengu-system/` |
+| `welcome/` | `cmd/sengu-welcome/` |
+| `install-ui/` (package main) | `cmd/sengu-install-ui/` |
 | `install-ui/core/` | `pkg/installer/` (package `installer`) |
-| `install-gui/` | `cmd/isotope-install-gui/` |
+| `install-gui/` | `cmd/sengu-install-gui/` |
 | `guikit/` | `pkg/guikit/` |
-| `agent/cmd/isotope-agent/` | `cmd/isotope-agent/` |
+| `agent/cmd/sengu-agent/` | `cmd/sengu-agent/` |
 | `agent/internal/*` | `internal/agent/*` |
-| `agent/` other files (README, testdata, scripts) | next to what they describe, under `internal/agent/` or `cmd/isotope-agent/` |
+| `agent/` other files (README, testdata, scripts) | next to what they describe, under `internal/agent/` or `cmd/sengu-agent/` |
 | `rootfs/` | `rootfs/common/` |
 | `rootfs-<v>/` for sway, i3, niri, cosmic, server, agent | `rootfs/<v>/` |
 

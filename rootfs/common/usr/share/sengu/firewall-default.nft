@@ -1,0 +1,15 @@
+#!/usr/sbin/nft -f
+# The allowed ports of a machine with no saved firewall settings, loaded
+# after /usr/share/sengu/firewall.nft until /oem/94_sengu_firewall.yaml
+# exists and writes /etc/sengu/firewall.nft instead. The same list as
+# firewall.Defaults in pkg/firewall (cmd/sengu's TestFirewallDefaultsMatchTheImage).
+#
+# SSH is allowed so that every server, and every desktop managed over SSH,
+# keeps working when the firewall comes on with an upgrade. It is a default,
+# not a fixed rule: Sengu System's Remove or `sengu firewall deny 22/tcp`
+# removes it, and that choice is kept.
+table inet sengu {
+	chain input {
+		tcp dport 22 accept comment "SSH"
+	}
+}

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Install Sengu
+Comment=Install Sengu on this computer
+Exec=sengu-live-install
+TryExec=sengu-live-install
+Icon=sengu-install
+Terminal=false
+Categories=System;
+Keywords=install;installer;setup;disk;sengu;
+StartupWMClass=sengu-install
+# Shown only on a live boot: sengu-live-boot writes a copy of this file
+# without the NoDisplay line to the live user's applications directory.
+NoDisplay=true

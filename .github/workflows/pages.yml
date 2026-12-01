@@ -3,8 +3,8 @@ name: Pages
 # The one GitHub Pages deployment of this repository: the website (site/,
 # built by site/build.py) and the system extension catalog, extensions.json,
 # at the root. Installed systems read the catalog at
-# https://kairos-io.github.io/isotope/extensions.json
-# (rootfs/common/etc/isotope/extensions.conf, cmd/isotope/ext.go), and a Pages
+# https://sengu.io/extensions.json
+# (rootfs/common/etc/sengu/extensions.conf, cmd/sengu/ext.go), and a Pages
 # deploy replaces the whole site, so every deploy builds both halves from the
 # same commit. See docs/superpowers/specs/2026-11-24-website-design.md.
 #
@@ -20,9 +20,9 @@ on:
       - site/**
       - theme/palette.toml
       - pkg/guikit/fonts/**
-      - cmd/isotope-welcome/testdata/*.png
-      - cmd/isotope-install-gui/testdata/*.png
-      - cmd/isotope-system/testdata/*.png
+      - cmd/sengu-welcome/testdata/*.png
+      - cmd/sengu-install-gui/testdata/*.png
+      - cmd/sengu-system/testdata/*.png
       - docs/glibc-programs.md
       - scripts/extensions-catalog.sh
       - .github/workflows/pages.yml
@@ -31,9 +31,9 @@ on:
       - site/**
       - theme/palette.toml
       - pkg/guikit/fonts/**
-      - cmd/isotope-welcome/testdata/*.png
-      - cmd/isotope-install-gui/testdata/*.png
-      - cmd/isotope-system/testdata/*.png
+      - cmd/sengu-welcome/testdata/*.png
+      - cmd/sengu-install-gui/testdata/*.png
+      - cmd/sengu-system/testdata/*.png
       - docs/glibc-programs.md
       - scripts/extensions-catalog.sh
       - .github/workflows/pages.yml
@@ -54,7 +54,7 @@ permissions:
   contents: read
 
 env:
-  CATALOG_URL: https://kairos-io.github.io/isotope/extensions.json
+  CATALOG_URL: https://sengu.io/extensions.json
 
 jobs:
   build:

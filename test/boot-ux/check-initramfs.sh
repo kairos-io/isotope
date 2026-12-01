@@ -41,17 +41,17 @@ check "initramfs unit NOT wired as a hard initrd.target.requires dependency" \
     "! lsinitrd /boot/initrd 2>/dev/null | grep -q 'initrd.target.requires/kairos-splash.service'"
 check "immucore quiet drop-in baked into the initramfs" \
     "lsinitrd /boot/initrd 2>/dev/null | grep -q 'immucore.service.d/10-quiet.conf'"
-check "no leftover isotope-splash in the initramfs" \
-    "! lsinitrd /boot/initrd 2>/dev/null | grep -q 'isotope-splash'"
-# The splash answers disk passphrase questions (51isotope-askpass). The console
+check "no leftover sengu-splash in the initramfs" \
+    "! lsinitrd /boot/initrd 2>/dev/null | grep -q 'sengu-splash'"
+# The splash answers disk passphrase questions (51sengu-askpass). The console
 # agent must wait for it, and the keymaps must be there for the passphrase.
 check "splash unit is Type=notify (agent decision before the console agent)" \
-    "lsinitrd /boot/initrd 2>/dev/null | grep -q 'kairos-splash.service.d/20-isotope-agent.conf'"
+    "lsinitrd /boot/initrd 2>/dev/null | grep -q 'kairos-splash.service.d/20-sengu-agent.conf'"
 check "console password agent gated on the splash" \
-    "lsinitrd /boot/initrd 2>/dev/null | grep -q 'systemd-ask-password-console.service.d/20-isotope-ask-gate.conf' && \
-     lsinitrd /boot/initrd 2>/dev/null | grep -q 'usr/libexec/isotope-ask-gate'"
+    "lsinitrd /boot/initrd 2>/dev/null | grep -q 'systemd-ask-password-console.service.d/20-sengu-ask-gate.conf' && \
+     lsinitrd /boot/initrd 2>/dev/null | grep -q 'usr/libexec/sengu-ask-gate'"
 check "no drop-in that stops the splash when the console agent starts" \
-    "! lsinitrd /boot/initrd 2>/dev/null | grep -q 'systemd-ask-password-console.service.d/10-isotope-splash.conf'"
+    "! lsinitrd /boot/initrd 2>/dev/null | grep -q 'systemd-ask-password-console.service.d/10-sengu-splash.conf'"
 check "console keymaps and loadkeys in the initramfs (rd.vconsole.keymap=)" \
     "lsinitrd /boot/initrd 2>/dev/null | grep -q 'keymaps/i386/qwertz/de-latin1' && \
      lsinitrd /boot/initrd 2>/dev/null | grep -q 'usr/bin/loadkeys'"
@@ -65,9 +65,9 @@ check "initramfs splash is the image's build (not a stale cached one)" \
 # Exec it inside the unpacked initramfs: proves the binary and its musl loader
 # resolve there, and that it reads the version file there.
 check "splash execs inside the unpacked initramfs" \
-    "mkdir -p /tmp/ird && cd /tmp/ird && lsinitrd --unpack /boot/initrd && chroot . /usr/bin/kairos-splash 2>/dev/null | grep -q 'ISOTOPE v'"
+    "mkdir -p /tmp/ird && cd /tmp/ird && lsinitrd --unpack /boot/initrd && chroot . /usr/bin/kairos-splash 2>/dev/null | grep -q 'SENGU v'"
 
-# bootvine (52isotope-bootvine): in the initramfs for the splash to start on D,
+# bootvine (52sengu-bootvine): in the initramfs for the splash to start on D,
 # but not enabled, or it would draw on every boot.
 check "bootvine and its unit in the initramfs" \
     "lsinitrd /boot/initrd 2>/dev/null | grep -q 'usr/bin/bootvine' && \

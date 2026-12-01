@@ -1,12 +1,12 @@
 # Screen reader (extension) — design
 
 Issue #136 item: "Screen reader: Orca with speech and the AT-SPI stack, as an
-Isotope extension."
+Sengu extension."
 
 ## Intent
 
 A blind or low-vision user can turn on a screen reader with the key GNOME
-uses (Super+Alt+S) or from the Isotope menu, and hear the desktop and their
+uses (Super+Alt+S) or from the Sengu menu, and hear the desktop and their
 apps read aloud. The screen reader is an extension, so the image does not
 grow for everyone.
 
@@ -33,7 +33,7 @@ compositor's `org.freedesktop.a11y.KeyboardMonitor` (well-known name
 | Desktop | Keyboard monitor | Decision |
 |---|---|---|
 | COSMIC (epoch 1.11.0) | cosmic-comp `src/dbus/a11y_keyboard_monitor.rs`, allows `org.gnome.Orca.KeyboardMonitor` | Ship. Super+Alt+S is already COSMIC's `System(ScreenReader)`; cosmic-session starts `/usr/bin/orca` when `ScreenReaderEnabled` turns on |
-| niri 26.04 | `src/dbus/freedesktop_a11y.rs` (default `dbus` feature, which Isotope builds); niri's own UI is exposed through AccessKit | Ship. Isotope binds Super+Alt+S and restores at login |
+| niri 26.04 | `src/dbus/freedesktop_a11y.rs` (default `dbus` feature, which Sengu builds); niri's own UI is exposed through AccessKit | Ship. Sengu binds Super+Alt+S and restores at login |
 | sway 1.10 | none | Not shipped. Orca would read focus changes but take no command (no Orca key, no flat review, no browse mode); claiming support would be false |
 | i3 (X11) | not needed on X11, but the image's at-spi2-core has no X11 device and the registry has no X11 backend | Not shipped. Needs an X11 at-spi2-core (libXtst, libXi) in the i3 image: see Open questions |
 
@@ -47,11 +47,11 @@ and no key is bound there.
    bus every accessible app talks to, and COSMIC's own Super+Alt+S, its
    Accessibility page and cosmic-session's Orca launch need it even before
    Orca is installed. Putting it in the image, not the extension, means the
-   extension never carries a file that i3's image already has (`isotope ext`
+   extension never carries a file that i3's image already has (`sengu ext`
    refuses that). No stage the COSMIC prebuilt halves reach changes: the four
    keys are unchanged.
 2. **Extension: everything Python and speech, in one private prefix.**
-   `/usr/lib/isotope-ext/screen-reader` holds CPython 3.12 (shared, RUNPATH),
+   `/usr/lib/sengu-ext/screen-reader` holds CPython 3.12 (shared, RUNPATH),
    gobject-introspection 1.82 (the series of the image's GLib 2.82), PyGObject
    3.48 (the last on libgirepository-1.0), libatspi 2.58 with its typelibs and
    Python overrides, dasbus, libsndfile, eSpeak NG 1.52, speech-dispatcher
@@ -104,7 +104,7 @@ bytecode), eSpeak NG's data (~20 MB, every language) and Orca (~10 MB).
 
 - Braille (brltty, liblouis): not trivial on musl; Orca runs without it.
 - A magnifier.
-- Making Isotope's own Gio windows (Isotope System, Welcome, the installer)
+- Making Sengu's own Gio windows (Sengu System, Welcome, the installer)
   and the image's Wayland GTK 3 apps accessible: Gio has no AT-SPI support,
   and the Wayland GTK 3 has no ATK bridge.
 
@@ -128,10 +128,10 @@ bytecode), eSpeak NG's data (~20 MB, every language) and Orca (~10 MB).
 
 ## Manual checks (need a booted desktop)
 
-1. COSMIC: `isotope ext install screen-reader`, then Super+Alt+S: Orca
+1. COSMIC: `sengu ext install screen-reader`, then Super+Alt+S: Orca
    speaks "Screen reader on"; Tab through COSMIC Settings and Firefox
    (Flatpak), and Orca reads each control; Super+Alt+S again stops it.
-   Same from COSMIC Settings > Accessibility and from the Isotope menu.
+   Same from COSMIC Settings > Accessibility and from the Sengu menu.
 2. COSMIC and niri: Orca's own keys work (Insert or Caps Lock as the Orca
    modifier, e.g. Orca+H for learn mode, Orca+S to toggle speech): this is
    the compositor's keyboard monitor at work.
@@ -144,7 +144,7 @@ bytecode), eSpeak NG's data (~20 MB, every language) and Orca (~10 MB).
    Orca (GSettings keyfile backend).
 6. Without the extension: Super+Alt+S on niri and the menu entry say how to
    install it.
-7. sway and i3: no menu entry; `isotope-screen-reader on` refuses.
+7. sway and i3: no menu entry; `sengu-screen-reader on` refuses.
 8. The size of the installed sysext.
 
 ## Open questions
@@ -152,5 +152,5 @@ bytecode), eSpeak NG's data (~20 MB, every language) and Orca (~10 MB).
 - i3: worth building at-spi2-core with X11 (libXtst, libXi) for the i3 image
   so Orca works there too?
 - sway: support would need a keyboard monitor in sway (none upstream).
-- Should Isotope System or Isotope Welcome's Accessibility page offer the
+- Should Sengu System or Sengu Welcome's Accessibility page offer the
   screen reader (install and turn on) for a first boot without sight?

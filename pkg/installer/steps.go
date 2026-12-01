@@ -3,7 +3,7 @@ package installer
 import (
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // Step is one phase of the kairos-agent install, identified by a stable substring
@@ -53,7 +53,7 @@ var Steps = []Step{
 	{i18n.Mark("Running after-install"), "Running stage: after-install"},
 	// Only an encrypted install logs this (encrypt.go), after kairos-agent
 	// exits; any other install jumps from here to Complete on exit.
-	{i18n.Mark("Checking the disk passphrase"), "isotope: checking the disk passphrase"},
+	{i18n.Mark("Checking the disk passphrase"), "sengu: checking the disk passphrase"},
 	{i18n.Mark("Complete"), "Finish Lifecycle hook"},
 }
 

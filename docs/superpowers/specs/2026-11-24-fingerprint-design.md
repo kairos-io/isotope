@@ -1,15 +1,15 @@
 # Fingerprint sign-in (fingerprint extension)
 
-Issue kairos-community/isotope#136. Status: implemented on
+Issue kairos-io/sengu#136. Status: implemented on
 `feat/fingerprint`.
 
 ## Intent
 
 - A person with a fingerprint reader unlocks the screen with a finger and
   approves sudo and polkit (administrator) prompts with it.
-- Fingers are added, listed and removed in Isotope System, as the user,
+- Fingers are added, listed and removed in Sengu System, as the user,
   over fprintd's D-Bus API.
-- fprintd and libfprint are a system extension (`isotope ext install
+- fprintd and libfprint are a system extension (`sengu ext install
   fingerprint`, `extensions/fingerprint/`), not part of the image: most
   machines have no reader.
 - Nothing changes for anyone who does not install the extension. A broken
@@ -22,7 +22,7 @@ Issue kairos-community/isotope#136. Status: implemented on
   system-login, system-auth, sudo, su, su-l, sshd, passwd, chfn, chsh,
   chpasswd, newusers, runuser, runuser-l, systemd-run0, systemd-user,
   other}`; `login` includes `system-login`, which includes `system-auth`
-  (faillock, pam_unix). Isotope adds `swaylock` (sway), `i3lock` (i3),
+  (faillock, pam_unix). Sengu adds `swaylock` (sway), `i3lock` (i3),
   `cosmic-greeter` and `greetd` (COSMIC); ly installs `ly`; polkit 126 puts
   `polkit-1` in `/usr/lib/pam.d` (its `pam_prefix` default). libpam 1.7.3
   reads `/etc/pam.d`, then `/usr/lib/pam.d` (checked in the base's
@@ -30,7 +30,7 @@ Issue kairos-community/isotope#136. Status: implemented on
 - Who reads which service. swaylock and i3lock run `swaylock` and
   `i3lock`. Noctalia (niri) authenticates against `login`, and drives
   fprintd itself over D-Bus when its `lockscreen.fingerprint` setting is on,
-  which is its default (5.4.1, `config_types.h`); Isotope's
+  which is its default (5.4.1, `config_types.h`); Sengu's
   `noctalia-defaults.toml` does not change it. cosmic-greeter's lock screen
   uses the service name `cosmic-greeter`, fixed in `src/locker.rs` (epoch
   1.11.0); its login screen authenticates through greetd, whose user
@@ -66,8 +66,8 @@ image's Hadron pin, in the modemmanager layout:
 
 - The libraries libfprint needs (libusb, json-glib, libgusb, pixman,
   libgudev, libpolkit-gobject-1) and the fprintd daemon live in
-  `/usr/lib/isotope-ext/fingerprint`, found through a RUNPATH: some are in
-  the desktops' `/usr/lib`, and a second copy there is what `isotope ext`
+  `/usr/lib/sengu-ext/fingerprint`, found through a RUNPATH: some are in
+  the desktops' `/usr/lib`, and a second copy there is what `sengu ext`
   refuses. GLib, libsystemd, libudev, libpam and libcrypto are the image's;
   the build fails on any other dependency.
 - fprintd is D-Bus activated (`net.reactivated.Fprint.service` names
@@ -77,7 +77,7 @@ image's Hadron pin, in the modemmanager layout:
 - No `/etc`: fprintd takes its built-in default (file storage), which is
   what `fprintd.conf` says anyway.
 - `pam_fprintd.so` goes to `/usr/lib/security`, and next to it
-  `pam_isotope_unix.so`, a relative link to the image's `pam_unix.so` (see 3).
+  `pam_sengu_unix.so`, a relative link to the image's `pam_unix.so` (see 3).
 - The extension's version is fprintd's (`FINGERPRINT_VERSION`).
 - Build details found by running the build stage once: gettext must be
   configured from the top directory (`msgfmt` for fprintd's polkit policy),
@@ -91,7 +91,7 @@ image's Hadron pin, in the modemmanager layout:
 
 ### 2. The prints survive a reboot
 
-`/var/lib/fprint` is added to `94_isotope_state.yaml`'s bind mounts (Kairos
+`/var/lib/fprint` is added to `94_sengu_state.yaml`'s bind mounts (Kairos
 rebuilds `/var` at every boot). This is in the image, so prints enrolled
 before an extension is removed and installed again come back.
 
@@ -104,7 +104,7 @@ before. The services and the order:
 
 | Service | Fingerprint | Order |
 |---|---|---|
-| `swaylock`, `i3lock` | yes | the typed password first (`-auth [success=done default=ignore] pam_isotope_unix.so nullok`), then a finger (`-auth sufficient pam_fprintd.so timeout=10`), then `auth include login` |
+| `swaylock`, `i3lock` | yes | the typed password first (`-auth [success=done default=ignore] pam_sengu_unix.so nullok`), then a finger (`-auth sufficient pam_fprintd.so timeout=10`), then `auth include login` |
 | `cosmic-greeter` (COSMIC's lock screen) | yes | a finger first, then `auth include login` |
 | `sudo`, `polkit-1` | yes | a finger first (the line is put first by the Dockerfile `desktop-default` stage, into Hadron's and polkit's own files, so they follow upstream) |
 | Noctalia's lock (niri) | yes | Noctalia's own fprintd client, `login` untouched |
@@ -122,7 +122,7 @@ Why each choice:
   `cosmic-greeter` becomes the lock screen's alone.
 - swaylock and i3lock read the password before PAM runs. With the finger
   first, every typed password would wait for the reader's timeout. So their
-  services check the typed password first, through `pam_isotope_unix.so`;
+  services check the typed password first, through `pam_sengu_unix.so`;
   it is a link that only the extension ships, so the line is skipped like
   the others without it, and the stack is `auth include login` alone. With
   the extension, a wrong password (or a single key and Enter: both run with
@@ -140,10 +140,10 @@ Why each choice:
 - `-auth sufficient` before faillock means a finger bypasses a password
   lockout, as on Fedora and Ubuntu.
 
-### 4. Isotope System: the Users page
+### 4. Sengu System: the Users page
 
 The FINGERPRINTS section is on the Users page, under the list, for the
-user's own fingers (`cmd/isotope-system/fprint_section.go`, over
+user's own fingers (`cmd/sengu-system/fprint_section.go`, over
 `fprint.go`). The Users page is where a user changes their own password,
 and a fingerprint is another way to prove it is them; the Security page is
 the disk's encryption keys, which are machine-wide and admin-only. Any user
@@ -161,7 +161,7 @@ themselves; other users need `setusername`, which is admin's).
   `EnrollStatus` signals, sender checked: "Touch the reader with your right
   index finger", "2 of 5 scans", the retry messages) with Cancel.
 - polkitd watches the `/usr` that a merge mounts over, so it does not see
-  fprintd's actions by itself; `isotope ext` reloads it after a merge that
+  fprintd's actions by itself; `sengu ext` reloads it after a merge that
   brings polkit files (added by the smartcards extension, #170). If polkit
   still has no `net.reactivated.fprint.device.enroll` (its
   `EnumerateActions`), the section says "Restart the computer to finish
@@ -172,10 +172,10 @@ themselves; other users need `setusername`, which is admin's).
 
 fprintd's `enroll` action is `auth_self_keep`: polkit asks the user's own
 password, through an authentication agent. sway, i3 and niri run none, so
-adding a finger would fail there. Isotope keeps fprintd's rule (a polkit
+adding a finger would fail there. Sengu keeps fprintd's rule (a polkit
 YES would let anyone at an unlocked session add their own finger, and then
 use it for sudo) and gives the page an agent: while it adds or removes a
-finger, Isotope System registers a polkit agent for its own process
+finger, Sengu System registers a polkit agent for its own process
 (`unix-process` scope, `polkit_agent.go`). polkit prefers a process agent to
 the session's, so COSMIC behaves the same. The agent answers only for the
 user's own identity, shows "Confirm it is you" with a password field (and
@@ -185,7 +185,7 @@ and PAM check it, the page never does. Three tries, then polkit refuses.
 
 ## Non-goals
 
-Face unlock; enrolling at first boot (Isotope Welcome); fingerprint at the
+Face unlock; enrolling at first boot (Sengu Welcome); fingerprint at the
 login screens; managing other users' fingers.
 
 ## Tests
@@ -211,14 +211,14 @@ login screens; managing other users' fingers.
   On the server and the agent no service takes a finger.
   The same harness was run on Hadron v0.6.7 with the tree's PAM files
   before the first push, and a line without `-` made it fail.
-- Go (CI, `cmd/isotope-system/`): `fprint_test.go` (fprintd's client
+- Go (CI, `cmd/sengu-system/`): `fprint_test.go` (fprintd's client
   against a fake fprintd on a private `dbus-daemon`: state, no reader, the
   enrollment's statuses with a forged signal from another connection
   ignored, cancel, delete; the polkit helper protocol against a stand-in
   helper; the agent refuses other identities and retries three times; the
   section's flows), and the goldens `testdata/fingerprint-*.png`
   (`fprint_screenshot_test.go`; `go test -tags nox11,novulkan -run
-  TestFingerprintScreenshots ./cmd/isotope-system/ -update` rewrites them).
+  TestFingerprintScreenshots ./cmd/sengu-system/ -update` rewrites them).
 - `test/state/test-persist-state.sh` expects `/var/lib/fprint`.
 
 ## Manual checks (need a booted desktop and a reader)

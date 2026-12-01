@@ -1,6 +1,6 @@
 // Runs the real polkit rule files against a table of cases.
 //
-//   node rules-harness.js 50-isotope-udisks.rules 50-isotope-update.rules 50-isotope-fwupd.rules 50-isotope-pcscd.rules
+//   node rules-harness.js 50-sengu-udisks.rules 50-sengu-update.rules 50-sengu-fwupd.rules 50-sengu-pcscd.rules
 //
 // Each file is loaded with its own rule list, as polkitd loads it, and each
 // case asks the rules of the file it names, in order: the first answer that
@@ -48,7 +48,7 @@ function answer(list, c) {
 }
 
 const ud = "org.freedesktop.udisks2.";
-const up = "io.kairos.isotope-update.";
+const up = "io.kairos.sengu-update.";
 const fw = "org.freedesktop.fwupd.";
 const sc = "org.debian.pcsc-lite.";
 const admin = ["users", "admin"];
@@ -86,7 +86,7 @@ const cases = [
     { file: "update", action: up + "printers", groups: user, ...here, want: "no", what: "non-admin" },
     { file: "update", action: up + "printers", groups: user, local: false, active: false, want: "no", what: "non-admin over SSH" },
     // fwupd's own defaults let any active local user install a signed
-    // update with no password; on Isotope only admin may, and only a plain
+    // update with no password; on Sengu only admin may, and only a plain
     // update goes without a password.
     { file: "fwupd", action: fw + "update-internal-trusted", groups: user, ...here, want: "no", what: "non-admin, local, active" },
     { file: "fwupd", action: fw + "update-internal-trusted", groups: admin, ...here, want: "yes", what: "admin, local, active" },

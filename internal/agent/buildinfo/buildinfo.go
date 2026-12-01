@@ -1,15 +1,15 @@
-// Package buildinfo carries the build-time identity of isotope-agent: the
+// Package buildinfo carries the build-time identity of sengu-agent: the
 // binary's own version and the pinned cua-driver revision it is built to run
-// against. Both have sane defaults so `isotope-agent version` prints something
+// against. Both have sane defaults so `sengu-agent version` prints something
 // meaningful even for a plain `go build`, and both can be overridden at link
 // time with -ldflags -X.
 package buildinfo
 
 import "fmt"
 
-// Version is the isotope-agent build version. Override at link time with
+// Version is the sengu-agent build version. Override at link time with
 //
-//	-ldflags "-X github.com/kairos-io/isotope/internal/agent/buildinfo.Version=v1.2.3"
+//	-ldflags "-X github.com/kairos-io/sengu/internal/agent/buildinfo.Version=v1.2.3"
 var Version = "dev"
 
 // CuaRevision is the pinned cua-driver source revision this binary targets. It
@@ -21,5 +21,5 @@ var CuaRevision = "3cadb5f82e7d2ed071a2082764276ec872a52135"
 // String renders the multi-line version banner: the build version plus the
 // cua-driver revision the binary is built against.
 func String() string {
-	return fmt.Sprintf("isotope-agent %s\ncua-driver revision: %s", Version, CuaRevision)
+	return fmt.Sprintf("sengu-agent %s\ncua-driver revision: %s", Version, CuaRevision)
 }

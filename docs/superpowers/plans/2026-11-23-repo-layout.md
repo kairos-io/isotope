@@ -16,11 +16,11 @@ Actions, bash and Python tooling.
 
 ## Global Constraints
 
-- Module path: `github.com/kairos-community/isotope`, one `go.mod` at the
+- Module path: `github.com/kairos-io/sengu`, one `go.mod` at the
   root, no `replace` lines.
-- Layout, exactly as the spec's table: `cmd/isotope`, `cmd/isotope-system`,
-  `cmd/isotope-welcome`, `cmd/isotope-install-ui`, `cmd/isotope-install-gui`,
-  `cmd/isotope-agent`, `pkg/guikit`, `pkg/installer` (package `installer`),
+- Layout, exactly as the spec's table: `cmd/sengu`, `cmd/sengu-system`,
+  `cmd/sengu-welcome`, `cmd/sengu-install-ui`, `cmd/sengu-install-gui`,
+  `cmd/sengu-agent`, `pkg/guikit`, `pkg/installer` (package `installer`),
   `pkg/isorelease`, `pkg/recoverykey`, `internal/agent/<pkg>`,
   `rootfs/common`, `rootfs/{sway,i3,niri,cosmic,server,agent}`.
 - Do not move `tools/cosmic-build.sh` or `patches/cosmic/`. The COSMIC stage
@@ -29,7 +29,7 @@ Actions, bash and Python tooling.
   writing; compare against main, not these literals).
 - No behaviour change: same binaries, same build tags per binary, same
   install paths in the images.
-- `cmd/isotope` stays pure Go (`CGO_ENABLED=0`): it must not import Gio or
+- `cmd/sengu` stays pure Go (`CGO_ENABLED=0`): it must not import Gio or
   anything cgo.
 - Use `git mv` so history follows the files.
 - Commits: `git -c user.name="Ettore Di Giacinto" -c user.email=mudler@kairos.io commit -s`,
@@ -44,14 +44,14 @@ Actions, bash and Python tooling.
    would rebuild on any unrelated change: each stage copies `go.mod`,
    `go.sum` and only the directories its binary imports. Check by reading
    each Go stage.
-2. Build tags per binary: `isotope-install-gui` is still built twice
+2. Build tags per binary: `sengu-install-gui` is still built twice
    (`-tags nox11,novulkan` → Wayland, `-tags novulkan` → X11), welcome and
    system twice as before. Check by diffing the `go build` lines against main.
-3. `cmd/isotope` must stay cgo-free: `go list -deps ./cmd/isotope` lists no
+3. `cmd/sengu` must stay cgo-free: `go list -deps ./cmd/sengu` lists no
    `gioui.org` package. Added as a check in Task 2.
 4. `-ldflags -X` paths in Dockerfile.agent name the agent's buildinfo
    package; after the move they must name
-   `github.com/kairos-community/isotope/internal/agent/buildinfo`, or the
+   `github.com/kairos-io/sengu/internal/agent/buildinfo`, or the
    version silently reads empty. Check in Task 2.
 5. Generators that write into the image trees (`tools/gen-theme.py`,
    `tools/gen-shortcuts.py`, `tools/gen-grub-bg.py`) must write to the new
@@ -100,10 +100,10 @@ Actions, bash and Python tooling.
 **Files:**
 - Moves, as in the spec's table. `update/` holds package main at its root
   plus `isorelease/` and `recoverykey/`: move those two first to `pkg/`,
-  then the rest of `update/` to `cmd/isotope/`. `install-ui/core/` →
+  then the rest of `update/` to `cmd/sengu/`. `install-ui/core/` →
   `pkg/installer/` (rename `package core` to `package installer` and every
   `core.` qualifier at the call sites), then the rest of `install-ui/` →
-  `cmd/isotope-install-ui/`. `agent/cmd/isotope-agent/` → `cmd/isotope-agent/`,
+  `cmd/sengu-install-ui/`. `agent/cmd/sengu-agent/` → `cmd/sengu-agent/`,
   `agent/internal/*` → `internal/agent/*`. The agent's other files (README,
   scripts, testdata) go beside what uses them; a README describing the agent
   goes to `internal/agent/README.md`.
@@ -117,7 +117,7 @@ Actions, bash and Python tooling.
 
 **Interfaces:**
 - Consumes: Task 1's `rootfs/...` paths.
-- Produces: import paths `github.com/kairos-community/isotope/pkg/guikit`,
+- Produces: import paths `github.com/kairos-io/sengu/pkg/guikit`,
   `.../pkg/installer`, `.../pkg/isorelease`, `.../pkg/recoverykey`,
   `.../internal/agent/<pkg>`.
 
@@ -129,31 +129,31 @@ Actions, bash and Python tooling.
   (no output) afterwards.
 - [ ] **Step 3:** Rewrite the Dockerfile Go stages. Each stage copies
   `go.mod go.sum` and then only the directories its binary needs: for
-  example `install-gui-build` copies `cmd/isotope-install-gui`,
+  example `install-gui-build` copies `cmd/sengu-install-gui`,
   `pkg/guikit` and `pkg/installer`. `update-build` copies
-  `cmd/isotope`, `pkg/isorelease`, `pkg/recoverykey` and the
+  `cmd/sengu`, `pkg/isorelease`, `pkg/recoverykey` and the
   `pkg/installer/testdata` golden files its tests read. Run `go build`
   and `go test` from `/src` on `./cmd/<binary>` with the same tags and
   output paths as before. Dockerfile.agent copies `go.mod go.sum
-  cmd/isotope-agent internal/agent`, builds `./cmd/isotope-agent`, and its
-  `-X` paths become `github.com/kairos-community/isotope/internal/agent/buildinfo.<Var>`.
+  cmd/sengu-agent internal/agent`, builds `./cmd/sengu-agent`, and its
+  `-X` paths become `github.com/kairos-io/sengu/internal/agent/buildinfo.<Var>`.
 - [ ] **Step 4:** Rewrite CI. Root-level `./...` pulls the Gio packages into
   the pure-Go jobs, so each job names its package patterns. The CLI and the
-  daemon run `./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/...`.
-  install-ui runs `./cmd/isotope-install-ui/... ./pkg/installer/...`
-  (`-race` as before). The agent runs `./cmd/isotope-agent/... ./internal/agent/...`.
+  daemon run `./cmd/sengu/... ./pkg/isorelease/... ./pkg/recoverykey/...`.
+  install-ui runs `./cmd/sengu-install-ui/... ./pkg/installer/...`
+  (`-race` as before). The agent runs `./cmd/sengu-agent/... ./internal/agent/...`.
   The GUI jobs keep their container and tags on `./pkg/guikit/...`,
-  `./cmd/isotope-install-gui/...`, `./cmd/isotope-welcome/...` and
-  `./cmd/isotope-system/...`. Keep each job's flags (`-race`, tags,
-  env such as `ISOTOPE_GUI_SKIP_SCREENSHOTS`) as on main.
+  `./cmd/sengu-install-gui/...`, `./cmd/sengu-welcome/...` and
+  `./cmd/sengu-system/...`. Keep each job's flags (`-race`, tags,
+  env such as `SENGU_GUI_SKIP_SCREENSHOTS`) as on main.
 - [ ] **Step 5:** Verify:
   - In `golang:1.25-alpine` with the GUI packages (`apk add gcc musl-dev pkgconf wayland-dev libxkbcommon-dev mesa-dev vulkan-headers`, plus the X11 headers the i3 builds use, as ci.yml does), every CI Go job's `go vet` and `go test` command passes as rewritten in Step 4.
   - The screenshot goldens are unchanged.
-  - `CGO_ENABLED=0 go build ./cmd/isotope ./cmd/isotope-install-ui ./cmd/isotope-agent` passes.
-  - `go list -deps ./cmd/isotope | grep -c gioui.org` prints `0`.
-  - `go build -tags nox11,novulkan ./cmd/isotope-install-gui ./cmd/isotope-welcome ./cmd/isotope-system` and the `-tags novulkan` builds pass.
+  - `CGO_ENABLED=0 go build ./cmd/sengu ./cmd/sengu-install-ui ./cmd/sengu-agent` passes.
+  - `go list -deps ./cmd/sengu | grep -c gioui.org` prints `0`.
+  - `go build -tags nox11,novulkan ./cmd/sengu-install-gui ./cmd/sengu-welcome ./cmd/sengu-system` and the `-tags novulkan` builds pass.
   - `grep -rn 'replace ' go.mod` prints nothing.
-  - `git grep -nE 'isotope/(update|system|welcome|install-ui|install-gui|guikit|agent)(/|")'` in Go files prints nothing.
+  - `git grep -nE 'sengu/(update|system|welcome|install-ui|install-gui|guikit|agent)(/|")'` in Go files prints nothing.
   - The Task 1 checks still pass (stage keys, repo-mode scripts, buildx check, actionlint).
   - A Go build stage reproduced in a Docker-stage-shaped copy builds and tests: copy only what the stage copies into a temp dir and run its commands there, for `update-build` and `install-gui-build` at least.
 - [ ] **Step 6:** Commit, as one commit or a few (module merge, moves,

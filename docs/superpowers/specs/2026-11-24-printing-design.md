@@ -1,12 +1,12 @@
 # Printing: CUPS, driverless, and a Printers page
 
-Issue: kairos-community/isotope#136, batch 3.
+Issue: kairos-io/sengu#136, batch 3.
 
 ## Goal
 
 A network or USB printer that speaks IPP (IPP Everywhere, AirPrint, Mopria,
 IPP-over-USB) works on every desktop variant with no driver: GTK apps,
-Flatpak apps and `lp` can print to it. Isotope System gets a Printers page:
+Flatpak apps and `lp` can print to it. Sengu System gets a Printers page:
 list the printers, add one that was found, make one the default, remove one,
 print a test page. The server and the agent image get no printing.
 
@@ -41,7 +41,7 @@ the service through its Avahi client, but then looks up the `.local` host
 name Avahi returned with getaddrinfo. Against the router's DNS that fails
 ("Name does not resolve"); through systemd-resolved's stub it fails as soon
 as the printer has no IPv6 address (resolved fails the AAAA query, and musl
-fails the whole lookup). Seen on an HP LaserJet MFP M140w on Isotope 0.2.5.
+fails the whole lookup). Seen on an HP LaserJet MFP M140w on Sengu 0.2.5.
 So the page adds a printer by the IPv4 address Avahi resolved,
 `ipp(s)://ADDRESS:PORT/<rp>` (`printing.AddressURI`), and cups-browsed is
 set to `IPBasedDeviceURIs IPv4` for the same reason. Only an IPv6 link-local
@@ -143,14 +143,14 @@ Options:
    `cups-files.conf` from `/etc/cups` (their paths are compiled in), and
    keeps `printers.conf`, `classes.conf`, `subscriptions.conf`, `ppd/` and
    `ssl/` in `/var/lib/cups`. `/var/lib/cups` is added to the
-   CUSTOM_BIND_MOUNTS list of `94_isotope_state.yaml`, next to
+   CUSTOM_BIND_MOUNTS list of `94_sengu_state.yaml`, next to
    `/var/lib/bluetooth`. The settings follow the image, the queues survive,
    and any tool that changes a queue (the page, `lpadmin`, cups-browsed) is
    kept.
 
 ## The Printers page
 
-`isotope system printers`. Works on the live system (not in `liveOnly`).
+`sengu system printers`. Works on the live system (not in `liveOnly`).
 
 - **Listing, as the user.** `CUPS-Get-Printers` and `CUPS-Get-Default` over
   IPP on `/run/cups/cups.sock`, with `github.com/OpenPrinting/goipp`
@@ -165,9 +165,9 @@ Options:
 - **Test page, as the user.** `Print-Job` with CUPS's own test page
   (`/usr/share/cups/data/testprint`, `application/vnd.cups-banner`), as the
   CUPS web interface does. Printing is open to every user.
-- **Add, make default, remove: through `isotope-updated`.** `AddPrinter(name,
+- **Add, make default, remove: through `sengu-updated`.** `AddPrinter(name,
   uri, info, location)`, `SetDefaultPrinter(name)`, `RemovePrinter(name)`,
-  behind the new polkit action `io.kairos.isotope-update.printers`
+  behind the new polkit action `io.kairos.sengu-update.printers`
   (admin only, no Flatpak callers, as the firewall). The daemon runs
   `lpadmin` (`-p NAME -E -v URI -m everywhere -o printer-is-shared=false`,
   `-d NAME`, `-x NAME`) with a timeout, no shell. `-m everywhere` asks the
@@ -181,20 +181,20 @@ Options:
 ## Agent image
 
 `Dockerfile.agent` removes every file of the `printing` stage (its list,
-`/usr/share/isotope/printing.files`, which leaves out lcms2 and libjpeg), the unit links, the users' groups are
+`/usr/share/sengu/printing.files`, which leaves out lcms2 and libjpeg), the unit links, the users' groups are
 left, and GTK's `libprintbackend-cups.so` (the agent builds its own GTK with
 `print_backends=file`, so it would not be loaded anyway).
 
 ## Tests
 
 - Go, in CI (`unit` job): `pkg/printing` (names, URIs, queue names);
-  `cmd/isotope` (`AddPrinter` and friends against a fake `lpadmin`: argv,
+  `cmd/sengu` (`AddPrinter` and friends against a fake `lpadmin`: argv,
   refusals, timeout, errors; introspection lists the methods);
-  `cmd/isotope-system` (the IPP client against a fake CUPS on a Unix socket
+  `cmd/sengu-system` (the IPP client against a fake CUPS on a Unix socket
   speaking goipp; the Avahi TXT parsing; the page's view model; the daemon
   client; the page against the fake daemon).
-- Screenshot goldens: `cmd/isotope-system/testdata/printers-*.png`, compared
-  within a tolerance as Isotope Welcome's are, `-update` to rewrite. The other
+- Screenshot goldens: `cmd/sengu-system/testdata/printers-*.png`, compared
+  within a tolerance as Sengu Welcome's are, `-update` to rewrite. The other
   pages have no goldens, and nothing else in `pkg/guikit` changes.
 - `test/printing/check-printing.sh --repo` (CI): the configs, the units'
   wiring in the Dockerfile, ServerRoot and the bind mount, the GTK options,

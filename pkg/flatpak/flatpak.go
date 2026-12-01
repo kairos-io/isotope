@@ -1,10 +1,10 @@
 // Package flatpak is the user's own Flatpak installation (`flatpak --user`)
-// as Isotope's tools need it: the installed apps and runtimes, the pending
+// as Sengu's tools need it: the installed apps and runtimes, the pending
 // updates, Flathub's appstream catalog that flatpak keeps for the user, the
 // permissions in an app's metadata, and installing, updating and removing
 // with flatpak's own progress. It runs the flatpak command through a
 // Runner, which the tests replace with outputs recorded from flatpak 1.16.
-// Pure Go: cmd/isotope (also on the server) and Isotope System share it.
+// Pure Go: cmd/sengu (also on the server) and Sengu System share it.
 // See docs/superpowers/specs/2026-11-24-apps-page-design.md.
 package flatpak
 
@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-// Remote is the one remote Isotope's tools use.
+// Remote is the one remote Sengu's tools use.
 const Remote = "flathub"
 
 // ErrNoFlatpak is the answer on a system without the flatpak command.
@@ -85,8 +85,8 @@ func (c *Client) out(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 // FlathubReady says whether the user's flathub remote exists and is
-// enabled: isotope-user-setup disables it when it cannot verify it, and
-// that is left alone (Isotope Welcome's rule).
+// enabled: sengu-user-setup disables it when it cannot verify it, and
+// that is left alone (Sengu Welcome's rule).
 func (c *Client) FlathubReady(ctx context.Context) bool {
 	out, err := c.out(ctx, "remotes", "--columns=name,options")
 	if err != nil {

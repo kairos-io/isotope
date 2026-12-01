@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// testdata/usr/share/cosmic is the Isotope theme as tools/isotope-cosmic-theme
+// testdata/usr/share/cosmic is the Sengu theme as tools/sengu-cosmic-theme
 // writes it into the image (the keys Load reads, both modes, and the mode).
 var sysDir = filepath.Join("testdata", "usr", "share", "cosmic")
 
@@ -25,7 +25,7 @@ func files(m map[string]string, fallback func(string) ([]byte, error)) func(stri
 	}
 }
 
-func TestLoadIsotopeDark(t *testing.T) {
+func TestLoadSenguDark(t *testing.T) {
 	th := Load([]string{"/nonexistent", sysDir}, os.ReadFile)
 	if !th.Dark {
 		t.Fatal("the image's mode is dark")
@@ -60,7 +60,7 @@ func TestLoadIsotopeDark(t *testing.T) {
 	}
 }
 
-func TestLoadIsotopeLight(t *testing.T) {
+func TestLoadSenguLight(t *testing.T) {
 	user := t.TempDir()
 	mode := filepath.Join(user, modeDir)
 	if err := os.MkdirAll(mode, 0o755); err != nil {

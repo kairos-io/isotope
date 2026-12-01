@@ -30,7 +30,7 @@ type Event struct {
 	Err  error
 }
 
-// installCommand builds the child install process. ISOTOPE_INSTALL_CMD is the
+// installCommand builds the child install process. SENGU_INSTALL_CMD is the
 // single seam through which a disk wipe happens; tests inject a fake here to
 // assert did/didn't install, so it must keep working exactly as in the shell
 // installer this replaces.
@@ -44,7 +44,7 @@ type Event struct {
 // manual-install returns instead. --use-default-dirs makes it read the same
 // config directories `install` reads, so the two install the same system.
 func installCommand(manualConfig string) *exec.Cmd {
-	if c := os.Getenv("ISOTOPE_INSTALL_CMD"); c != "" {
+	if c := os.Getenv("SENGU_INSTALL_CMD"); c != "" {
 		return exec.Command("/bin/sh", "-c", c)
 	}
 	if manualConfig != "" {
@@ -58,9 +58,9 @@ func installCommand(manualConfig string) *exec.Cmd {
 type PostInstall func(log func(string)) error
 
 // RebootCommand restarts the machine after an install that asked kairos-agent
-// not to (an encrypted one). ISOTOPE_REBOOT_CMD is the test seam.
+// not to (an encrypted one). SENGU_REBOOT_CMD is the test seam.
 func RebootCommand() *exec.Cmd {
-	if c := os.Getenv("ISOTOPE_REBOOT_CMD"); c != "" {
+	if c := os.Getenv("SENGU_REBOOT_CMD"); c != "" {
 		return exec.Command("/bin/sh", "-c", c)
 	}
 	return exec.Command("reboot")
@@ -133,7 +133,7 @@ type Install struct {
 
 // NewInstall prepares the install: `kairos-agent manual-install` on
 // manualConfig when it is set, `kairos-agent install` otherwise, or
-// ISOTOPE_INSTALL_CMD. post, when set, runs after a successful install and
+// SENGU_INSTALL_CMD. post, when set, runs after a successful install and
 // its failure is an install failure. The child never reads the terminal,
 // which belongs to the front end. Close releases what NewInstall opened.
 func NewInstall(manualConfig string, post PostInstall) (*Install, error) {

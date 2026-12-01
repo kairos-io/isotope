@@ -1,4 +1,4 @@
-Isotope: window controls on the left of the header bar, as round buttons.
+Sengu: window controls on the left of the header bar, as round buttons.
 
 What: a new CosmicTk key, `window_controls_left` (bool, false when the key is
 not set, so upstream's layout stays the default). When it is true, the header
@@ -8,8 +8,8 @@ button colour, outlined with the divider colour, that show their glyph only
 under the pointer. Changes src/config/mod.rs (the field, its default, a
 `config::window_controls_left()` getter) and src/widget/header_bar.rs.
 
-Why: Isotope's look puts the window buttons on the left (the "lights" of
-docs/superpowers/specs/assets/isotope-look/mock.html), and Isotope ships
+Why: Sengu's look puts the window buttons on the left (the "lights" of
+docs/superpowers/specs/assets/sengu-look/mock.html), and Sengu ships
 /usr/share/cosmic/com.system76.CosmicTk/v1/window_controls_left = true. Every
 COSMIC app draws its header with this widget, and cosmic-comp draws the
 server-side title bars with it (src/shell/element/window.rs,

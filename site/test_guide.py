@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check  # noqa: E402
 import guide  # noqa: E402
 
-REPO = "https://github.com/kairos-io/isotope"
+REPO = "https://github.com/kairos-io/sengu"
 
 
 def no_links(target):
@@ -23,12 +23,12 @@ def no_links(target):
 
 class Inline(unittest.TestCase):
     def test_code_keys_bold_and_links(self):
-        got = guide.inline("Press [[Super+Escape]], then **Install** `isotope <x>` [page](a.html).",
+        got = guide.inline("Press [[Super+Escape]], then **Install** `sengu <x>` [page](a.html).",
                            lambda t: t)
         self.assertEqual(
             got,
             'Press <span class="keys"><kbd>Super</kbd>+<kbd>Escape</kbd></span>, then '
-            "<strong>Install</strong> <code>isotope &lt;x&gt;</code> "
+            "<strong>Install</strong> <code>sengu &lt;x&gt;</code> "
             '<a href="a.html">page</a>.')
 
     def test_text_is_escaped(self):

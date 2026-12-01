@@ -8,20 +8,20 @@ The sheet also shows the address of this guide.
 
 ## Help in the terminal
 
-Each command of Isotope has its own help:
+Each command of Sengu has its own help:
 
 | Command | What it shows |
 |---|---|
-| `isotope help` | All the commands of Isotope. |
-| `isotope backup help` | The backup commands. |
-| `isotope ext help` | The extension commands. |
-| `isotope firewall help` | The firewall commands. |
-| `isotope glibc help` | How Isotope runs programs built for glibc. |
-| `isotope users help` | The user commands. |
+| `sengu help` | All the commands of Sengu. |
+| `sengu backup help` | The backup commands. |
+| `sengu ext help` | The extension commands. |
+| `sengu firewall help` | The firewall commands. |
+| `sengu glibc help` | How Sengu runs programs built for glibc. |
+| `sengu users help` | The user commands. |
 
 ## Find the version
 
-Open Isotope System and choose **About**. The page shows the version of Isotope, the desktop and the image. In a terminal, `isotope` shows the installed version and the latest release.
+Open Sengu System and choose **About**. The page shows the version of Sengu, the desktop and the image. In a terminal, `sengu` shows the installed version and the latest release.
 
 ## When the computer does not start
 
@@ -33,13 +33,13 @@ Open Isotope System and choose **About**. The page shows the version of Isotope,
 
 Report problems on GitHub:
 
-1. Go to the [issues of Isotope on GitHub](https://github.com/kairos-io/isotope/issues).
+1. Go to the [issues of Sengu on GitHub](https://github.com/kairos-io/sengu/issues).
 2. Search for your problem. Someone can have reported it already.
 3. If you do not find it, open a new issue.
 
 Write these in the issue:
 
-- The version of Isotope, the desktop and the image, from the **About** page.
+- The version of Sengu, the desktop and the image, from the **About** page.
 - What you did, what you expected, and what happened.
 - The exact text of an error message.
 - For an installation that failed, the log that the installer saved.
@@ -48,5 +48,5 @@ Do not put passwords, recovery keys or backup passwords in an issue.
 
 ## Read more
 
-- The [README of Isotope](https://github.com/kairos-io/isotope#readme) has an overview of the project.
-- The [releases](https://github.com/kairos-io/isotope/releases) list what each version changed.
+- The [README of Sengu](https://github.com/kairos-io/sengu#readme) has an overview of the project.
+- The [releases](https://github.com/kairos-io/sengu/releases) list what each version changed.

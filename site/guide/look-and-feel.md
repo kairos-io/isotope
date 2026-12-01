@@ -2,9 +2,9 @@
 
 The **Look & feel** page changes how the dock and the panel look, and how windows move when they open, close, minimize and maximize. It is only on the COSMIC desktop. On Sway, i3 and niri, the page is not in the list. Those desktops have no window animations that this page can change.
 
-Open the page: press [[Super+Escape]], choose **System**, then choose **Look & feel**. In a terminal, use `isotope system look`.
+Open the page: press [[Super+Escape]], choose **System**, then choose **Look & feel**. In a terminal, use `sengu system look`.
 
-![The Look and feel page: the dock and the panel.](../../cmd/isotope-system/testdata/look-dock.png)
+![The Look and feel page: the dock and the panel.](../../cmd/sengu-system/testdata/look-dock.png)
 
 If you open the page on another desktop, it says **Look & feel settings are for the COSMIC desktop.**
 
@@ -20,7 +20,7 @@ The **Style** row shows the style that you use now. A style sets where the dock 
 2. Choose a style.
 3. Click **Apply**.
 
-![The list of styles.](../../cmd/isotope-system/testdata/look-style-picker.png)
+![The list of styles.](../../cmd/sengu-system/testdata/look-style-picker.png)
 
 A style replaces your dock and panel settings. If you changed them by hand, the page asks you to confirm first. Click **Replace** to go on, or **Cancel** to keep your settings. After you change them by hand, the style is **Custom**.
 
@@ -52,7 +52,7 @@ The defaults look like macOS:
 - A window maximizes with a slight spring.
 - Wobbly windows and magnified dock icons are off.
 
-![The window effects.](../../cmd/isotope-system/testdata/look-effects.png)
+![The window effects.](../../cmd/sengu-system/testdata/look-effects.png)
 
 Under **Window effects**, click **Turn off** to switch all effects off. Windows then open, close and move with no effect. The settings of the effects stay grey until you click **Turn on**.
 
@@ -83,4 +83,4 @@ Click **Restore the defaults**. The window effects and the dock icons go back to
 ## Notes
 
 - Your choices are kept in your own settings. Each user has their own.
-- You can also change the dock and the panel in COSMIC Settings. Isotope System and COSMIC Settings change the same settings.
+- You can also change the dock and the panel in COSMIC Settings. Sengu System and COSMIC Settings change the same settings.

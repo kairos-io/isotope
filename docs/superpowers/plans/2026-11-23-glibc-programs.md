@@ -2,18 +2,18 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A glibc program or AppImage that a user starts on an Isotope desktop
+**Goal:** A glibc program or AppImage that a user starts on a Sengu desktop
 runs. A glibc one runs in a per-user Ubuntu LTS Distrobox created on first use.
 A musl or static AppImage runs natively. Where it cannot run, the user gets one
 clear sentence.
 
 **Architecture:** A static stand-in loader at `/lib64/ld-linux-x86-64.so.2`
-hands glibc ELF programs to `isotope glibc run`. A binfmt rule hands AppImages
+hands glibc ELF programs to `sengu glibc run`. A binfmt rule hands AppImages
 to the same command, which extracts them with a pure-Go squashfs reader and
-picks native or box from the ELF interpreters inside. `isotope glibc` drives
+picks native or box from the ELF interpreters inside. `sengu glibc` drives
 Distrobox on Docker.
 
-**Tech Stack:** C (static, musl) for the loader, Go (`cmd/isotope`, pure Go),
+**Tech Stack:** C (static, musl) for the loader, Go (`cmd/sengu`, pure Go),
 Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 
 **Spec:** `docs/superpowers/specs/2026-11-23-glibc-programs-design.md` (read
@@ -21,24 +21,24 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 
 ## Global Constraints
 
-- Box name `isotope-glibc`; image `docker.io/library/ubuntu:26.04` from
+- Box name `sengu-glibc`; image `docker.io/library/ubuntu:26.04` from
   `ARG GLIBC_BOX_IMAGE` (Renovate, even-year `.04` tags only), written as
-  `image=<ref>` to `/usr/share/isotope/glibc.conf`; Go falls back to the same
+  `image=<ref>` to `/usr/share/sengu/glibc.conf`; Go falls back to the same
   default.
 - Loader path `/usr/lib/ld-linux-x86-64.so.2` (`/lib64` -> `usr/lib`), static,
   no libraries; exit 127 with a sentence when it cannot hand off; loop guard env
-  `ISOTOPE_GLIBC_LOADER_ACTIVE`; per-user opt-out `$XDG_CONFIG_HOME/isotope/glibc`
-  `auto=off` and `ISOTOPE_GLIBC_AUTO=0`.
-- binfmt rule exactly `:isotope-appimage:M:8:\x41\x49\x02::/usr/libexec/isotope-appimage:F`
-  in `/usr/lib/binfmt.d/isotope-appimage.conf`; `systemd-binfmt.service` enabled.
-- AppImage cache `$XDG_CACHE_HOME/isotope/appimages/<sha256>/`, pruned after 30
-  days unused and on `isotope glibc reset`; `APPDIR`, `APPIMAGE`, `ARGV0` set.
-- Box create lock `$XDG_RUNTIME_DIR/isotope/glibc.lock`; wait up to 30 s for
+  `SENGU_GLIBC_LOADER_ACTIVE`; per-user opt-out `$XDG_CONFIG_HOME/sengu/glibc`
+  `auto=off` and `SENGU_GLIBC_AUTO=0`.
+- binfmt rule exactly `:sengu-appimage:M:8:\x41\x49\x02::/usr/libexec/sengu-appimage:F`
+  in `/usr/lib/binfmt.d/sengu-appimage.conf`; `systemd-binfmt.service` enabled.
+- AppImage cache `$XDG_CACHE_HOME/sengu/appimages/<sha256>/`, pruned after 30
+  days unused and on `sengu glibc reset`; `APPDIR`, `APPIMAGE`, `ARGV0` set.
+- Box create lock `$XDG_RUNTIME_DIR/sengu/glibc.lock`; wait up to 30 s for
   `/run/docker.sock`.
-- Notifications through `cmd/isotope`'s D-Bus `Notify`, never `notify-send`.
+- Notifications through `cmd/sengu`'s D-Bus `Notify`, never `notify-send`.
 - Ships on the four desktop variants only: not the server, not the agent
   (Dockerfile.agent removes it).
-- `cmd/isotope` stays pure Go; a new shared package goes in `pkg/` only if two
+- `cmd/sengu` stays pure Go; a new shared package goes in `pkg/` only if two
   programs need it.
 - Every new Go package is in a CI job (`scripts/check-go-coverage.sh`) and every
   Go build stage copies what it imports (`scripts/check-go-stage-copies.sh`).
@@ -52,7 +52,7 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
    stand-in (loop): the env guard, and the box having its own loader. Test in
    Task 2 (`TestRunSetsLoaderGuard`) and Task 1 (guard set → message, exit 127).
 2. Arguments with spaces, quotes, newlines and a leading `-` reach the program
-   unchanged through loader → isotope → distrobox → `bash -c 'exec -a "$0" "$@"'`
+   unchanged through loader → sengu → distrobox → `bash -c 'exec -a "$0" "$@"'`
    (bash, not sh: Ubuntu's sh is dash, whose `exec` has no `-a`).
    Test in Task 1 and Task 2 (`TestRunArgvRoundTrip`).
 3. A malicious or corrupt AppImage (squashfs entries with `..`, absolute
@@ -61,15 +61,15 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 4. Two programs started together on a fresh account create the box once.
    Test in Task 2 (`TestCreateIsLocked`).
 5. No ELF the image itself ships names `ld-linux-x86-64.so.2` as interpreter,
-   so nothing of Isotope's own is rerouted. Check in Task 4 (`check-glibc.sh`).
+   so nothing of Sengu's own is rerouted. Check in Task 4 (`check-glibc.sh`).
 
 ---
 
 ### Task 1: The stand-in loader
 
 **Files:**
-- Create: `tools/isotope-glibc-loader.c`, `test/glibc/test-loader.sh`
-- Modify: `Dockerfile` (a `glibc-loader` stage like `isotope-gpu-probe`'s,
+- Create: `tools/sengu-glibc-loader.c`, `test/glibc/test-loader.sh`
+- Modify: `Dockerfile` (a `glibc-loader` stage like `sengu-gpu-probe`'s,
   built `-static -O2 -Wall -Wextra -Werror`, copied to
   `/usr/lib/ld-linux-x86-64.so.2` in `desktop-default`), `.github/workflows/ci.yml`
   (run `test/glibc/test-loader.sh`, which compiles the loader with the runner's
@@ -77,36 +77,36 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 
 **Interfaces:**
 - Produces: the exec contract
-  `/usr/bin/isotope glibc run --loader -- <abs program path> <argv[1..]>` with
-  `ISOTOPE_GLIBC_ARGV0=<original argv[0]>` in the environment.
+  `/usr/bin/sengu glibc run --loader -- <abs program path> <argv[1..]>` with
+  `SENGU_GLIBC_ARGV0=<original argv[0]>` in the environment.
 
 - [ ] **Step 1:** `test/glibc/test-loader.sh` builds the loader and a fake
-  `isotope` (records its argv and env to a file), and links a test glibc-style
+  `sengu` (records its argv and env to a file), and links a test glibc-style
   program whose interpreter is the built loader (`gcc -Wl,--dynamic-linker=<path>`
   or `patchelf --set-interpreter`, or run the loader directly). Cases:
-  kernel-started (AT_EXECFN path) → fake isotope sees `glibc run --loader -- <abs path> a "b c" $'d\ne' -x`
-  and `ISOTOPE_GLIBC_ARGV0`; direct invocation `loader ./prog args` → same;
+  kernel-started (AT_EXECFN path) → fake sengu sees `glibc run --loader -- <abs path> a "b c" $'d\ne' -x`
+  and `SENGU_GLIBC_ARGV0`; direct invocation `loader ./prog args` → same;
   relative path made absolute against the cwd; uid 0 (skip unless root),
-  `/run/isotope/live-desktop` (use an override env for the marker path in
-  tests only, named `ISOTOPE_GLIBC_LOADER_TEST_ROOT`, compiled in only with
-  `-DTESTING`), guard env set, `ISOTOPE_GLIBC_AUTO=0`, `auto=off` in the config
-  file, and no `/usr/bin/isotope` → each prints its sentence on stderr and
+  `/run/sengu/live-desktop` (use an override env for the marker path in
+  tests only, named `SENGU_GLIBC_LOADER_TEST_ROOT`, compiled in only with
+  `-DTESTING`), guard env set, `SENGU_GLIBC_AUTO=0`, `auto=off` in the config
+  file, and no `/usr/bin/sengu` → each prints its sentence on stderr and
   exits 127.
 - [ ] **Step 2:** Run it; it fails (no loader).
-- [ ] **Step 3:** Implement `tools/isotope-glibc-loader.c` (getauxval(AT_EXECFN);
-  realpath against cwd; refusals; execve of isotope with the program path,
-  argv, env plus `ISOTOPE_GLIBC_ARGV0`). Sentences: say what the program is, why
-  it cannot run here, what to do (`isotope glibc --help`).
+- [ ] **Step 3:** Implement `tools/sengu-glibc-loader.c` (getauxval(AT_EXECFN);
+  realpath against cwd; refusals; execve of sengu with the program path,
+  argv, env plus `SENGU_GLIBC_ARGV0`). Sentences: say what the program is, why
+  it cannot run here, what to do (`sengu glibc --help`).
 - [ ] **Step 4:** The test passes; shellcheck passes; the Dockerfile stage
   builds the binary statically (`! ldd` output; `file`-free check: the ELF has
   no PT_INTERP — test with `readelf -l` in the stage).
-- [ ] **Step 5:** Commit `feat(glibc): a stand-in glibc loader that hands programs to isotope glibc`.
+- [ ] **Step 5:** Commit `feat(glibc): a stand-in glibc loader that hands programs to sengu glibc`.
 
-### Task 2: `isotope glibc` — the box
+### Task 2: `sengu glibc` — the box
 
 **Files:**
-- Create: `cmd/isotope/glibc.go`, `cmd/isotope/glibc_test.go`
-- Modify: `cmd/isotope/main.go` (the `glibc` subcommand and its help).
+- Create: `cmd/sengu/glibc.go`, `cmd/sengu/glibc_test.go`
+- Modify: `cmd/sengu/main.go` (the `glibc` subcommand and its help).
 
 **Interfaces:**
 - Consumes: Task 1's exec contract.
@@ -117,8 +117,8 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 - [ ] **Step 1:** Tests against a fake `distrobox`/`docker` on PATH and a temp
   `XDG_*`: `TestRunRefuses` (root, live marker, no docker socket after the wait
   — make the wait injectable, user not in docker group in this session vs in
-  `/etc/group`), `TestCreateThenRun` (exact `distrobox create --yes --name isotope-glibc --image <image>`
-  then `distrobox enter isotope-glibc -- bash -c 'exec -a "$0" "$@"' <argv0> <path> <args>`),
+  `/etc/group`), `TestCreateThenRun` (exact `distrobox create --yes --name sengu-glibc --image <image>`
+  then `distrobox enter sengu-glibc -- bash -c 'exec -a "$0" "$@"' <argv0> <path> <args>`),
   `TestRunArgvRoundTrip`, `TestRunSetsLoaderGuard`, `TestPathMapping`
   (`$HOME/...` unchanged, the shared dirs unchanged, others under `/run/host`),
   `TestCreateIsLocked` (two concurrent runs, one create), `TestFailedCreateCleansUp`,
@@ -128,17 +128,17 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 - [ ] **Step 3:** Implement. Check which paths distrobox 1.8.2.5 shares
   (read its `distrobox-create` source in the Dockerfile stage's version) and
   encode them in the path mapping with a comment citing it.
-- [ ] **Step 4:** `go test -race ./cmd/isotope/...` passes; `go vet`; gofmt.
-- [ ] **Step 5:** Commit `feat(glibc): isotope glibc runs glibc programs in an Ubuntu LTS Distrobox`.
+- [ ] **Step 4:** `go test -race ./cmd/sengu/...` passes; `go vet`; gofmt.
+- [ ] **Step 5:** Commit `feat(glibc): sengu glibc runs glibc programs in an Ubuntu LTS Distrobox`.
 
 ### Task 3: AppImages
 
 **Files:**
-- Create: `cmd/isotope/appimage.go`, `cmd/isotope/appimage_test.go`,
-  `cmd/isotope/testdata/appimage/` (small test AppImages built by a test
+- Create: `cmd/sengu/appimage.go`, `cmd/sengu/appimage_test.go`,
+  `cmd/sengu/testdata/appimage/` (small test AppImages built by a test
   helper at test time, not binaries committed, unless tiny),
-  `rootfs/common/usr/lib/binfmt.d/isotope-appimage.conf`,
-  `rootfs/common/usr/libexec/isotope-appimage`.
+  `rootfs/common/usr/lib/binfmt.d/sengu-appimage.conf`,
+  `rootfs/common/usr/libexec/sengu-appimage`.
 - Modify: `go.mod`/`go.sum` (a pure-Go squashfs reader; pick a maintained one,
   check its licence is compatible with Apache-2.0, and say which in the report).
 
@@ -160,7 +160,7 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
   squashfs-tools (install it in the CI step if needed).
 - [ ] **Step 2:** They fail.
 - [ ] **Step 3:** Implement; the handler script is
-  `exec /usr/bin/isotope glibc run --appimage -- "$@"`.
+  `exec /usr/bin/sengu glibc run --appimage -- "$@"`.
 - [ ] **Step 4:** Tests pass with `-race`; shellcheck on the handler.
 - [ ] **Step 5:** Commit `feat(glibc): AppImages run natively or in the box, by what they contain`.
 
@@ -168,7 +168,7 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
 
 **Files:**
 - Create: `test/glibc/check-glibc.sh` (repo mode and `IMAGE` mode), the help
-  page (the builder's call: a `docs/` page and a short section in `isotope glibc --help`).
+  page (the builder's call: a `docs/` page and a short section in `sengu glibc --help`).
 - Modify: `Dockerfile` (`ARG GLIBC_BOX_IMAGE` with its renovate comment;
   `desktop-default` writes `glibc.conf`; `systemd-binfmt.service` enabled the
   way other units are linked there; the loader copied in), `renovate.json`
@@ -186,7 +186,7 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
   `/usr` names `ld-linux-x86-64.so.2` as interpreter (scan with a small loop
   using `readelf -l` from the runner on the extracted image, or a Go/python
   scanner), and a real glibc binary (copied from the pinned Ubuntu image's
-  `/usr/bin/true`) started on the image with a fake `/usr/bin/isotope` reaches
+  `/usr/bin/true`) started on the image with a fake `/usr/bin/sengu` reaches
   `glibc run --loader -- <path>`. On the agent and server images: none of the
   files exist.
 - [ ] **Step 2:** It fails in repo mode.
@@ -198,43 +198,43 @@ Distrobox 1.8 on Docker, systemd-binfmt, bash image checks.
   `scripts/check-go-stage-copies.sh`; `scripts/check-renovate-pins.sh`.
 - [ ] **Step 5:** Commit `feat(glibc): ship the glibc loader and AppImage handler on the desktops`.
 
-### Task 5: The Compatibility page in Isotope System
+### Task 5: The Compatibility page in Sengu System
 
 Added at the maintainer's request ("nice if the user can set this compatibility
-(auto/on/off) in the isotope system settings"; the names are theirs: the page is "Compatibility", the setting on it "Glibc compatibility").
+(auto/on/off) in the sengu system settings"; the names are theirs: the page is "Compatibility", the setting on it "Glibc compatibility").
 
 **Files:**
-- Create: `cmd/isotope-system/page_compat.go`, `cmd/isotope-system/compat.go`,
+- Create: `cmd/sengu-system/page_compat.go`, `cmd/sengu-system/compat.go`,
   their tests and screenshot goldens.
-- Modify: the page list and `isotope system [PAGE]` (`compatibility`), the
-  live-system gating (`cmd/isotope-system/live.go`: not available on live),
-  `cmd/isotope/glibc.go` only if a machine-readable status is needed
-  (`isotope glibc status --json`), AGENTS.md (the Isotope System row and the
+- Modify: the page list and `sengu system [PAGE]` (`compatibility`), the
+  live-system gating (`cmd/sengu-system/live.go`: not available on live),
+  `cmd/sengu/glibc.go` only if a machine-readable status is needed
+  (`sengu glibc status --json`), AGENTS.md (the Sengu System row and the
   glibc row), `test/system/check-system-menu.sh` if it lists pages.
 
 **Interfaces:**
-- Consumes: Task 2's per-user setting file `$XDG_CONFIG_HOME/isotope/glibc`
+- Consumes: Task 2's per-user setting file `$XDG_CONFIG_HOME/sengu/glibc`
   (`auto=on|off`, default on) and its `status`, `create` and `reset`
   subcommands; Task 3's cache, which reset prunes.
 - Produces: a page titled "Compatibility" (sidebar entry too), whose first
   section is "Glibc compatibility", with:
   - a switch "Run programs built for other Linux systems automatically" that
-    writes `auto=` through the same code path as `isotope glibc auto` (the
-    file format must stay one implementation: call `isotope glibc auto on|off`
+    writes `auto=` through the same code path as `sengu glibc auto` (the
+    file format must stay one implementation: call `sengu glibc auto on|off`
     or share a package in `pkg/` if both programs need it — the builder's call,
     stated in the report);
   - "Glibc environment": Not set up yet / Ready, its image and its size, from
-    `isotope glibc status --json`; "Set up now" runs `isotope glibc create`
-    with progress; "Reset…" confirms, runs `isotope glibc reset`, and shows its
+    `sengu glibc status --json`; "Set up now" runs `sengu glibc create`
+    with progress; "Reset…" confirms, runs `sengu glibc reset`, and shows its
     "in use, close those programs" refusal as a message, not an error dialog.
 
 - [ ] **Step 1:** Tests: the switch round trip (file written, read back, a
-  missing file reads as on), the status states from a fake `isotope` (absent,
+  missing file reads as on), the status states from a fake `sengu` (absent,
   ready, error), "Set up now" and "Reset" call the right commands, live shows
   the not-available text, and screenshot goldens for the page's states (other
   pages' goldens unchanged).
 - [ ] **Step 2:** They fail.
 - [ ] **Step 3:** Implement, following the existing pages' style.
-- [ ] **Step 4:** `go test` for `cmd/isotope-system` and `cmd/isotope` with
+- [ ] **Step 4:** `go test` for `cmd/sengu-system` and `cmd/sengu` with
   their tags, vet, gofmt, the coverage and stage-copy checks.
 - [ ] **Step 5:** Commit `feat(system): a Compatibility page with the glibc setting`.

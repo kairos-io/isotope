@@ -1,0 +1,27 @@
+[Unit]
+Description=Sengu update service
+Documentation=https://github.com/kairos-io/sengu
+# A stop during an upgrade would kill kairos-agent mid-write through the
+# cgroup. The service exits by itself when idle; shutdown still stops it, and
+# the daemon holds a logind inhibitor while it writes.
+RefuseManualStop=yes
+
+# Started by D-Bus activation (io.kairos.SenguUpdate1.service), so there is no
+# [Install] section. It exits on its own after some idle minutes with no job.
+[Service]
+Type=dbus
+BusName=io.kairos.SenguUpdate1
+ExecStart=/usr/bin/sengu-update daemon
+# On SIGTERM the daemon cancels a backup or an export and waits up to 60 s
+# for the job to remove its work files; give it longer than that.
+TimeoutStopSec=90s
+# /var/lib/sengu-update holds the pin, and where each system extension came
+# from (extensions/). The extensions themselves are kairos-agent's, in
+# /var/lib/kairos/extensions.
+StateDirectory=sengu-update
+# /run/sengu-update holds the reboot-pending marker. It must outlive the
+# idle exit: systemd removes a RuntimeDirectory when the unit stops, and a
+# restarted daemon without the marker would accept a second install over the
+# never-booted slot. /run is a tmpfs, so the reboot still clears it.
+RuntimeDirectory=sengu-update
+RuntimeDirectoryPreserve=yes

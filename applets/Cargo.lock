@@ -2700,7 +2700,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "isotope-mark"
+name = "sengu-mark"
 version = "0.1.0"
 dependencies = [
  "libcosmic",
@@ -2711,7 +2711,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "isotope-quick"
+name = "sengu-quick"
 version = "0.1.0"
 dependencies = [
  "cosmic-notifications-config",

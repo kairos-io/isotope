@@ -20,8 +20,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	appauth "github.com/kairos-io/isotope/internal/agent/auth"
-	"github.com/kairos-io/isotope/internal/agent/rpc"
+	appauth "github.com/kairos-io/sengu/internal/agent/auth"
+	"github.com/kairos-io/sengu/internal/agent/rpc"
 )
 
 // ---------------------------------------------------------------------------
@@ -162,7 +162,7 @@ func selfSignedTLS(t *testing.T) (*tls.Config, *x509.CertPool) {
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "isotope-agent-test"},
+		Subject:      pkix.Name{CommonName: "sengu-agent-test"},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(time.Hour),
 		DNSNames:     []string{"localhost"},

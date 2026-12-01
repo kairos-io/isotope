@@ -182,7 +182,7 @@ was sway only.) The job needs `build`, runs only when the repository variable
 2. `make DESKTOP=<flavor> GPU=full FIRMWARE=true UKI_FROM=$IMAGE_REPO:<flavor>-<tag> uki-iso`
    (no desktop rebuild: only the kairos stage, ~1 min);
 3. an SBOM and a build manifest with `trusted_boot: true`;
-4. `build-uki -t container`, wrapped with the `io.kairos.isotope.*` (and
+4. `build-uki -t container`, wrapped with the `io.kairos.sengu.*` (and
    legacy `io.kairos.hadron-desktop.*`) labels plus `trusted-boot=true`,
    pushed and cosign-signed as `<flavor>-uki-<tag>`;
 5. reports the largest UKI's size in the job summary;

@@ -8,7 +8,7 @@ import (
 )
 
 func TestInstallCommandDefault(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_CMD", "")
+	t.Setenv("SENGU_INSTALL_CMD", "")
 	cmd := installCommand("")
 	got := strings.Join(cmd.Args, " ")
 	if got != "/usr/bin/kairos-agent install" {
@@ -19,19 +19,19 @@ func TestInstallCommandDefault(t *testing.T) {
 // An encrypted install must not end in kairos-agent's "press enter" prompt,
 // which `install` shows when the config says reboot: false.
 func TestInstallCommandForEncryptedInstall(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_CMD", "")
-	got := strings.Join(installCommand("/oem/99_isotope-user.yaml").Args, " ")
-	if got != "/usr/bin/kairos-agent manual-install --use-default-dirs /oem/99_isotope-user.yaml" {
+	t.Setenv("SENGU_INSTALL_CMD", "")
+	got := strings.Join(installCommand("/oem/99_sengu-user.yaml").Args, " ")
+	if got != "/usr/bin/kairos-agent manual-install --use-default-dirs /oem/99_sengu-user.yaml" {
 		t.Errorf("command = %q", got)
 	}
-	t.Setenv("ISOTOPE_INSTALL_CMD", "/bin/true --fake")
+	t.Setenv("SENGU_INSTALL_CMD", "/bin/true --fake")
 	if got := strings.Join(installCommand("/oem/x.yaml").Args, " "); !strings.Contains(got, "/bin/true --fake") {
-		t.Errorf("the ISOTOPE_INSTALL_CMD seam lost to the encrypted install: %q", got)
+		t.Errorf("the SENGU_INSTALL_CMD seam lost to the encrypted install: %q", got)
 	}
 }
 
 func TestInstallCommandHonoursOverride(t *testing.T) {
-	t.Setenv("ISOTOPE_INSTALL_CMD", "/bin/true --fake")
+	t.Setenv("SENGU_INSTALL_CMD", "/bin/true --fake")
 	cmd := installCommand("")
 	got := strings.Join(cmd.Args, " ")
 	if !strings.Contains(got, "/bin/true --fake") {
@@ -90,11 +90,11 @@ func TestStreamLinesSendsNoDoneEventAtCleanEOF(t *testing.T) {
 	}
 }
 
-// runInstall runs a fake install through ISOTOPE_INSTALL_CMD and returns
+// runInstall runs a fake install through SENGU_INSTALL_CMD and returns
 // what it reported.
 func runInstall(t *testing.T, script string, post PostInstall) []Event {
 	t.Helper()
-	t.Setenv("ISOTOPE_INSTALL_CMD", script)
+	t.Setenv("SENGU_INSTALL_CMD", script)
 	in, err := NewInstall("", post)
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func kinds(events []Event, k EventKind) []Event {
 func TestInstallRunReportsLinesStepsAndTheEnd(t *testing.T) {
 	var logged bool
 	events := runInstall(t, "echo 'Partitioning device /dev/vda'; echo noise; echo 'Running stage: before-install' >&2",
-		func(log func(string)) error { logged = true; log("isotope: checking the disk passphrase"); return nil })
+		func(log func(string)) error { logged = true; log("sengu: checking the disk passphrase"); return nil })
 	if !logged {
 		t.Fatal("post did not run after a successful install")
 	}

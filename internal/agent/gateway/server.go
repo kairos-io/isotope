@@ -1,4 +1,4 @@
-// Package gateway implements isotope-agent's public front door: a stateless
+// Package gateway implements sengu-agent's public front door: a stateless
 // HTTPS MCP endpoint that authenticates every /mcp request, routes each tool
 // call to the correct broker over the internal Unix-socket RPC, and exposes
 // fully redacted health and readiness endpoints.
@@ -42,10 +42,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
-	appauth "github.com/kairos-io/isotope/internal/agent/auth"
-	"github.com/kairos-io/isotope/internal/agent/control"
-	"github.com/kairos-io/isotope/internal/agent/rpc"
+	"github.com/kairos-io/sengu/internal/agent/api"
+	appauth "github.com/kairos-io/sengu/internal/agent/auth"
+	"github.com/kairos-io/sengu/internal/agent/control"
+	"github.com/kairos-io/sengu/internal/agent/rpc"
 )
 
 // Defaults for the gateway's operational bounds and behavior.
@@ -255,7 +255,7 @@ func (g *Gateway) Handler() http.Handler { return g.handler }
 // ---------------------------------------------------------------------------
 
 func (g *Gateway) buildHandler() http.Handler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "isotope-agent", Version: g.version}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "sengu-agent", Version: g.version}, nil)
 	g.registerTools(server)
 
 	streamable := mcp.NewStreamableHTTPHandler(

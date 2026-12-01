@@ -1,4 +1,4 @@
-/* Isotope's website. The colours are the palette's [night] roles, written
+/* Sengu's website. The colours are the palette's [night] roles, written
    above this file by build.py; the fonts are the GUI tools' own. */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -167,10 +167,10 @@ kbd {
 }
 .stack-name { font-size: 1.3rem; }
 .stack-job { font-size: 0.95rem; color: var(--dim); }
-/* Isotope sits on top, lifted like the sixth side of its mark. */
-.stack-layer--isotope { border-color: var(--brand-deep); transform: translate(14px, -4px); }
-.stack-layer--isotope .stack-name { color: var(--brand); }
-.stack-layer--isotope .stack-job { color: var(--subtext); }
+/* Sengu sits on top, lifted like the sixth side of its mark. */
+.stack-layer--sengu { border-color: var(--brand-deep); transform: translate(14px, -4px); }
+.stack-layer--sengu .stack-name { color: var(--brand); }
+.stack-layer--sengu .stack-job { color: var(--subtext); }
 
 /* Updates */
 .ab { list-style: none; margin: 3rem 0 2.5rem; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; counter-reset: ab; }
@@ -344,7 +344,7 @@ kbd {
   .what-grid, .server-grid, .show, .more, .foot-grid { grid-template-columns: 1fr; }
   .show--flip .show-text { order: 0; }
   .stack-layer { grid-template-columns: 1fr; gap: 2px; }
-  .stack-layer--isotope { transform: translate(8px, -3px); }
+  .stack-layer--sengu { transform: translate(8px, -3px); }
   .picker { grid-template-columns: 1fr; }
   .matrix-head { display: none; }
   .dl-row { grid-template-columns: 1fr; gap: 10px; }

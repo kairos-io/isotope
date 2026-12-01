@@ -1,4 +1,4 @@
-"""Shared rendering helpers for the Isotope element wallpapers.
+"""Shared rendering helpers for the Sengu element wallpapers.
 
 Everything is drawn with numpy shaders in linear light, then graded,
 grained, dithered and written as 8-bit sRGB PNG. No external images.

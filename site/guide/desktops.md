@@ -1,6 +1,6 @@
-# Desktops, the Isotope menu and keys
+# Desktops, the Sengu menu and keys
 
-Isotope has four desktops. Each desktop has the same Isotope features on the same keys. The desktops are different in how they arrange your windows.
+Sengu has four desktops. Each desktop has the same Sengu features on the same keys. The desktops are different in how they arrange your windows.
 
 | Desktop | How it works |
 |---|---|
@@ -11,33 +11,33 @@ Isotope has four desktops. Each desktop has the same Isotope features on the sam
 
 To change to another desktop, see [Desktop and image](desktop-and-image.md).
 
-## The Isotope menu
+## The Sengu menu
 
-Press [[Super+Escape]] to open the Isotope menu. Super is the key with the Windows logo. On COSMIC, you can also click the Isotope mark at the left of the top panel.
+Press [[Super+Escape]] to open the Sengu menu. Super is the key with the Windows logo. On COSMIC, you can also click the Sengu mark at the left of the top panel.
 
 Type a part of the name of an entry to find it. Press Enter to open it.
 
 | Entry | What it opens |
 |---|---|
 | **Apps** | The list of your apps. |
-| **Install apps** | The [Apps](apps.md) page of Isotope System. |
+| **Install apps** | The [Apps](apps.md) page of Sengu System. |
 | **Wi-Fi** | The Wi-Fi networks. |
-| **Bluetooth** | The [Bluetooth](bluetooth.md) page of Isotope System. On niri, the Bluetooth panel of the control center. |
+| **Bluetooth** | The [Bluetooth](bluetooth.md) page of Sengu System. On niri, the Bluetooth panel of the control center. |
 | **Audio** | The sound output and volume. |
 | **Capture** | A screenshot of the whole screen, or of an area or a window. |
 | **Emoji** | The emoji picker. It copies the emoji that you choose. |
 | **Night light** | A warmer screen in the evening. Not on COSMIC. |
 | **Clipboard** | The clipboard history. |
-| **System** | [Isotope System](isotope-system.md). |
-| **Update** | The [Updates](updates.md) page of Isotope System. |
-| **Extensions** | The [Extensions](extensions.md) page of Isotope System. |
-| **Backup** | The [Backup](backup.md) page of Isotope System. |
-| **Recovery key** | The [Security](security.md) page of Isotope System. Only on an encrypted disk. |
-| **Welcome** | [Isotope Welcome](first-login.md) again. |
+| **System** | [Sengu System](sengu-system.md). |
+| **Update** | The [Updates](updates.md) page of Sengu System. |
+| **Extensions** | The [Extensions](extensions.md) page of Sengu System. |
+| **Backup** | The [Backup](backup.md) page of Sengu System. |
+| **Recovery key** | The [Security](security.md) page of Sengu System. Only on an encrypted disk. |
+| **Welcome** | [Sengu Welcome](first-login.md) again. |
 | **Help** | The keyboard shortcut sheet and the link to this guide. |
 | **Power** | Lock, log out, suspend, restart and power off. |
 
-On the live desktop, the first entry is **Install Isotope**.
+On the live desktop, the first entry is **Install Sengu**.
 
 ## Keys on every desktop
 
@@ -45,7 +45,7 @@ These keys are the same on the four desktops.
 
 | Keys | What they do |
 |---|---|
-| [[Super+Escape]] | Open the Isotope menu. |
+| [[Super+Escape]] | Open the Sengu menu. |
 | [[Super+;]] | Open the emoji picker. |
 | [[Super+Ctrl+V]] | Open the clipboard history. |
 | [[Super+Alt+L]] | Lock the screen. |
@@ -86,12 +86,12 @@ COSMIC keeps most of its own keys.
 | [[Super+Shift+Escape]] | Log out. |
 | [[Print]] | Take a screenshot. |
 
-On COSMIC, the Isotope quick settings are at the right of the top panel. They hold Wi-Fi, Bluetooth, the keyboard layout and the dark style. They also hold do not disturb, the brightness, the volume and the power actions. Close a notification with a click.
+On COSMIC, the Sengu quick settings are at the right of the top panel. They hold Wi-Fi, Bluetooth, the keyboard layout and the dark style. They also hold do not disturb, the brightness, the volume and the power actions. Close a notification with a click.
 
 ## Find every key
 
-To see all the keys of your desktop, open the Isotope menu and choose **Help**. On Sway, i3 and niri, you can also press [[Super+F1]].
+To see all the keys of your desktop, open the Sengu menu and choose **Help**. On Sway, i3 and niri, you can also press [[Super+F1]].
 
 ## The update icon
 
-An Isotope icon in the panel tells you when a new release is ready. Its menu shows the state of the updates and opens Isotope System. The icon is not on the live desktop. See [Updates](updates.md).
+A Sengu icon in the panel tells you when a new release is ready. Its menu shows the state of the updates and opens Sengu System. The icon is not on the live desktop. See [Updates](updates.md).

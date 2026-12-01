@@ -5,7 +5,7 @@ name: Extensions
 # it into a sysext image with AuroraBoot. On main it pushes each one to
 # $IMAGE_REPO:sysext-<name>-<version>-amd64 and publishes the catalog,
 # extensions.json, to GitHub Pages (through pages.yml, which deploys it with
-# the website), where /etc/isotope/extensions.conf names it first. A pull
+# the website), where /etc/sengu/extensions.conf names it first. A pull
 # request builds and tests, and pushes nothing.
 
 on:
@@ -60,8 +60,8 @@ jobs:
   build:
     needs: discover
     if: needs.discover.outputs.names != '[]'
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     # screen-reader builds CPython, gettext, GLib, gobject-introspection,
     # PyGObject, eSpeak NG and speech-dispatcher with no cache, and fcitx5
     # its own Cairo, Pango, librsvg (Rust), X11 libraries, Boost.Iostreams
@@ -99,7 +99,7 @@ jobs:
         run: docker build --build-arg HADRON_VERSION --target test "extensions/$NAME"
 
       - name: Build
-        run: docker build --build-arg HADRON_VERSION --target default -t "isotope-extension-$NAME:build" "extensions/$NAME"
+        run: docker build --build-arg HADRON_VERSION --target default -t "sengu-extension-$NAME:build" "extensions/$NAME"
 
       - name: Make the sysext image
         run: |
@@ -108,7 +108,7 @@ jobs:
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v "$RUNNER_TEMP/sysext:/output" \
             "$AURORA_IMAGE" sysext --arch amd64 --output /output \
-            "$NAME" "isotope-extension-$NAME:build"
+            "$NAME" "sengu-extension-$NAME:build"
           test -s "$RUNNER_TEMP/sysext/$NAME.sysext.raw"
           ls -l "$RUNNER_TEMP/sysext"
 

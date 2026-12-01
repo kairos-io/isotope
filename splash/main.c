@@ -1,4 +1,4 @@
-/* isotope-splash — animated isotope boot splash, installed as
+/* sengu-splash — animated sengu boot splash, installed as
  * /usr/bin/kairos-splash so Kairos runs it in both halves of the boot.
  *
  * The brand direction "One light": the core of the mark is the only light on
@@ -17,7 +17,7 @@
  * no arguments in the initramfs, where it runs until SIGTERM at switch-root, and
  * with --duration=3s on the booted system, where getty or the display manager
  * waits for it. kairos.splash=0 on the kernel command line turns it off.
- * In the initramfs, D (or isotope.bootvine on the command line) hands the
+ * In the initramfs, D (or sengu.bootvine on the command line) hands the
  * screen to bootvine, which shows the boot's systemd jobs as they run.
  * C99, libc and Linux headers only.
  */
@@ -58,7 +58,7 @@
 #define MIN_ROWS     12
 #define GLITCH_SEC   1.10   /* logo resolves out of glitch over this window */
 
-/* The Isotope ramp, dim -> hot. The kernel VT/framebuffer is a 16-color VGA
+/* The Sengu ramp, dim -> hot. The kernel VT/framebuffer is a 16-color VGA
    console, so we use its palette indices, which the kernel command line sets
    from theme/palette.toml (tools/gen-theme.py, VT_ROLES): 4 and 12 = accent
    (lime), 8 = dim, 14 = glow (light lime), 15 = text, white-hot. */
@@ -71,7 +71,7 @@ static const uint8_t RAMP[8] = {4, 4, 8, 12, 12, 12, 14, 15};
 
 static char g_ver[64] = "";
 
-/* The isotope release, written by the Dockerfile into the branding
+/* The sengu release, written by the Dockerfile into the branding
    directory kairos-init's dracut module copies into the initramfs, so both
    halves of the boot show the same string. os-release (the Hadron base) is
    the fallback for an image built without it. */
@@ -152,7 +152,7 @@ static const char *BOOT[3] = {
 static uint32_t xs(uint32_t *s) { uint32_t x = *s; x ^= x<<13; x ^= x>>17; x ^= x<<5; *s = x?x:0xdeadbeef; return *s; }
 static double   xu(uint32_t *s) { return (xs(s) & 0xFFFFFF) / (double)0x1000000; }
 
-/* paint_logo: the ISOTOPE wordmark with a downward CRT scanline (crest = white-
+/* paint_logo: the SENGU wordmark with a downward CRT scanline (crest = white-
    hot, shoulders bright cyan) over a steady blue body, plus a glitch-in dissolve
    while gl>0 (random glyph corruption + 1-col jitter that thins out as gl->0). */
 static const char GLITCH_POOL[] = "#%&/\\|=+<>*!?";
@@ -206,7 +206,7 @@ static double now_sec(void) {
    it started in /run, which survives switch-root, and the booted half picks up
    the same timeline instead of replaying the glitch-in. CLOCK_MONOTONIC counts
    from boot, so the two processes agree on it. */
-#define TIMELINE "/run/isotope-splash.start"
+#define TIMELINE "/run/sengu-splash.start"
 static double timeline_start(void) {
     double now = now_sec(), t0 = 0;
     FILE *f = fopen(TIMELINE, "r");
@@ -575,8 +575,8 @@ typedef struct {
 /* While the initramfs splash answers systemd's password questions it says so
    in this file (its PID), and the console agent's gate waits for that PID
    instead of asking on the console too. See
-   rootfs/common/usr/lib/dracut/modules.d/51isotope-askpass/. */
-#define AGENT_PIDDIR  "/run/isotope-ask"
+   rootfs/common/usr/lib/dracut/modules.d/51sengu-askpass/. */
+#define AGENT_PIDDIR  "/run/sengu-ask"
 #define AGENT_PIDFILE AGENT_PIDDIR "/splash-agent"
 
 #define CHECKING_SEC 4.0   /* "Checking..." after Enter, until a retry comes */
@@ -623,16 +623,16 @@ static int kb_raw(void) {
 /* ------------------------------------------------------------------------ */
 /* bootvine (codeberg.org/wvhulle/bootvine): a live tree of the boot's systemd
    jobs, the units that failed and why, and the slowest ones, on tty12. In the
-   initramfs D hands the screen to it; isotope.bootvine on the kernel command
+   initramfs D hands the screen to it; sengu.bootvine on the kernel command
    line does so at once. bootvine.service is installed but not enabled (the
-   52isotope-bootvine dracut module, the Dockerfile `bootvine` stage), so it
+   52sengu-bootvine dracut module, the Dockerfile `bootvine` stage), so it
    runs only when the splash starts it. It survives switch-root by itself and
    follows the rest of the boot; the marker keeps the booted-system splash
    from drawing over it. It is also a password agent, and the console agent's
-   gate (51isotope-askpass) waits while it runs. */
+   gate (51sengu-askpass) waits while it runs. */
 #define BOOTVINE_BIN  "/usr/bin/bootvine"
 #define BOOTVINE_UNIT "bootvine.service"
-#define BOOTVINE_MARK "/run/isotope-bootvine"
+#define BOOTVINE_MARK "/run/sengu-bootvine"
 
 /* g_hotkey: D is offered and the hint is shown. g_want_bootvine: D was
    pressed. Both are declared above text_run. */
@@ -722,7 +722,7 @@ static void agent_unregister(void) {
     g_pr.on = 0;
 }
 
-/* 1 = always (--agent), 0 = never (--no-agent, isotope.splash.agent=0),
+/* 1 = always (--agent), 0 = never (--no-agent, sengu.splash.agent=0),
    -1 = only in the initramfs. */
 static int g_agent_mode = -1;
 
@@ -732,8 +732,8 @@ static int g_agent_mode = -1;
    console agent asks, so the 3-second splash there stays out of it unless
    --agent says otherwise. */
 static void agent_register(void) {
-    /* hadron.splash.agent=0 is the name from before the rename to Isotope. */
-    if (g_agent_mode == 0 || cmdline_has("isotope.splash.agent=0") ||
+    /* hadron.splash.agent=0 is the name from before the rename to Sengu. */
+    if (g_agent_mode == 0 || cmdline_has("sengu.splash.agent=0") ||
         cmdline_has("hadron.splash.agent=0")) return;
     if (g_agent_mode < 0 && access("/etc/initrd-release", F_OK)) return;
     if (!isatty(STDIN_FILENO)) return;
@@ -1538,8 +1538,8 @@ int main(int argc, char **argv) {
     /* bootvine has the screen (started in the initramfs, it is still
        following the boot): draw nothing over it. */
     if (!access(BOOTVINE_MARK, F_OK)) { notify_ready(); return 0; }
-    /* isotope.bootvine: bootvine from the start, no animation. */
-    if (cmdline_has("isotope.bootvine") && bootvine_installed() && bootvine_start() == 0) {
+    /* sengu.bootvine: bootvine from the start, no animation. */
+    if (cmdline_has("sengu.bootvine") && bootvine_installed() && bootvine_start() == 0) {
         notify_ready();
         return 0;
     }
@@ -1547,7 +1547,7 @@ int main(int argc, char **argv) {
 
     if (!isatty(STDOUT_FILENO)) {
         notify_ready();
-        if (g_ver[0]) printf("ISOTOPE %s\n", g_ver); else puts("ISOTOPE");
+        if (g_ver[0]) printf("SENGU %s\n", g_ver); else puts("SENGU");
         return 0;
     }
 

@@ -1,10 +1,10 @@
 // Package cosmictheme reads the theme COSMIC is running: the colours,
 // corner radii and dark or light mode that cosmic-settings computes and
 // cosmic-config stores, one RON file per key. It reads only the keys
-// Isotope's tools draw with, and only the RON they are written in.
+// Sengu's tools draw with, and only the RON they are written in.
 //
-// The layout is cosmic-theme's at the libcosmic rev Isotope builds
-// (tools/isotope-cosmic-theme): com.system76.CosmicTheme.Mode/v1/is_dark,
+// The layout is cosmic-theme's at the libcosmic rev Sengu builds
+// (tools/sengu-cosmic-theme): com.system76.CosmicTheme.Mode/v1/is_dark,
 // then com.system76.CosmicTheme.Dark/v2/<key> or .Light/v2/<key>. The user's
 // directory ($XDG_CONFIG_HOME/cosmic) holds what the user changed; the rest
 // comes from the system's (/usr/share/cosmic), key by key.
@@ -111,7 +111,7 @@ func first(dirs []string, read func(string) ([]byte, error), rel string, use fun
 	return false
 }
 
-// IsDark is COSMIC's mode: true unless is_dark says false. Isotope ships
+// IsDark is COSMIC's mode: true unless is_dark says false. Sengu ships
 // dark as the default, and so does COSMIC.
 func IsDark(dirs []string, read func(string) ([]byte, error)) bool {
 	dark := true

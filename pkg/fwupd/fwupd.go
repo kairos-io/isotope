@@ -1,8 +1,8 @@
 // Package fwupd talks to fwupd, the firmware update daemon, over its D-Bus
 // API on the system bus (org.freedesktop.fwupd at /). It is pure Go: the
-// tray (cmd/isotope) and Isotope System both use it, as the user. Reading
+// tray (cmd/sengu) and Sengu System both use it, as the user. Reading
 // the devices and their updates needs no polkit; Install does, and
-// 50-isotope-fwupd.rules lets only members of admin.
+// 50-sengu-fwupd.rules lets only members of admin.
 //
 // See docs/superpowers/specs/2026-11-24-firmware-updates-design.md.
 package fwupd
@@ -26,7 +26,7 @@ const (
 	Interface = "org.freedesktop.fwupd"
 )
 
-// Device flags (libfwupd/fwupd-device.rs) that Isotope reads.
+// Device flags (libfwupd/fwupd-device.rs) that Sengu reads.
 const (
 	FlagInternal      uint64 = 1 << 0
 	FlagUpdatable     uint64 = 1 << 1

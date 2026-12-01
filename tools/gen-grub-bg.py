@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Generate the pictures of the Isotope GRUB theme.
+"""Generate the pictures of the Sengu GRUB theme.
 
     python3 tools/gen-grub-bg.py OUTDIR [SPLASH]
 
-writes into OUTDIR (rootfs/common/etc/kairos/branding/isotope-theme in the repo):
+writes into OUTDIR (rootfs/common/etc/kairos/branding/sengu-theme in the repo):
 
 - background.tga: the "One light" scene asleep, a dark shell lit only on its
-  inner edge by the core. The boot splash draws it (`isotope-splash --grub`;
-  SPLASH defaults to splash/isotope-splash, built with `make -C splash`), so
+  inner edge by the core. The boot splash draws it (`sengu-splash --grub`;
+  SPLASH defaults to splash/sengu-splash, built with `make -C splash`), so
   GRUB and the splash show the same light. 1920x1080; theme.txt scales it to
   the screen's height and anchors it left.
-- wordmark.tga: the isotope wordmark with alpha, the splash's own 1080p mask
+- wordmark.tga: the sengu wordmark with alpha, the splash's own 1080p mask
   from splash/masks.h. It is a separate image so theme.txt places it in
   percent, over the menu column, on any screen size.
 - progress_bar_c.tga, progress_highlight_c.tga: the countdown line, overlay
@@ -25,7 +25,7 @@ which makes gfxmenu discard the whole theme; tga.mod decodes cleanly. Colours
 from theme/palette.toml (brand roles). Stdlib only. Regenerate after a palette
 or splash change with:
 
-    make -C splash && python3 tools/gen-grub-bg.py rootfs/common/etc/kairos/branding/isotope-theme
+    make -C splash && python3 tools/gen-grub-bg.py rootfs/common/etc/kairos/branding/sengu-theme
 """
 import math
 import os
@@ -108,7 +108,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     outdir = Path(sys.argv[1])
-    splash = sys.argv[2] if len(sys.argv) > 2 else str(ROOT / "splash" / "isotope-splash")
+    splash = sys.argv[2] if len(sys.argv) > 2 else str(ROOT / "splash" / "sengu-splash")
     with open(ROOT / "theme" / "palette.toml", "rb") as f:
         night = tomllib.load(f)["night"]
     background(outdir / "background.tga", splash)

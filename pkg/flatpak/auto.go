@@ -11,24 +11,24 @@ import (
 
 // Automatic updates of the user's apps: the setting, the review of what an
 // update would add, and the record of the last automatic run. The run
-// itself is `isotope apps update --auto` (cmd/isotope/apps.go), from the
-// isotope-app-updates.timer user unit.
+// itself is `sengu apps update --auto` (cmd/sengu/apps.go), from the
+// sengu-app-updates.timer user unit.
 
-// configDir is $XDG_CONFIG_HOME/isotope; stateDir $XDG_STATE_HOME/isotope.
+// configDir is $XDG_CONFIG_HOME/sengu; stateDir $XDG_STATE_HOME/sengu.
 func configDir() string {
 	if d := os.Getenv("XDG_CONFIG_HOME"); d != "" {
-		return filepath.Join(d, "isotope")
+		return filepath.Join(d, "sengu")
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".config", "isotope")
+	return filepath.Join(home, ".config", "sengu")
 }
 
 func stateDir() string {
 	if d := os.Getenv("XDG_STATE_HOME"); d != "" {
-		return filepath.Join(d, "isotope")
+		return filepath.Join(d, "sengu")
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "state", "isotope")
+	return filepath.Join(home, ".local", "state", "sengu")
 }
 
 // SettingFile is the user's setting, "auto=on" or "auto=off".

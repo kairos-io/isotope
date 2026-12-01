@@ -1,4 +1,4 @@
-// Package guikit is the shared look of Isotope's graphical tools, built on
+// Package guikit is the shared look of Sengu's graphical tools, built on
 // Gio: the night palette, the embedded fonts and text styles, the widgets
 // (buttons, fields, cards, panels, warnings, links, pick lists) and the
 // window frame (the desktop background, the sidebar with the step list, the

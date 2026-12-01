@@ -1,14 +1,14 @@
-# i3 config for Isotope, in the Isotope palette, matching the Sway variant.
+# i3 config for Sengu, in the Sengu palette, matching the Sway variant.
 
 set $mod   Mod4
 set $term  st
-set $menu  isotope-apps
+set $menu  sengu-apps
 set $left  h
 set $down  j
 set $up    k
 set $right l
 
-# Isotope palette. Generated from theme/palette.toml by tools/gen-theme.py:
+# Sengu palette. Generated from theme/palette.toml by tools/gen-theme.py:
 # edit the palette, not these values. Inactive titles and workspace labels use
 # $dim, not the darker decoration grey, so they stay readable.
 set $bg      #141411
@@ -40,25 +40,25 @@ client.background       $bg
 
 # Shared desktop services. User systemd also socket-activates the audio stack;
 # these commands are harmless when it is already running.
-# The Isotope wallpaper, scaled to fill each monitor, on the base colour (which
+# The Sengu wallpaper, scaled to fill each monitor, on the base colour (which
 # also shows if the image is missing). exec_always repaints it when i3 restarts,
 # e.g. after a monitor is plugged in.
-exec_always --no-startup-id isotope-xroot '#141411' /usr/share/backgrounds/isotope/isotope-desktop-night.png
+exec_always --no-startup-id sengu-xroot '#141411' /usr/share/backgrounds/sengu/sengu-desktop-night.png
 exec --no-startup-id /usr/bin/pipewire
 exec --no-startup-id /usr/bin/wireplumber
 exec --no-startup-id dunst
 exec --no-startup-id $term
-# Isotope Welcome, the first-login flow (once per user: it exits at once
+# Sengu Welcome, the first-login flow (once per user: it exits at once
 # when the user went through it or skipped it). It uses the session bus
 # start-desktop opened. The update icon starts from config.d/30-update-tray.conf.
 # The agent image deletes this line.
-exec --no-startup-id isotope-welcome --login
+exec --no-startup-id sengu-welcome --login
 # Night light (xsct), if the user turned it on in an earlier session.
-exec --no-startup-id isotope-night-light restore
+exec --no-startup-id sengu-night-light restore
 # One notification when the screen is drawn in software (no Mesa driver for
-# the GPU; /usr/libexec/isotope-gpu-env). Nothing otherwise. The agent image
+# the GPU; /usr/libexec/sengu-gpu-env). Nothing otherwise. The agent image
 # deletes this line.
-exec --no-startup-id isotope-gpu-notice
+exec --no-startup-id sengu-gpu-notice
 
 # help-row: Windows | Super + drag | Move a floating window with the mouse
 floating_modifier $mod
@@ -75,21 +75,21 @@ bindsym $mod+Shift+d       exec --no-startup-id dmenu_run -i -l 12 -p "Run" -fn 
 bindsym $mod+Shift+q       kill
 bindsym $mod+Shift+c       reload
 # help: Power menu: log out, suspend, reboot, power off
-bindsym $mod+Shift+e       exec --no-startup-id isotope-power-menu
+bindsym $mod+Shift+e       exec --no-startup-id sengu-power-menu
 # help-section: Basics
 # help: This help
-bindsym $mod+F1            exec --no-startup-id st -c IsotopeFloat -t "Keyboard shortcuts" -e isotope-help
-# The Isotope menu: apps, Wi-Fi, Bluetooth, audio, capture, update, help, power.
-# help: Isotope menu: apps, Wi-Fi, Bluetooth, updates, power
-bindsym $mod+Escape        exec --no-startup-id isotope-menu
+bindsym $mod+F1            exec --no-startup-id st -c SenguFloat -t "Keyboard shortcuts" -e sengu-help
+# The Sengu menu: apps, Wi-Fi, Bluetooth, audio, capture, update, help, power.
+# help: Sengu menu: apps, Wi-Fi, Bluetooth, updates, power
+bindsym $mod+Escape        exec --no-startup-id sengu-menu
 # Night light on and off: a warmer screen from 20:00 to 07:00.
 # help-section: System
 # help: Night light on and off
-bindsym $mod+Mod1+n        exec --no-startup-id isotope-night-light toggle
+bindsym $mod+Mod1+n        exec --no-startup-id sengu-night-light toggle
 # The emoji picker: copies the chosen emoji to the clipboard.
 # help-section: Basics
 # help: Emoji picker: copies the chosen emoji
-bindsym $mod+semicolon     exec --no-startup-id isotope-emoji
+bindsym $mod+semicolon     exec --no-startup-id sengu-emoji
 
 # Screen lock. i3lock checks the password through /etc/pam.d/i3lock. xss-lock
 # runs the same command on idle and before suspend, from
@@ -97,15 +97,15 @@ bindsym $mod+semicolon     exec --no-startup-id isotope-emoji
 set $lock i3lock --nofork --ignore-empty-password --show-failed-attempts --color=141411
 # help-section: System
 # help: Lock the screen
-bindsym $mod+Mod1+l        exec --no-startup-id isotope-not-live $lock
+bindsym $mod+Mod1+l        exec --no-startup-id sengu-not-live $lock
 
 # Screenshots (shotgun + hacksaw + xclip): to the clipboard, like Sway, and to
 # ~/Pictures/Screenshots, like niri.
 # help-section: System
 # help: Screenshot to the clipboard and ~/Pictures
-bindsym Print              exec --no-startup-id isotope-screenshot
+bindsym Print              exec --no-startup-id sengu-screenshot
 # help: Screenshot of an area or a window
-bindsym $mod+Print         exec --no-startup-id isotope-screenshot area
+bindsym $mod+Print         exec --no-startup-id sengu-screenshot area
 
 # help-section: Windows
 # help+: Move focus
@@ -196,49 +196,49 @@ bindsym $mod+r mode "resize"
 
 # Hardware keys: volume (wpctl), screen brightness (logind) and playback
 # (MPRIS), with the new level in a dunst pop-up.
-bindsym XF86AudioRaiseVolume  exec --no-startup-id isotope-media-key volume-up
-bindsym XF86AudioLowerVolume  exec --no-startup-id isotope-media-key volume-down
-bindsym XF86AudioMute         exec --no-startup-id isotope-media-key mute
-bindsym XF86AudioMicMute      exec --no-startup-id isotope-media-key mic-mute
-bindsym XF86MonBrightnessUp   exec --no-startup-id isotope-media-key brightness-up
-bindsym XF86MonBrightnessDown exec --no-startup-id isotope-media-key brightness-down
-bindsym XF86AudioPlay         exec --no-startup-id isotope-media-key play-pause
-bindsym XF86AudioPause        exec --no-startup-id isotope-media-key play-pause
-bindsym XF86AudioNext         exec --no-startup-id isotope-media-key next
-bindsym XF86AudioPrev         exec --no-startup-id isotope-media-key previous
-bindsym XF86AudioStop         exec --no-startup-id isotope-media-key stop
+bindsym XF86AudioRaiseVolume  exec --no-startup-id sengu-media-key volume-up
+bindsym XF86AudioLowerVolume  exec --no-startup-id sengu-media-key volume-down
+bindsym XF86AudioMute         exec --no-startup-id sengu-media-key mute
+bindsym XF86AudioMicMute      exec --no-startup-id sengu-media-key mic-mute
+bindsym XF86MonBrightnessUp   exec --no-startup-id sengu-media-key brightness-up
+bindsym XF86MonBrightnessDown exec --no-startup-id sengu-media-key brightness-down
+bindsym XF86AudioPlay         exec --no-startup-id sengu-media-key play-pause
+bindsym XF86AudioPause        exec --no-startup-id sengu-media-key play-pause
+bindsym XF86AudioNext         exec --no-startup-id sengu-media-key next
+bindsym XF86AudioPrev         exec --no-startup-id sengu-media-key previous
+bindsym XF86AudioStop         exec --no-startup-id sengu-media-key stop
 
 # Wi-Fi, audio output and Bluetooth menus (dmenu).
 # help-section: System
 # help: Wi-Fi
-bindsym $mod+n       exec --no-startup-id isotope-wifi-menu
+bindsym $mod+n       exec --no-startup-id sengu-wifi-menu
 # help: Audio output
-bindsym $mod+Shift+a exec --no-startup-id isotope-audio-menu
+bindsym $mod+Shift+a exec --no-startup-id sengu-audio-menu
 # help: Bluetooth
-bindsym $mod+Shift+b exec --no-startup-id isotope-bluetooth-menu
+bindsym $mod+Shift+b exec --no-startup-id sengu-bluetooth-menu
 # Notifications (dunst): close the newest, close all, show the last closed,
 # do not disturb on/off.
 # help-section: Notifications
 # help: Close the newest notification
-bindsym $mod+BackSpace       exec --no-startup-id isotope-notify-key dismiss
+bindsym $mod+BackSpace       exec --no-startup-id sengu-notify-key dismiss
 # help: Close all notifications
-bindsym $mod+Shift+BackSpace exec --no-startup-id isotope-notify-key dismiss-all
+bindsym $mod+Shift+BackSpace exec --no-startup-id sengu-notify-key dismiss-all
 # help: Show the last closed notification
-bindsym $mod+Ctrl+BackSpace  exec --no-startup-id isotope-notify-key restore
+bindsym $mod+Ctrl+BackSpace  exec --no-startup-id sengu-notify-key restore
 # help: Do not disturb on/off
-bindsym $mod+Mod1+BackSpace  exec --no-startup-id isotope-notify-key dnd
-for_window [class="IsotopeFloat"] floating enable, resize set 820 520, move position center
-for_window [class="IsotopeFloat" title="Keyboard shortcuts"] resize set 900 720, move position center
-# Isotope Welcome is a dialog-sized window, not a tile.
-for_window [class="isotope-welcome"] floating enable
-# So is Isotope System.
-for_window [class="isotope-system"] floating enable
+bindsym $mod+Mod1+BackSpace  exec --no-startup-id sengu-notify-key dnd
+for_window [class="SenguFloat"] floating enable, resize set 820 520, move position center
+for_window [class="SenguFloat" title="Keyboard shortcuts"] resize set 900 720, move position center
+# Sengu Welcome is a dialog-sized window, not a tile.
+for_window [class="sengu-welcome"] floating enable
+# So is Sengu System.
+for_window [class="sengu-system"] floating enable
 # And the installer, when the live session runs it as a window.
-for_window [class="isotope-install"] floating enable
+for_window [class="sengu-install"] floating enable
 
 bar {
     position top
-    status_command /usr/bin/isotope-status
+    status_command /usr/bin/sengu-status
     tray_output primary
     # 4 px around and between the tray icons (the default is 2): the icons
     # are the bar height less 8 px, close to waybar's 18 px icons, and do not

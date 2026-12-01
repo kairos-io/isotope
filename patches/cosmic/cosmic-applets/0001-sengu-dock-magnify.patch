@@ -1,0 +1,1154 @@
+From 9646e63c01b8c40f8b3fc29e03b324cae324ce2c Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Tue, 1 Dec 2026 01:07:15 +0000
+Subject: [PATCH] Sengu: magnify the dock's icons
+
+What: with `magnify` on in the cosmic-config context
+io.kairos.Sengu.Effects (version 1, watched live, `magnify_size`
+1.0 to 2.0, default 1.6), the app list draws each icon at
+base x (1 + (magnify_size - 1) x exp(-d^2 / 2)) while the pointer is over
+it, d the distance from the pointer to the icon's centre in icons
+(centre to centre, sigma 1). The scales ease toward their targets in
+about 100 ms (time constant 33 ms, frames only while they move), so
+nothing jumps when the pointer enters or leaves. An icon keeps its slot
+(the bar and the row do not grow): it is drawn larger, growing away
+from the screen edge and centred on its slot, moved inward at the ends
+of the list so it is not cut off. Each element of the list gets a strip
+one icon thick on that side (the room the icons grow into; tooltips
+open beyond it), and the desktop entry says X-SenguOverflow=true so
+cosmic-panel keeps the strip out of the bar and the exclusive zone (see
+Sengu's cosmic-panel patch). The strip's thickness is the panel's,
+from SENGU_OVERFLOW_SIZE (the icon size when it is missing). With `magnify` off the app list is
+upstream's: no strip, no pointer tracking, no extra widgets.
+
+Why: Sengu's dock magnification, set in Sengu System. The curve,
+the easing and the settings are in cosmic-app-list/src/magnify.rs, with
+tests.
+
+Made against cosmic-applets epoch-1.11.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ .../data/com.system76.CosmicAppList.desktop   |   1 +
+ cosmic-app-list/src/app.rs                    | 397 ++++++++++----
+ cosmic-app-list/src/lib.rs                    |   1 +
+ cosmic-app-list/src/magnify.rs                | 502 ++++++++++++++++++
+ 4 files changed, 804 insertions(+), 97 deletions(-)
+ create mode 100644 cosmic-app-list/src/magnify.rs
+
+diff --git a/cosmic-app-list/data/com.system76.CosmicAppList.desktop b/cosmic-app-list/data/com.system76.CosmicAppList.desktop
+index 3fe47d4..23fdc5c 100644
+--- a/cosmic-app-list/data/com.system76.CosmicAppList.desktop
++++ b/cosmic-app-list/data/com.system76.CosmicAppList.desktop
+@@ -14,3 +14,4 @@ X-MinimizeApplet=5
+ X-OverflowPriority=100
+ X-OverflowMinSize=4
+ X-HostWaylandDisplay=true
++X-SenguOverflow=true
+diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
+index 08bda82..db8a3c3 100755
+--- a/cosmic-app-list/src/app.rs
++++ b/cosmic-app-list/src/app.rs
+@@ -56,11 +56,18 @@ use cosmic::{
+     desktop::fde::{self, DesktopEntry, get_languages_from_env, unicase::Ascii},
+     widget::DndSource,
+ };
++use crate::magnify::{self, EffectsConfig, Magnified, Magnifier};
+ use cosmic_app_list_config::{APP_ID, AppListConfig};
+ use cosmic_protocols::toplevel_info::v1::client::zcosmic_toplevel_handle_v1::State;
+ use futures::future::pending;
+ use rustc_hash::FxHashMap;
+-use std::{borrow::Cow, path::PathBuf, rc::Rc, str::FromStr, time::Duration};
++use std::{
++    borrow::Cow,
++    path::PathBuf,
++    rc::Rc,
++    str::FromStr,
++    time::{Duration, Instant},
++};
+ use switcheroo_control::Gpu;
+ use tokio::time::sleep;
+ use url::Url;
+@@ -189,6 +196,8 @@ impl DockItem {
+         dot_border_radius: [f32; 4],
+         window_id: window::Id,
+         filter: Option<&dyn Fn(&ToplevelInfo) -> bool>,
++        // Sengu: (scale, shift along the dock) while magnification is on
++        magnify: Option<(f32, f32)>,
+     ) -> Element<'_, Message> {
+         let Self {
+             toplevels,
+@@ -217,6 +226,22 @@ impl DockItem {
+         .width(app_icon.icon_size.into())
+         .height(app_icon.icon_size.into());
+ 
++        // Sengu: a magnified icon keeps its slot and grows past it
++        let shown_icon: Element<'_, Message> = match magnify {
++            None => cosmic_icon.clone().into(),
++            Some((scale, shift)) => Magnified::new(
++                cosmic_icon
++                    .clone()
++                    .width(Length::Fill)
++                    .height(Length::Fill),
++                app_icon.icon_size as f32,
++                scale,
++                shift,
++                applet.anchor,
++            )
++            .into(),
++        };
++
+         let indicator = {
+             let container = if toplevel_count <= 1 {
+                 vertical_space().height(Length::Fixed(0.0))
+@@ -255,12 +280,12 @@ impl DockItem {
+             PanelAnchor::Left => row([
+                 indicator.into(),
+                 horizontal_space().width(Length::Fixed(1.0)).into(),
+-                cosmic_icon.clone().into(),
++                shown_icon,
+             ])
+             .align_y(Alignment::Center)
+             .into(),
+             PanelAnchor::Right => row([
+-                cosmic_icon.clone().into(),
++                shown_icon,
+                 horizontal_space().width(Length::Fixed(1.0)).into(),
+                 indicator.into(),
+             ])
+@@ -269,12 +294,12 @@ impl DockItem {
+             PanelAnchor::Top => column([
+                 indicator.into(),
+                 vertical_space().height(Length::Fixed(1.0)).into(),
+-                cosmic_icon.clone().into(),
++                shown_icon,
+             ])
+             .align_x(Alignment::Center)
+             .into(),
+             PanelAnchor::Bottom => column([
+-                cosmic_icon.clone().into(),
++                shown_icon,
+                 vertical_space().height(Length::Fixed(1.0)).into(),
+                 indicator.into(),
+             ])
+@@ -377,6 +402,10 @@ struct CosmicAppList {
+     locales: Vec<String>,
+     overflow_favorites_popup: Option<window::Id>,
+     overflow_active_popup: Option<window::Id>,
++    // Sengu: dock icon magnification
++    magnifier: Magnifier<DockItemId>,
++    // Sengu: the thickness of the magnification strip, from cosmic-panel
++    strip_size: f32,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq)]
+@@ -418,6 +447,11 @@ enum Message {
+     OpenFavorites,
+     OpenActive,
+     Surface(surface::Action<Message>),
++    // Sengu: dock icon magnification
++    MagnifyConfig(EffectsConfig),
++    PointerMoved(window::Id, iced::Point),
++    PointerLeft(window::Id),
++    MagnifyTick(Instant),
+ }
+ 
+ fn index_in_list(
+@@ -687,6 +721,137 @@ impl CosmicAppList {
+             .collect();
+     }
+ 
++    /// Sengu: the favorites and the active items drawn in the main window, as
++    /// `view` picks them (the others are in the overflow popups), and the
++    /// number of active items on this output and workspace.
++    fn main_window_items(&self) -> (Vec<&DockItem>, Vec<&DockItem>, usize) {
++        let (favorite_popup_cutoff, active_popup_cutoff) = self.panel_overflow_lengths();
++        let mut favorite_to_remove = if let Some(cutoff) = favorite_popup_cutoff {
++            if cutoff < self.pinned_list.len() {
++                self.pinned_list.len() - cutoff + 1
++            } else {
++                0
++            }
++        } else {
++            0
++        };
++        let favorites: Vec<_> = self
++            .pinned_list
++            .iter()
++            .rev()
++            .filter(|f| {
++                if favorite_to_remove > 0 && f.toplevels.is_empty() {
++                    favorite_to_remove -= 1;
++                    false
++                } else {
++                    true
++                }
++            })
++            .collect();
++        let favorites: Vec<_> = favorites[favorite_to_remove..].iter().rev().copied().collect();
++
++        let filtered_active_list: Vec<_> = self
++            .active_list
++            .iter()
++            .filter(|dock_item| {
++                dock_item.toplevels.iter().any(|(toplevel_info, _)| {
++                    self.is_on_current_monitor_and_workspace(toplevel_info)
++                })
++            })
++            .collect();
++        let total = filtered_active_list.len();
++        let shown =
++            active_popup_cutoff.map_or(total, |n| if n < total { n.saturating_sub(1) } else { n });
++        let active = filtered_active_list[..shown].to_vec();
++        (favorites, active, total)
++    }
++
++    /// Sengu: the ids of the dock items drawn in the main window.
++    fn main_window_ids(&self) -> Vec<DockItemId> {
++        let (favorites, active, _) = self.main_window_items();
++        favorites.iter().chain(active.iter()).map(|i| DockItemId::Item(i.id)).collect()
++    }
++
++    /// Sengu: the dock items of the main window and their centres along
++    /// the dock, in window coordinates.
++    fn magnify_items(&self) -> Vec<(DockItemId, f32)> {
++        let horizontal = self.core.applet.is_horizontal();
++        let main = self.main_window_ids();
++        self.rectangles
++            .iter()
++            .filter(|(id, _)| main.contains(id))
++            .map(|(id, r)| {
++                (
++                    *id,
++                    if horizontal {
++                        r.center_x()
++                    } else {
++                        r.center_y()
++                    },
++                )
++            })
++            .collect()
++    }
++
++    /// Sengu: room for the magnified icons, one icon thick, on the side of
++    /// every element away from the screen edge (cosmic-panel keeps it out of
++    /// the bar). Zero while magnification is off.
++    fn strip(&self) -> Padding {
++        if !self.magnifier.enabled() {
++            return Padding::ZERO;
++        }
++        let strip = self.strip_size;
++        match self.core.applet.anchor {
++            PanelAnchor::Bottom => Padding::ZERO.top(strip),
++            PanelAnchor::Top => Padding::ZERO.bottom(strip),
++            PanelAnchor::Left => Padding::ZERO.right(strip),
++            PanelAnchor::Right => Padding::ZERO.left(strip),
++        }
++    }
++
++    /// Sengu: `element` with the magnification strip, see [`Self::strip`].
++    fn lift<'a>(&self, element: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
++        if self.magnifier.enabled() {
++            container(element).padding(self.strip()).into()
++        } else {
++            element.into()
++        }
++    }
++
++    /// Sengu: the distance between two icon centres.
++    fn magnify_unit(&self) -> f32 {
++        let applet = &self.core.applet;
++        (applet.suggested_size(false).0 + 2 * applet.suggested_padding(false).0) as f32
++            + applet.spacing as f32
++    }
++
++    /// Sengu: how to draw the icon of dock item `id`, or `None` (upstream)
++    /// while magnification is off.
++    fn magnification(&self, id: u32) -> Option<(f32, f32)> {
++        if !self.magnifier.enabled() {
++            return None;
++        }
++        let key = DockItemId::Item(id);
++        let scale = self.magnifier.scale(key);
++        let horizontal = self.core.applet.is_horizontal();
++        let shift = self.rectangles.get(&key).map_or(0.0, |r| {
++            let center = if horizontal {
++                r.center_x()
++            } else {
++                r.center_y()
++            };
++            let end = magnify::main_end(
++                self.rectangles.iter().map(|(id, r)| {
++                    (*id, if horizontal { r.x + r.width } else { r.y + r.height })
++                }),
++                &self.main_window_ids(),
++            );
++            let half = self.core.applet.suggested_size(false).0 as f32 * scale / 2.0;
++            magnify::edge_shift(center, half, 0.0, end)
++        });
++        Some((scale, shift))
++    }
++
+     /// Close any open popups.
+     fn close_popups(&mut self) -> Task<cosmic::Action<Message>> {
+         let mut commands = Vec::new();
+@@ -854,6 +1019,15 @@ impl cosmic::Application for CosmicAppList {
+             ..Default::default()
+         };
+ 
++        let effects = EffectsConfig::load();
++        app_list
++            .magnifier
++            .set_config(effects.magnify, effects.magnify_size);
++        app_list.strip_size = magnify::strip_size(
++            std::env::var(magnify::STRIP_ENV).ok().as_deref(),
++            app_list.core.applet.suggested_size(false).0,
++        );
++
+         app_list.update_desktop_entries();
+         app_list.update_pinned_list();
+ 
+@@ -1533,6 +1707,29 @@ impl cosmic::Application for CosmicAppList {
+             Message::IncrementSubscriptionCtr => {
+                 self.subscription_ctr += 1;
+             }
++            Message::MagnifyConfig(effects) => {
++                self.magnifier
++                    .set_config(effects.magnify, effects.magnify_size);
++            }
++            Message::PointerMoved(id, position) => {
++                if Some(id) == self.core.main_window_id() {
++                    self.magnifier.pointer_moved(if self.core.applet.is_horizontal() {
++                        position.x
++                    } else {
++                        position.y
++                    });
++                }
++            }
++            Message::PointerLeft(id) => {
++                if Some(id) == self.core.main_window_id() {
++                    self.magnifier.pointer_left();
++                }
++            }
++            Message::MagnifyTick(now) => {
++                let items = self.magnify_items();
++                let unit = self.magnify_unit();
++                self.magnifier.tick(now, &items, unit);
++            }
+             Message::ConfigUpdated(config) => {
+                 self.config = config;
+                 // drain to active list
+@@ -1752,31 +1949,10 @@ impl cosmic::Application for CosmicAppList {
+             }
+         };
+         let (favorite_popup_cutoff, active_popup_cutoff) = self.panel_overflow_lengths();
+-        let mut favorite_to_remove = if let Some(cutoff) = favorite_popup_cutoff {
+-            if cutoff < self.pinned_list.len() {
+-                self.pinned_list.len() - cutoff + 1
+-            } else {
+-                0
+-            }
+-        } else {
+-            0
+-        };
+-        let favorites: Vec<_> = self
+-            .pinned_list
+-            .iter()
+-            .rev()
+-            .filter(|f| {
+-                if favorite_to_remove > 0 && f.toplevels.is_empty() {
+-                    favorite_to_remove -= 1;
+-                    false
+-                } else {
+-                    true
+-                }
+-            })
+-            .collect();
+-        let mut favorites: Vec<_> = favorites[favorite_to_remove..]
++        // Sengu: the same pick that the magnification uses
++        let (main_favorites, main_active, active_total) = self.main_window_items();
++        let mut favorites: Vec<_> = main_favorites
+             .iter()
+-            .rev()
+             .map(|dock_item| {
+                 let filtered_is_focused = dock_item
+                     .toplevels
+@@ -1797,6 +1973,7 @@ impl cosmic::Application for CosmicAppList {
+                             dot_radius,
+                             self.core.main_window_id().unwrap(),
+                             Some(&|info| self.is_on_current_monitor_and_workspace(info)),
++                            self.magnification(dock_item.id),
+                         ),
+                         dock_item
+                             .desktop_info
+@@ -1807,6 +1984,7 @@ impl cosmic::Application for CosmicAppList {
+                         Message::Surface,
+                         None,
+                     )
++                    .padding(self.strip())
+                     .into()
+             })
+             .collect();
+@@ -1831,7 +2009,7 @@ impl cosmic::Application for CosmicAppList {
+             } else {
+                 btn.into()
+             };
+-            favorites.push(btn);
++            favorites.push(self.lift(btn));
+         }
+ 
+         if let Some((item, index)) = self
+@@ -1847,7 +2025,7 @@ impl cosmic::Application for CosmicAppList {
+ 
+             favorites.insert(
+                 index.min(favorites.len()),
+-                item.as_icon(
++                self.lift(item.as_icon(
+                     &self.core.applet,
+                     None,
+                     false,
+@@ -1857,74 +2035,61 @@ impl cosmic::Application for CosmicAppList {
+                     dot_radius,
+                     self.core.main_window_id().unwrap(),
+                     Some(&|info| self.is_on_current_monitor_and_workspace(info)),
+-                ),
++                    self.magnifier.enabled().then_some((1.0, 0.0)),
++                )),
+             );
+         } else if self.is_listening_for_dnd && self.pinned_list.is_empty() {
+             // show star indicating pinned_list is drag target
+             favorites.push(
+-                container(
+-                    icon::from_name("starred-symbolic.symbolic")
+-                        .size(self.core.applet.suggested_size(false).0),
+-                )
+-                .padding(self.core.applet.suggested_padding(false).1) // TODO
+-                .into(),
++                self.lift(
++                    container(
++                        icon::from_name("starred-symbolic.symbolic")
++                            .size(self.core.applet.suggested_size(false).0),
++                    )
++                    .padding(self.core.applet.suggested_padding(false).1), // TODO
++                ),
+             );
+         }
+ 
+-        let filtered_active_list: Vec<_> = self
+-            .active_list
++        let mut active: Vec<_> = main_active
+             .iter()
+-            .filter(|dock_item| {
+-                dock_item.toplevels.iter().any(|(toplevel_info, _)| {
+-                    self.is_on_current_monitor_and_workspace(toplevel_info)
+-                })
++            .map(|dock_item| {
++                let filtered_is_focused = dock_item
++                    .toplevels
++                    .iter()
++                    .filter(|(info, _)| self.is_on_current_monitor_and_workspace(info))
++                    .any(|y| focused_item.contains(&y.0.foreign_toplevel));
++
++                self.core
++                    .applet
++                    .applet_tooltip(
++                        dock_item.as_icon(
++                            &self.core.applet,
++                            self.rectangle_tracker.as_ref(),
++                            self.popup.is_none(),
++                            self.config.enable_drag_source,
++                            self.gpus.as_deref(),
++                            filtered_is_focused,
++                            dot_radius,
++                            self.core.main_window_id().unwrap(),
++                            Some(&|info| self.is_on_current_monitor_and_workspace(info)),
++                            self.magnification(dock_item.id),
++                        ),
++                        dock_item
++                            .desktop_info
++                            .full_name(&self.locales)
++                            .unwrap_or_default()
++                            .into_owned(),
++                        self.popup.is_some(),
++                        Message::Surface,
++                        None,
++                    )
++                    .padding(self.strip())
++                    .into()
+             })
+             .collect();
+ 
+-        let mut active: Vec<_> =
+-            filtered_active_list[..active_popup_cutoff.map_or(filtered_active_list.len(), |n| {
+-                if n < filtered_active_list.len() {
+-                    n.saturating_sub(1)
+-                } else {
+-                    n
+-                }
+-            })]
+-                .iter()
+-                .map(|dock_item| {
+-                    let filtered_is_focused = dock_item
+-                        .toplevels
+-                        .iter()
+-                        .filter(|(info, _)| self.is_on_current_monitor_and_workspace(info))
+-                        .any(|y| focused_item.contains(&y.0.foreign_toplevel));
+-
+-                    self.core
+-                        .applet
+-                        .applet_tooltip(
+-                            dock_item.as_icon(
+-                                &self.core.applet,
+-                                self.rectangle_tracker.as_ref(),
+-                                self.popup.is_none(),
+-                                self.config.enable_drag_source,
+-                                self.gpus.as_deref(),
+-                                filtered_is_focused,
+-                                dot_radius,
+-                                self.core.main_window_id().unwrap(),
+-                                Some(&|info| self.is_on_current_monitor_and_workspace(info)),
+-                            ),
+-                            dock_item
+-                                .desktop_info
+-                                .full_name(&self.locales)
+-                                .unwrap_or_default()
+-                                .into_owned(),
+-                            self.popup.is_some(),
+-                            Message::Surface,
+-                            None,
+-                        )
+-                        .into()
+-                })
+-                .collect();
+-
+-        if active_popup_cutoff.is_some_and(|n| n < filtered_active_list.len()) {
++        if active_popup_cutoff.is_some_and(|n| n < active_total) {
+             // button to show more active
+             let icon = match self.core.applet.anchor {
+                 PanelAnchor::Bottom => "go-up-symbolic",
+@@ -1944,7 +2109,7 @@ impl cosmic::Application for CosmicAppList {
+             } else {
+                 btn.into()
+             };
+-            active.push(btn);
++            active.push(self.lift(btn));
+         }
+ 
+         let window_size = self.core.applet.suggested_bounds.as_ref();
+@@ -1977,10 +2142,11 @@ impl cosmic::Application for CosmicAppList {
+                 )
+                 .drag_id(DND_FAVORITES),
+                 row(active).spacing(app_icon.icon_spacing).into(),
+-                container(vertical_rule(1))
+-                    .height(Length::Fill)
+-                    .padding([divider_padding, 0])
+-                    .into(),
++                self.lift(
++                    container(vertical_rule(1))
++                        .height(Length::Fill)
++                        .padding([divider_padding, 0]),
++                ),
+             )
+         } else {
+             (
+@@ -1992,10 +2158,11 @@ impl cosmic::Application for CosmicAppList {
+                 )
+                 .drag_id(DND_FAVORITES),
+                 column(active).spacing(app_icon.icon_spacing).into(),
+-                container(divider::horizontal::default())
+-                    .width(Length::Fill)
+-                    .padding([0, divider_padding])
+-                    .into(),
++                self.lift(
++                    container(divider::horizontal::default())
++                        .width(Length::Fill)
++                        .padding([0, divider_padding]),
++                ),
+             )
+         };
+ 
+@@ -2039,6 +2206,10 @@ impl cosmic::Application for CosmicAppList {
+         if self.active_list.is_empty() && self.pinned_list.is_empty() {
+             let suggested_size = self.core.applet.suggested_size(false);
+             content = content.width(suggested_size.0).height(suggested_size.1);
++            // Sengu: the strip goes around the sized placeholder, not inside it
++            if self.magnifier.enabled() {
++                content = container(self.lift(content));
++            }
+         }
+ 
+         let mut limits = Limits::NONE.min_width(1.).min_height(1.);
+@@ -2317,6 +2488,7 @@ impl cosmic::Application for CosmicAppList {
+                                 dot_radius,
+                                 id,
+                                 Some(&|info| self.is_on_current_monitor_and_workspace(info)),
++                                None,
+                             ),
+                             dock_item
+                                 .desktop_info
+@@ -2425,6 +2597,7 @@ impl cosmic::Application for CosmicAppList {
+                                 dot_radius,
+                                 id,
+                                 Some(&|info| self.is_on_current_monitor_and_workspace(info)),
++                                None,
+                             ),
+                             dock_item
+                                 .desktop_info
+@@ -2504,6 +2677,36 @@ impl cosmic::Application for CosmicAppList {
+                 }
+                 Message::ConfigUpdated(u.config)
+             }),
++            // Sengu: dock icon magnification
++            self.core
++                .watch_config::<EffectsConfig>(magnify::EFFECTS_ID)
++                .map(|u| {
++                    for why in u.errors {
++                        tracing::error!(
++                            why = why.to_string(),
++                            "Error watching the effects config"
++                        );
++                    }
++                    Message::MagnifyConfig(u.config)
++                }),
++            if self.magnifier.enabled() {
++                listen_with(|e, _, id| match e {
++                    cosmic::iced::core::Event::Mouse(
++                        cosmic::iced::core::mouse::Event::CursorMoved { position },
++                    ) => Some(Message::PointerMoved(id, position)),
++                    cosmic::iced::core::Event::Mouse(
++                        cosmic::iced::core::mouse::Event::CursorLeft,
++                    ) => Some(Message::PointerLeft(id)),
++                    _ => None,
++                })
++            } else {
++                Subscription::none()
++            },
++            if self.magnifier.animating() {
++                cosmic::iced::time::every(Duration::from_millis(16)).map(Message::MagnifyTick)
++            } else {
++                Subscription::none()
++            },
+         ])
+     }
+ 
+diff --git a/cosmic-app-list/src/lib.rs b/cosmic-app-list/src/lib.rs
+index 51079cc..7ce78fd 100644
+--- a/cosmic-app-list/src/lib.rs
++++ b/cosmic-app-list/src/lib.rs
+@@ -3,6 +3,7 @@
+ 
+ mod app;
+ mod localize;
++mod magnify;
+ mod wayland_handler;
+ mod wayland_subscription;
+ 
+diff --git a/cosmic-app-list/src/magnify.rs b/cosmic-app-list/src/magnify.rs
+new file mode 100644
+index 0000000..61fc7b1
+--- /dev/null
++++ b/cosmic-app-list/src/magnify.rs
+@@ -0,0 +1,502 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Sengu: dock icon magnification.
++//!
++//! While the pointer is over the app list, each icon is drawn at
++//! `base × (1 + (magnify_size − 1) × exp(−d² / 2σ²))`, `d` the distance from
++//! the pointer to the icon's centre in icons (centre to centre), σ = 1. The
++//! scales ease toward their targets in about 100 ms, so nothing jumps when the
++//! pointer enters or leaves. The icons keep their slots: they grow away from
++//! the screen edge into a strip one icon thick that the applet adds to its
++//! window while magnification is on (cosmic-panel keeps that strip out of the
++//! bar and the exclusive zone, see its `sengu_overflow` module). The panel
++//! gives the strip's thickness in [`STRIP_ENV`], so both use the same value.
++//!
++//! The settings are `magnify` and `magnify_size` in the cosmic-config context
++//! `io.kairos.Sengu.Effects`, written by Sengu System.
++
++use std::{collections::HashMap, hash::Hash, time::Instant};
++
++use cosmic::{
++    Element, Renderer, Theme,
++    cosmic_config::{self, CosmicConfigEntry, cosmic_config_derive::CosmicConfigEntry},
++    iced::{
++        Length, Point, Rectangle, Size,
++        core::{
++            Layout, layout, mouse, renderer,
++            widget::{Tree, Widget},
++        },
++    },
++};
++use cosmic::applet::cosmic_panel_config::PanelAnchor;
++
++/// The cosmic-config context of Sengu's effect settings.
++pub const EFFECTS_ID: &str = "io.kairos.Sengu.Effects";
++
++/// The environment variable in which cosmic-panel gives the strip's thickness.
++pub const STRIP_ENV: &str = "SENGU_OVERFLOW_SIZE";
++
++/// The thickness of the strip: the panel's value from [`STRIP_ENV`], or
++/// `fallback` (the applet's icon size) when it is missing or bad.
++pub fn strip_size(env: Option<&str>, fallback: u16) -> f32 {
++    env.and_then(|v| v.trim().parse::<u16>().ok())
++        .filter(|v| *v > 0)
++        .unwrap_or(fallback) as f32
++}
++
++/// The smallest and largest `magnify_size`.
++const MIN_SIZE: f32 = 1.0;
++const MAX_SIZE: f32 = 2.0;
++/// σ of the curve, in icons.
++const SIGMA: f32 = 1.0;
++/// Time constant of the easing: about 95 % of the way in 100 ms.
++const TAU_MS: f32 = 100.0 / 3.0;
++/// Longest frame step the easing takes, so a late frame does not jump.
++const MAX_STEP_MS: f32 = 50.0;
++/// Closer than this to its target, a scale snaps to it.
++const SNAP: f32 = 0.002;
++
++/// The dock magnification keys of `io.kairos.Sengu.Effects`.
++#[derive(Debug, Clone, Copy, PartialEq, CosmicConfigEntry)]
++#[version = 1]
++pub struct EffectsConfig {
++    pub magnify: bool,
++    pub magnify_size: f32,
++}
++
++impl Default for EffectsConfig {
++    fn default() -> Self {
++        Self {
++            magnify: false,
++            magnify_size: 1.6,
++        }
++    }
++}
++
++impl EffectsConfig {
++    /// Reads the settings; missing or bad keys keep their defaults.
++    pub fn load() -> Self {
++        cosmic_config::Config::new(EFFECTS_ID, Self::VERSION)
++            .ok()
++            .map(|c| Self::get_entry(&c).unwrap_or_else(|(_, entry)| entry))
++            .unwrap_or_default()
++    }
++}
++
++/// The magnification curve: the scale of an icon `d` icons from the pointer.
++pub fn scale_at(d: f32, size: f32) -> f32 {
++    1.0 + (size - 1.0) * (-(d * d) / (2.0 * SIGMA * SIGMA)).exp()
++}
++
++/// How far to move an icon `2 × half` long centred at `center` along the dock
++/// so that it stays between `lo` and `hi` (the ends of the applet's window).
++pub fn edge_shift(center: f32, half: f32, lo: f32, hi: f32) -> f32 {
++    if center - half < lo {
++        lo - (center - half)
++    } else if center + half > hi {
++        hi - (center + half)
++    } else {
++        0.0
++    }
++}
++
++/// The far end of the icons drawn in the main window: the largest `end` of
++/// the items whose key is in `main`. The tracker also has the rectangles of
++/// the items drawn in the overflow popups, in the popups' coordinates; they
++/// are left out.
++pub fn main_end<K: PartialEq>(items: impl IntoIterator<Item = (K, f32)>, main: &[K]) -> f32 {
++    items
++        .into_iter()
++        .filter(|(k, _)| main.contains(k))
++        .map(|(_, end)| end)
++        .fold(0.0, f32::max)
++}
++
++/// The magnification state of the icons, keyed by `K`.
++#[derive(Debug, Clone)]
++pub struct Magnifier<K> {
++    on: bool,
++    size: f32,
++    /// The pointer along the dock, in window coordinates, while it is over
++    /// the app list.
++    pointer: Option<f32>,
++    current: HashMap<K, f32>,
++    last_tick: Option<Instant>,
++    animating: bool,
++}
++
++impl<K: Copy + Eq + Hash> Default for Magnifier<K> {
++    fn default() -> Self {
++        Self {
++            on: false,
++            size: 1.6,
++            pointer: None,
++            current: HashMap::new(),
++            last_tick: None,
++            animating: false,
++        }
++    }
++}
++
++impl<K: Copy + Eq + Hash> Magnifier<K> {
++    /// Applies new settings. Off drops every scale at once (upstream look);
++    /// a new size eases in.
++    pub fn set_config(&mut self, on: bool, size: f32) {
++        self.on = on;
++        self.size = if size.is_finite() {
++            size.clamp(MIN_SIZE, MAX_SIZE)
++        } else {
++            MIN_SIZE
++        };
++        if on {
++            self.animating = true;
++        } else {
++            self.current.clear();
++            self.last_tick = None;
++            self.animating = false;
++        }
++    }
++
++    /// Whether magnification is switched on.
++    pub fn enabled(&self) -> bool {
++        self.on
++    }
++
++    /// Whether the scales are still moving (frames are needed).
++    pub fn animating(&self) -> bool {
++        self.on && self.animating
++    }
++
++    /// The pointer moved over the app list, to `at` along the dock.
++    pub fn pointer_moved(&mut self, at: f32) {
++        if self.pointer != Some(at) {
++            self.pointer = Some(at);
++            self.animating = self.on;
++        }
++    }
++
++    /// The pointer left the app list.
++    pub fn pointer_left(&mut self) {
++        if self.pointer.take().is_some() {
++            self.animating = self.on;
++        }
++    }
++
++    /// The scale an icon centred at `center` is heading for; `unit` is the
++    /// distance between two icon centres.
++    pub fn target(&self, center: f32, unit: f32) -> f32 {
++        match self.pointer {
++            Some(p) if self.on && unit > 0.0 => scale_at((p - center) / unit, self.size),
++            _ => 1.0,
++        }
++    }
++
++    /// Moves every scale toward its target for a frame at `now`. `items` are
++    /// the icons and their centres. Returns whether more frames are needed.
++    pub fn tick(&mut self, now: Instant, items: &[(K, f32)], unit: f32) -> bool {
++        if !self.on {
++            self.animating = false;
++            return false;
++        }
++        let dt_ms = self
++            .last_tick
++            .map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f32() * 1000.0)
++            .min(MAX_STEP_MS);
++        let alpha = 1.0 - (-dt_ms / TAU_MS).exp();
++
++        let mut moving = false;
++        let mut next = HashMap::with_capacity(items.len());
++        for &(key, center) in items {
++            let target = self.target(center, unit);
++            let cur = self.current.get(&key).copied().unwrap_or(1.0);
++            let mut new = cur + (target - cur) * alpha;
++            if (target - new).abs() < SNAP {
++                new = target;
++            } else {
++                moving = true;
++            }
++            if new != 1.0 {
++                next.insert(key, new);
++            }
++        }
++        self.current = next;
++        // a settled animation starts its next run from a zero step
++        self.last_tick = moving.then_some(now);
++        self.animating = moving;
++        moving
++    }
++
++    /// The scale to draw the icon `key` at.
++    pub fn scale(&self, key: K) -> f32 {
++        if self.on {
++            self.current.get(&key).copied().unwrap_or(1.0)
++        } else {
++            1.0
++        }
++    }
++}
++
++/// Draws its content (an icon) `scale` times larger than its `base` × `base`
++/// slot, growing away from the panel's `anchor` edge and moved `shift` along
++/// the dock, without changing the layout around it.
++pub struct Magnified<'a, Message> {
++    content: Element<'a, Message>,
++    base: f32,
++    scale: f32,
++    shift: f32,
++    anchor: PanelAnchor,
++}
++
++impl<'a, Message> Magnified<'a, Message> {
++    /// `content` must fill the size it is given (a `Length::Fill` icon).
++    pub fn new(
++        content: impl Into<Element<'a, Message>>,
++        base: f32,
++        scale: f32,
++        shift: f32,
++        anchor: PanelAnchor,
++    ) -> Self {
++        Self {
++            content: content.into(),
++            base,
++            scale: scale.max(1.0),
++            shift,
++            anchor,
++        }
++    }
++}
++
++impl<Message> Widget<Message, Theme, Renderer> for Magnified<'_, Message> {
++    fn size(&self) -> Size<Length> {
++        Size::new(Length::Fixed(self.base), Length::Fixed(self.base))
++    }
++
++    fn children(&self) -> Vec<Tree> {
++        vec![Tree::new(&self.content)]
++    }
++
++    fn diff(&mut self, tree: &mut Tree) {
++        tree.diff_children(std::slice::from_mut(&mut self.content));
++    }
++
++    fn layout(
++        &mut self,
++        tree: &mut Tree,
++        renderer: &Renderer,
++        _limits: &layout::Limits,
++    ) -> layout::Node {
++        let base = self.base;
++        let big = base * self.scale;
++        let child = self.content.as_widget_mut().layout(
++            &mut tree.children[0],
++            renderer,
++            &layout::Limits::new(Size::new(big, big), Size::new(big, big)),
++        );
++        let along = (base - big) / 2.0 + self.shift;
++        let (x, y) = match self.anchor {
++            PanelAnchor::Bottom => (along, base - big),
++            PanelAnchor::Top => (along, 0.0),
++            PanelAnchor::Left => (0.0, along),
++            PanelAnchor::Right => (base - big, along),
++        };
++        layout::Node::with_children(Size::new(base, base), vec![child.move_to(Point::new(x, y))])
++    }
++
++    fn draw(
++        &self,
++        tree: &Tree,
++        renderer: &mut Renderer,
++        theme: &Theme,
++        style: &renderer::Style,
++        layout: Layout<'_>,
++        cursor: mouse::Cursor,
++        _viewport: &Rectangle,
++    ) {
++        let Some(child) = layout.children().next() else {
++            return;
++        };
++        // the icon reaches past the slot (and the button around it), so it is
++        // drawn with its own bounds as the viewport
++        self.content.as_widget().draw(
++            &tree.children[0],
++            renderer,
++            theme,
++            style,
++            child,
++            cursor,
++            &child.bounds(),
++        );
++    }
++}
++
++impl<'a, Message: 'a> From<Magnified<'a, Message>> for Element<'a, Message> {
++    fn from(m: Magnified<'a, Message>) -> Self {
++        Element::new(m)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::time::Duration;
++
++    const UNIT: f32 = 76.0;
++
++    /// Three icons in a row, 76 px apart.
++    fn items() -> Vec<(u32, f32)> {
++        vec![(0, 38.0), (1, 114.0), (2, 190.0)]
++    }
++
++    /// Runs the animation for `ms` milliseconds in 16 ms frames.
++    fn run(m: &mut Magnifier<u32>, start: Instant, ms: u64) -> Instant {
++        let mut now = start;
++        let end = start + Duration::from_millis(ms);
++        m.tick(now, &items(), UNIT);
++        while now < end {
++            now += Duration::from_millis(16);
++            m.tick(now, &items(), UNIT);
++        }
++        now
++    }
++
++    fn on(size: f32) -> Magnifier<u32> {
++        let mut m = Magnifier::default();
++        m.set_config(true, size);
++        m
++    }
++
++    #[test]
++    fn popup_items_do_not_set_the_end() {
++        // items 0..2 in the dock, 3 and 4 in an overflow popup, whose
++        // rectangles are in the popup's own coordinates (here far out)
++        let rects = [(0, 76.0), (1, 152.0), (2, 228.0), (3, 900.0), (4, 76.0)];
++        assert_eq!(main_end(rects, &[0, 1, 2]), 228.0);
++        assert_eq!(main_end(rects, &[]), 0.0);
++        assert_eq!(main_end(rects, &[0, 1, 2, 3, 4]), 900.0);
++    }
++
++    #[test]
++    fn strip_comes_from_the_panel() {
++        // the panel's value wins over the applet's own icon size
++        assert_eq!(strip_size(Some("48"), 40), 48.0);
++        assert_eq!(strip_size(Some("39"), 48), 39.0);
++        // missing, empty, zero or bad: the icon size
++        assert_eq!(strip_size(None, 48), 48.0);
++        assert_eq!(strip_size(Some(""), 48), 48.0);
++        assert_eq!(strip_size(Some("0"), 48), 48.0);
++        assert_eq!(strip_size(Some("-4"), 48), 48.0);
++        assert_eq!(strip_size(Some("big"), 48), 48.0);
++    }
++
++    #[test]
++    fn no_magnify_when_off() {
++        let mut m = Magnifier::<u32>::default();
++        m.set_config(false, 1.6);
++        m.pointer_moved(114.0);
++        run(&mut m, Instant::now(), 500);
++        for (k, c) in items() {
++            assert_eq!(m.target(c, UNIT), 1.0);
++            assert_eq!(m.scale(k), 1.0);
++        }
++        assert!(!m.tick(Instant::now(), &items(), UNIT), "nothing to animate");
++    }
++
++    #[test]
++    fn peak_under_pointer() {
++        let mut m = on(1.6);
++        m.pointer_moved(114.0);
++        assert!((m.target(114.0, UNIT) - 1.6).abs() < 1e-6);
++        run(&mut m, Instant::now(), 500);
++        assert!((m.scale(1) - 1.6).abs() < 1e-3, "{}", m.scale(1));
++        assert!((scale_at(0.0, 2.0) - 2.0).abs() < 1e-6);
++    }
++
++    #[test]
++    fn neighbors_fall_off() {
++        let mut m = on(1.6);
++        m.pointer_moved(114.0);
++        let expected = 1.0 + 0.6 * (-0.5f32).exp(); // 1.364
++        assert!((m.target(38.0, UNIT) - expected).abs() < 1e-4);
++        assert!((m.target(190.0, UNIT) - expected).abs() < 1e-4);
++        assert!((scale_at(1.0, 1.6) - 1.364).abs() < 1e-3);
++        // two icons away is barely magnified, far away not at all
++        assert!(scale_at(2.0, 1.6) < 1.09);
++        assert!(scale_at(6.0, 1.6) < 1.0001);
++        run(&mut m, Instant::now(), 500);
++        assert!((m.scale(0) - expected).abs() < 1e-3);
++    }
++
++    #[test]
++    fn grows_smoothly_on_enter() {
++        let mut m = on(1.6);
++        let t0 = Instant::now();
++        m.tick(t0, &items(), UNIT);
++        m.pointer_moved(114.0);
++        // the first frame after the pointer comes starts the clock, the next
++        // one has started to grow the icon without a jump
++        m.tick(t0 + Duration::from_millis(16), &items(), UNIT);
++        assert_eq!(m.scale(1), 1.0);
++        m.tick(t0 + Duration::from_millis(32), &items(), UNIT);
++        let s = m.scale(1);
++        assert!(s > 1.0 && s < 1.5, "{s}");
++        // about 100 ms later it is (nearly) there
++        run(&mut m, t0 + Duration::from_millis(32), 100);
++        assert!(m.scale(1) > 1.55, "{}", m.scale(1));
++    }
++
++    #[test]
++    fn pointer_leave_restores() {
++        let mut m = on(1.6);
++        m.pointer_moved(114.0);
++        let t = run(&mut m, Instant::now(), 500);
++        m.pointer_left();
++        assert_eq!(m.target(114.0, UNIT), 1.0);
++        // no jump on leave
++        m.tick(t + Duration::from_millis(16), &items(), UNIT);
++        assert!(m.scale(1) > 1.1, "{}", m.scale(1));
++        run(&mut m, t + Duration::from_millis(16), 500);
++        for (k, _) in items() {
++            assert_eq!(m.scale(k), 1.0);
++        }
++        assert!(!m.tick(t + Duration::from_secs(2), &items(), UNIT), "settled");
++    }
++
++    #[test]
++    fn edge_icons_stay_inside() {
++        // a 2x icon (96 px) in the first 72 px slot moves right, not off the window
++        assert_eq!(edge_shift(36.0, 48.0, 0.0, 300.0), 12.0);
++        assert_eq!(edge_shift(264.0, 48.0, 0.0, 300.0), -12.0);
++        assert_eq!(edge_shift(150.0, 48.0, 0.0, 300.0), 0.0);
++    }
++
++    #[test]
++    fn config_defaults_match_sengu() {
++        let c = EffectsConfig::default();
++        assert!(!c.magnify);
++        assert_eq!(c.magnify_size, 1.6);
++        assert_eq!(EffectsConfig::VERSION, 1);
++    }
++
++    #[test]
++    fn config_change_applies_live() {
++        let mut m = on(1.6);
++        m.pointer_moved(114.0);
++        let t = run(&mut m, Instant::now(), 500);
++        // a bigger size, with the pointer still there
++        m.set_config(true, 2.0);
++        assert!((m.target(114.0, UNIT) - 2.0).abs() < 1e-6);
++        let t = run(&mut m, t, 500);
++        assert!((m.scale(1) - 2.0).abs() < 1e-3);
++        // sizes outside 1.0..=2.0 are clamped
++        m.set_config(true, 3.0);
++        assert!((m.target(114.0, UNIT) - 2.0).abs() < 1e-6);
++        // switched off: upstream size at once
++        m.set_config(false, 2.0);
++        assert!(!m.enabled());
++        assert_eq!(m.scale(1), 1.0);
++        assert!(!m.tick(t + Duration::from_millis(16), &items(), UNIT));
++        // and back on: the pointer is still over the icons
++        m.set_config(true, 1.6);
++        assert!((m.target(114.0, UNIT) - 1.6).abs() < 1e-6);
++    }
++}

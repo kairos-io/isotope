@@ -14,7 +14,7 @@ msgstr ""
 
 # translator note
 #. TRANSLATORS: the page title
-#: cmd/isotope-system/ui.go
+#: cmd/sengu-system/ui.go
 msgid "Updates"
 msgstr "Aggiornamenti"
 
@@ -57,7 +57,7 @@ func TestParse(t *testing.T) {
 	}
 	e := f.Entries[0]
 	if e.ID != "Updates" || e.Str[0] != "Aggiornamenti" || e.Translator[0] != "translator note" ||
-		e.Extracted[0] != "TRANSLATORS: the page title" || e.Refs[0] != "cmd/isotope-system/ui.go" {
+		e.Extracted[0] != "TRANSLATORS: the page title" || e.Refs[0] != "cmd/sengu-system/ui.go" {
 		t.Errorf("entry 0 = %+v", e)
 	}
 	e = f.Entries[1]
@@ -143,7 +143,7 @@ func TestSameVerbs(t *testing.T) {
 		subset  bool
 		ok      bool
 	}{
-		{"Isotope %s is available", "Isotope %s è disponibile", false, true},
+		{"Sengu %s is available", "Sengu %s è disponibile", false, true},
 		{"%s of %d", "%s di %d", false, true},
 		{"%s of %d", "%d di %s", false, false},
 		{"%[1]s on %[2]s", "%[2]s: %[1]s", false, true},

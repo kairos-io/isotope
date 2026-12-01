@@ -1,7 +1,7 @@
-Welcome to Isotope — Sway on Wayland, built from source on Kairos.
+Welcome to Sengu — Sway on Wayland, built from source on Kairos.
 
   Containers : docker run …   ·   distrobox enter
   Apps       : flatpak search <name>   ·   flatpak install flathub <id>
-  Updates    : tray icon   ·   isotope   ·   isotope upgrade
-  Backups    : isotope backup init <dir>   ·   isotope backup
+  Updates    : tray icon   ·   sengu   ·   sengu upgrade
+  Backups    : sengu backup init <dir>   ·   sengu backup
   Shortcuts  : Super+F1

@@ -1,15 +1,15 @@
 # Remote desktop (wayvnc extension)
 
-Issue kairos-community/isotope#136. Status: implemented on
+Issue kairos-io/sengu#136. Status: implemented on
 `feat/remote-desktop`.
 
 ## Intent
 
-- Someone at another computer sees and controls a running Isotope desktop
+- Someone at another computer sees and controls a running Sengu desktop
   with an ordinary VNC viewer (TigerVNC, Remmina, RealVNC Viewer,
   virt-viewer).
-- Off by default. A user turns it on for their own session, in Isotope
-  System's Network page or with `isotope remote-desktop on`. It listens only
+- Off by default. A user turns it on for their own session, in Sengu
+  System's Network page or with `sengu remote-desktop on`. It listens only
   while it is on, the firewall allows its port only while it is on, and it
   ends with the session.
 - Every connection is encrypted and needs a password.
@@ -51,7 +51,7 @@ Issue kairos-community/isotope#136. Status: implemented on
 - `wayvnc --detached` sets up the server and listens with no compositor, so
   the extension's test stage can talk to the real server.
 - The firewall has an allowed-ports API (`AllowPort`, `DenyPort`,
-  `FirewallStatus` on `isotope-updated`, polkit admin only, the note on each
+  `FirewallStatus` on `sengu-updated`, polkit admin only, the note on each
   rule). The admin polkit rule needs no session, so the user unit's
   `ExecStopPost` can call it as the user.
 - Kairos merges only `/usr/bin`, `/usr/sbin`, `/usr/lib`, `/usr/share`,
@@ -62,15 +62,15 @@ Issue kairos-community/isotope#136. Status: implemented on
 
 - **An extension** (`extensions/remote-desktop/`, the modemmanager
   pattern): wayvnc and wayvncctl, and their libraries in
-  `/usr/lib/isotope-ext/remote-desktop` behind a RUNPATH. Few machines need
+  `/usr/lib/sengu-ext/remote-desktop` behind a RUNPATH. Few machines need
   remote desktop; GnuTLS, Nettle and GMP are not in the image. The image's
   libraries it uses: libc, zlib, pixman, libdrm, libxkbcommon,
   libwayland-client (on every Sway and niri image). The extension's version
   is wayvnc's.
-- **The image part is small and pure Go**: `isotope remote-desktop` and the
-  user unit `isotope-remote-desktop.service`. The CLI holds all of it (the
-  checks, the configuration, the keys, the firewall rule); Isotope System
-  runs the CLI, as the Compatibility page runs `isotope glibc`.
+- **The image part is small and pure Go**: `sengu remote-desktop` and the
+  user unit `sengu-remote-desktop.service`. The CLI holds all of it (the
+  checks, the configuration, the keys, the firewall rule); Sengu System
+  runs the CLI, as the Compatibility page runs `sengu glibc`.
 - **Session-scoped, not persistent.** No `[Install]`, never enabled. Remote
   login without a running session is a non-goal, and after a restart
   someone must log in at the machine anyway; a server that comes back at
@@ -119,14 +119,14 @@ Issue kairos-community/isotope#136. Status: implemented on
   password and a wrong user name, and let in with the right ones.
 - `pkg/remotedesktop`: the password rules, the generator, the note within
   the firewall's checks.
-- `cmd/isotope/remote_desktop_test.go`: on and off with a fake systemctl
+- `cmd/sengu/remote_desktop_test.go`: on and off with a fake systemctl
   and firewall (the files, their modes, the key formats, the certificate,
   the rule added and removed), other rules and a firewall that is off left
   alone, a refusal for someone who is not an administrator, a server that
   does not listen (stopped, port closed, the journal's reason), the
   `stopped` and tray clean-ups, every variant and the live system, `serve`'s
   arguments and keyboard, and its refusal of a configuration others can read.
-- `cmd/isotope-system/remote_test.go`: the section's view for every state,
+- `cmd/sengu-system/remote_test.go`: the section's view for every state,
   the password dialog and Turn on, a refusal, Open Extensions, and the page
   against the real CLI. Goldens `remote-{off,on,password,extension,cosmic}.png`.
 - `test/remote-desktop/check-remote-desktop.sh --repo` (CI) and `IMAGE`
@@ -134,15 +134,15 @@ Issue kairos-community/isotope#136. Status: implemented on
 
 ## Manual checks that need a booted desktop
 
-1. Sway and niri: `isotope ext install remote-desktop`, then the Network
+1. Sway and niri: `sengu ext install remote-desktop`, then the Network
    page: Set password, Turn on. From another computer, TigerVNC
    (`vncviewer HOST:5900`): the certificate's fingerprint matches the page,
    the user name and password let in, the pointer and keyboard work (a
    German layout too), the screen follows. RealVNC Viewer (RSA-AES) and
    Remmina likewise.
-2. `isotope firewall status` shows 5900/tcp "Remote desktop (USER)" while
+2. `sengu firewall status` shows 5900/tcp "Remote desktop (USER)" while
    on, and not after Turn off, after `systemctl --user kill
-   isotope-remote-desktop`, or after logging out.
+   sengu-remote-desktop`, or after logging out.
 3. A user who is not an administrator with the firewall on: Turn on says
    only an administrator can.
 4. Power off while on; at the next login the rule is gone (tray).

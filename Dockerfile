@@ -1,4 +1,4 @@
-# Isotope environment: Sway/Wayland or i3/XLibre.
+# Sengu environment: Sway/Wayland or i3/XLibre.
 #
 # Builds a complete desktop on top of the Hadron base image. DESKTOP=sway keeps
 # the existing Wayland/Sway stack; DESKTOP=i3 selects XLibre and i3. BuildKit
@@ -32,12 +32,12 @@ ARG SMARTMONTOOLS_LAYER_VERSION=7.5
 # files under /usr only), on the vm image line only: see the guest-tools stages.
 # renovate: datasource=docker depName=ghcr.io/kairos-io/hadron-layers/qemu-guest-agent
 ARG QEMU_GUEST_AGENT_LAYER_VERSION=11.1.3
-# The image of the glibc container (`isotope glibc`, the Distrobox named
-# isotope-glibc), written to /usr/share/isotope/glibc.conf in desktop-default.
-# cmd/isotope/glibc.go's glibcDefaultImage falls back to the same value.
+# The image of the glibc container (`sengu glibc`, the Distrobox named
+# sengu-glibc), written to /usr/share/sengu/glibc.conf in desktop-default.
+# cmd/sengu/glibc.go's glibcDefaultImage falls back to the same value.
 # Ubuntu LTS only: renovate.json allows even-year .04 tags, and the next LTS
 # is a major update that waits on the dependency dashboard. A box that exists
-# keeps its image until `isotope glibc reset`.
+# keeps its image until `sengu glibc reset`.
 # renovate: datasource=docker depName=docker.io/library/ubuntu
 ARG GLIBC_BOX_IMAGE=docker.io/library/ubuntu:26.04
 # Select the display server + window manager pair: sway, i3, cosmic or niri.
@@ -72,15 +72,15 @@ FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS toolchain
 # (which must differ from the plain frame), each a PPM of exactly the
 # requested size.
 # ---------------------------------------------------------------------------
-FROM toolchain AS isotope-splash
+FROM toolchain AS sengu-splash
 COPY splash/ /build/splash/
 RUN cd /build/splash && make clean && make && make test && \
-    ./isotope-splash | grep -q ISOTOPE && \
-    ./isotope-splash --render=/tmp/frame.ppm --size=640x400 --at=2 && \
+    ./sengu-splash | grep -q SENGU && \
+    ./sengu-splash --render=/tmp/frame.ppm --size=640x400 --at=2 && \
     [ "$(stat -c %s /tmp/frame.ppm)" -eq $((15 + 640 * 400 * 3)) ] && \
-    ./isotope-splash --render=/tmp/prompt.ppm --size=640x400 --at=2 --prompt=retry && \
+    ./sengu-splash --render=/tmp/prompt.ppm --size=640x400 --at=2 --prompt=retry && \
     [ "$(stat -c %s /tmp/prompt.ppm)" -eq $((15 + 640 * 400 * 3)) ] && \
-    ./isotope-splash --render=/tmp/hint.ppm --size=640x400 --at=2 --hint && \
+    ./sengu-splash --render=/tmp/hint.ppm --size=640x400 --at=2 --hint && \
     [ "$(stat -c %s /tmp/hint.ppm)" -eq $((15 + 640 * 400 * 3)) ] && ! cmp -s /tmp/frame.ppm /tmp/hint.ppm
 
 
@@ -554,7 +554,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://gitlab.freedes
 #     out the patented ones.
 #   iris and radeonsi link against the LLVM/libclc/SPIRV stack built by the
 #   stages above (rsync'd into /usr). The 2.1-era GPUs (r300, i915) may still
-#   be too weak for a compositor: isotope-gpu-probe and the sessions' software
+#   be too weak for a compositor: sengu-gpu-probe and the sessions' software
 #   fallback cover a GPU whose driver fails, as they cover one with no driver
 #   at all. Pair with --build-arg FIRMWARE=true so the i915/amdgpu/radeon
 #   blobs and nouveau's GSP firmware are present.
@@ -747,7 +747,7 @@ WORKDIR /build
 RUN curl --retry 5 --retry-delay 3 --retry-all-errors -L https://download.sourceforge.net/libpng/libpng-${LIBPNG_VERSION}.tar.xz -o libpng.tar.xz && tar -xf libpng.tar.xz && rm libpng.tar.xz && mv libpng-* libpng-src
 WORKDIR /build/libpng-src
 RUN ./configure ${COMMON_CONFIGURE_ARGS} --disable-dependency-tracking
-# The Isotope cross-style target tuple causes libpng's generated DFA feature
+# The Sengu cross-style target tuple causes libpng's generated DFA feature
 # header to disable every read/write API. Use libpng's shipped, standard
 # feature profile so Cairo, grim, and gdk-pixbuf get the normal PNG surface.
 RUN sed -i 's/^pnglibconf\.h: pnglibconf\.out$/pnglibconf.h:/' Makefile && \
@@ -1025,7 +1025,7 @@ RUN cp /usr/share/automake-*/config.sub /usr/share/automake-*/config.guess . && 
     test -e /libdaemon/usr/lib/libdaemon.so.0
 
 # Avahi: mDNS/DNS-SD. avahi-daemon on the system bus; libavahi-client for
-# CUPS, cups-browsed and ipp-usb; libavahi-glib for cups-browsed. Isotope
+# CUPS, cups-browsed and ipp-usb; libavahi-glib for cups-browsed. Sengu
 # System's Printers page browses through its D-Bus API. 0.9-rc5, as Alpine
 # ships it: 0.8 (2020) has a dozen CVEs fixed only on the 0.9 line. A git
 # tag, so autoreconf (with gettext-tools' autopoint). No nss-mdns: musl has
@@ -1071,7 +1071,7 @@ RUN make -j"$(nproc)" && make DESTDIR=/avahi install && \
 # CUPS: the scheduler (cupsd, socket-activated by systemd), lpadmin and the
 # other tools, libcups, the ipp, ipps, dnssd and usb backends. OpenSSL for
 # ipps, Avahi for dnssd:// URIs and DNS-SD, PAM for the web interface's admin
-# pages. Isotope's settings are rootfs/common/etc/cups (ServerRoot
+# pages. Sengu's settings are rootfs/common/etc/cups (ServerRoot
 # /var/lib/cups); the lpd server units are not wanted.
 FROM toolchain AS cups
 COPY --from=libucontext /libucontext /
@@ -1873,7 +1873,7 @@ RUN mkdir -p /vpnc-script/usr/share/vpnc-scripts && \
 
 # NetworkManager-openconnect: the VPN service plugin (nm-openconnect-service,
 # its helper, the D-Bus policy and the .name file). No GNOME editor and no
-# GTK auth dialog: the tray's secret agent (cmd/isotope/openconnect.go) does the
+# GTK auth dialog: the tray's secret agent (cmd/sengu/openconnect.go) does the
 # auth dialog's job and returns the cookie, gateway and gwcert secrets.
 # configure checks for WebKitGTK even without the auth dialog that uses it;
 # setting WEBKIT_CFLAGS/LIBS skips that check (nothing built here reads them).
@@ -1909,7 +1909,7 @@ RUN printf '#!/bin/sh\n[ "$1" = "--version" ] && echo "intltool-update (intltool
 RUN sed -i 's/^SUBDIRS = \(.*\) po$/SUBDIRS = \1/' Makefile.in && grep -q '^SUBDIRS = \.$' Makefile.in && \
     ./configure ${COMMON_CONFIGURE_ARGS} --sysconfdir=/etc --localstatedir=/var \
       --without-gnome --without-authdlg --without-gtk4 --without-libnm-glib --disable-nls \
-      WEBKIT_CFLAGS=-DISOTOPE_NO_WEBKIT WEBKIT_LIBS=-DISOTOPE_NO_WEBKIT ac_cv_prog_has_file=yes
+      WEBKIT_CFLAGS=-DSENGU_NO_WEBKIT WEBKIT_LIBS=-DSENGU_NO_WEBKIT ac_cv_prog_has_file=yes
 RUN make -j$(nproc) && make install DESTDIR=/nm-openconnect
 RUN rm -rf /nm-openconnect/usr/include /nm-openconnect/usr/lib/pkgconfig /nm-openconnect/usr/share/locale \
       /nm-openconnect/usr/share/metainfo /nm-openconnect/usr/share/doc && \
@@ -2183,7 +2183,7 @@ RUN DESTDIR=/wireplumber ninja -C buildDir install
 # --- waybar — the status bar / panel ---------------------------------------
 # Native modules drive NetworkManager / WirePlumber / BlueZ directly (clickable
 # wifi, volume, bluetooth), plus an SNI system tray (libdbusmenu) for external
-# applet icons. Click actions reuse the variant-aware Isotope network/audio menus.
+# applet icons. Click actions reuse the variant-aware Sengu network/audio menus.
 # Defined after wireplumber/pipewire so every COPY --from resolves backwards.
 FROM toolchain AS waybar
 COPY --from=libucontext /libucontext /
@@ -2247,15 +2247,15 @@ RUN curl -fL --retry 5 --retry-delay 3 --retry-all-errors https://github.com/rya
     && tar -xf n.tar.xz -C /nerdfont/usr/share/fonts/nerd-fonts SymbolsNerdFont-Regular.ttf SymbolsNerdFontMono-Regular.ttf \
     && rm n.tar.xz
 
-# The Isotope typefaces: Inter for the interface, JetBrains Mono for terminals,
+# The Sengu typefaces: Inter for the interface, JetBrains Mono for terminals,
 # both SIL OFL 1.1, with their licences. Data only: the variable TTFs (one file
 # covers every weight), no static cuts, no web fonts. rootfs/common/etc/fonts/conf.d/
-# 60-isotope.conf makes them the sans-serif and monospace defaults; DejaVu and
+# 60-sengu.conf makes them the sans-serif and monospace defaults; DejaVu and
 # the Nerd Font symbols stay as fallbacks. Neither project publishes checksums,
 # so the release zips are checked against SHA256s computed when pinned: a
 # Renovate bump fails here until the PR updates the matching *_SHA256 too.
 # The toolchain has no unzip; Python's zipfile module extracts the zips.
-FROM toolchain AS isotope-fonts
+FROM toolchain AS sengu-fonts
 # renovate: datasource=github-releases depName=rsms/inter extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG INTER_VERSION=4.1
 ARG INTER_SHA256=9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e
@@ -2268,7 +2268,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://github.com/rsm
     curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://github.com/JetBrains/JetBrainsMono/releases/download/v${JETBRAINS_MONO_VERSION}/JetBrainsMono-${JETBRAINS_MONO_VERSION}.zip -o jbm.zip && \
     echo "${JETBRAINS_MONO_SHA256}  jbm.zip" | sha256sum -c - && \
     python3 -m zipfile -e inter.zip inter && python3 -m zipfile -e jbm.zip jbm && \
-    f=/isotope-fonts/usr/share/fonts l=/isotope-fonts/usr/share/licenses && \
+    f=/sengu-fonts/usr/share/fonts l=/sengu-fonts/usr/share/licenses && \
     install -Dm0644 -t $f/inter inter/InterVariable.ttf inter/InterVariable-Italic.ttf && \
     install -Dm0644 -t $l/inter inter/LICENSE.txt && \
     install -Dm0644 -t $f/jetbrains-mono 'jbm/fonts/variable/JetBrainsMono[wght].ttf' 'jbm/fonts/variable/JetBrainsMono-Italic[wght].ttf' && \
@@ -2276,14 +2276,14 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://github.com/rsm
     rm -rf inter.zip jbm.zip inter jbm
 
 # Emoji, on every variant: the Noto Color Emoji font (SIL OFL 1.1) and the
-# list that isotope-emoji, the emoji picker, shows. Data only. 60-isotope.conf
+# list that sengu-emoji, the emoji picker, shows. Data only. 60-sengu.conf
 # adds the font as the last fallback of the generic families and as the
 # "emoji" family. The font's glyphs are PNG images (CBDT), which is why the
 # freetype stage is built with libpng.
 # noto-emoji publishes no font in its release assets, so the font and its
 # licence come from the tagged tree. The list is made from Unicode's
 # emoji-test.txt by tools/gen-emoji-list.sh: one "<emoji> <name>" line per
-# fully-qualified emoji, in /usr/share/isotope/emoji.txt. Nothing publishes
+# fully-qualified emoji, in /usr/share/sengu/emoji.txt. Nothing publishes
 # checksums, so all three files are checked against SHA256s computed when
 # pinned: a Renovate bump of NOTO_EMOJI_VERSION fails here until the PR
 # updates NOTO_EMOJI_SHA256 too. Unicode has no tags Renovate can read; bump
@@ -2307,46 +2307,46 @@ RUN n=https://raw.githubusercontent.com/googlefonts/noto-emoji/v${NOTO_EMOJI_VER
     echo "${UNICODE_EMOJI_SHA256}  emoji-test.txt" | sha256sum -c - && \
     install -Dm0644 -t /emoji/usr/share/fonts/noto-emoji NotoColorEmoji.ttf && \
     install -Dm0644 -t /emoji/usr/share/licenses/noto-emoji OFL.txt && \
-    mkdir -p /emoji/usr/share/isotope && \
-    sh /build/gen-emoji-list.sh emoji-test.txt > /emoji/usr/share/isotope/emoji.txt && \
+    mkdir -p /emoji/usr/share/sengu && \
+    sh /build/gen-emoji-list.sh emoji-test.txt > /emoji/usr/share/sengu/emoji.txt && \
     # A format change in emoji-test.txt must fail here, not ship an empty
     # picker: Unicode 17 has 3944 fully-qualified emoji.
-    [ "$(wc -l < /emoji/usr/share/isotope/emoji.txt)" -gt 3000 ] && \
-    grep -qx '😀 grinning face' /emoji/usr/share/isotope/emoji.txt && \
+    [ "$(wc -l < /emoji/usr/share/sengu/emoji.txt)" -gt 3000 ] && \
+    grep -qx '😀 grinning face' /emoji/usr/share/sengu/emoji.txt && \
     rm -f NotoColorEmoji.ttf OFL.txt emoji-test.txt
 
-# The desktop wallpaper is the release's (Isotope 1, Hydrogen), committed in
-# rootfs/common/usr/share/backgrounds/isotope/ and reached through the stable name
-# isotope-desktop-night.png; tools/wallpapers/ renders it and the build
+# The desktop wallpaper is the release's (Sengu 1, Hydrogen), committed in
+# rootfs/common/usr/share/backgrounds/sengu/ and reached through the stable name
+# sengu-desktop-night.png; tools/wallpapers/ renders it and the build
 # wallpaper a development build points that link at instead. Drawn here at
 # build time, from theme/palette.toml by tools/gen-wallpaper.py (stdlib
 # Python, fixed dither seed, no network): the tiles, the fallback, and the
 # plain night image swaylock uses; niri and COSMIC, whose shells have a light
 # mode, also get the day tiles. The 4K images are scaled down to fit smaller
 # screens.
-FROM toolchain AS isotope-wallpapers
+FROM toolchain AS sengu-wallpapers
 COPY theme/palette.toml /build/theme/palette.toml
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-RUN python3 /build/tools/gen-wallpaper.py /isotope-wallpapers/usr/share/backgrounds/isotope \
-      isotope-tiles-night-3840x2160 isotope-plain-night-1920x1080
+RUN python3 /build/tools/gen-wallpaper.py /sengu-wallpapers/usr/share/backgrounds/sengu \
+      sengu-tiles-night-3840x2160 sengu-plain-night-1920x1080
 
-FROM toolchain AS isotope-wallpapers-day
+FROM toolchain AS sengu-wallpapers-day
 COPY theme/palette.toml /build/theme/palette.toml
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-RUN python3 /build/tools/gen-wallpaper.py /isotope-wallpapers-day/usr/share/backgrounds/isotope \
-      isotope-tiles-day-3840x2160
+RUN python3 /build/tools/gen-wallpaper.py /sengu-wallpapers-day/usr/share/backgrounds/sengu \
+      sengu-tiles-day-3840x2160
 
-# The COSMIC login screen's soft wallpapers: isotope-desktop-{night,day}-blur.png,
+# The COSMIC login screen's soft wallpapers: sengu-desktop-{night,day}-blur.png,
 # a Gaussian blur (sigma 40 px at 4K) of the two desktop wallpapers at a
 # quarter of their size, which the cosmic-greeter patch shows in place of the
 # sharp picture (patches/cosmic/cosmic-greeter). gen-wallpaper.py --blur, stdlib
 # only, about 3 s each. A development build makes its own in build-wallpaper.
-FROM toolchain AS isotope-wallpapers-blur
+FROM toolchain AS sengu-wallpapers-blur
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-COPY rootfs/common/usr/share/backgrounds/isotope/ /build/wallpapers/
+COPY rootfs/common/usr/share/backgrounds/sengu/ /build/wallpapers/
 RUN for mode in night day; do \
-      python3 /build/tools/gen-wallpaper.py --blur /build/wallpapers/isotope-desktop-$mode.png \
-        /isotope-wallpapers-blur/usr/share/backgrounds/isotope/isotope-desktop-$mode-blur.png || exit 1; \
+      python3 /build/tools/gen-wallpaper.py --blur /build/wallpapers/sengu-desktop-$mode.png \
+        /sengu-wallpapers-blur/usr/share/backgrounds/sengu/sengu-desktop-$mode-blur.png || exit 1; \
     done
 
 # --- docker (static bundle) — rootful OCI containers ------------------------
@@ -2602,7 +2602,7 @@ COPY --from=sqlite-gnupg /sqlite-gnupg /
 COPY --from=gnupg /gnupg /
 COPY --from=gnupg /gnupg /signed-flatpak-runtime
 RUN mkdir -p /signed-flatpak-runtime/usr/lib \
-      /signed-flatpak-runtime/usr/share/isotope && \
+      /signed-flatpak-runtime/usr/share/sengu && \
     cp -a /usr/lib/libgcrypt.so* /signed-flatpak-runtime/usr/lib/ && \
     cp -a /usr/lib/libksba.so* /signed-flatpak-runtime/usr/lib/ && \
     cp -a /usr/lib/libnpth.so* /signed-flatpak-runtime/usr/lib/ && \
@@ -2616,27 +2616,27 @@ ARG FLATHUB_DESCRIPTOR_SHA256=3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3
 ARG FLATHUB_PRIMARY_FINGERPRINT=6E5C05D979C76DAF93C081354184DD4D907A7CAE
 RUN curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
       https://dl.flathub.org/repo/flathub.flatpakrepo \
-      -o /signed-flatpak-runtime/usr/share/isotope/flathub.flatpakrepo && \
-    echo "${FLATHUB_DESCRIPTOR_SHA256}  /signed-flatpak-runtime/usr/share/isotope/flathub.flatpakrepo" | \
+      -o /signed-flatpak-runtime/usr/share/sengu/flathub.flatpakrepo && \
+    echo "${FLATHUB_DESCRIPTOR_SHA256}  /signed-flatpak-runtime/usr/share/sengu/flathub.flatpakrepo" | \
       sha256sum -c - && \
     test "$(grep -c '^GPGKey=' \
-      /signed-flatpak-runtime/usr/share/isotope/flathub.flatpakrepo)" -eq 1 && \
+      /signed-flatpak-runtime/usr/share/sengu/flathub.flatpakrepo)" -eq 1 && \
     sed -n 's/^GPGKey=//p' \
-      /signed-flatpak-runtime/usr/share/isotope/flathub.flatpakrepo | \
-      base64 -d > /signed-flatpak-runtime/usr/share/isotope/flathub.gpg && \
+      /signed-flatpak-runtime/usr/share/sengu/flathub.flatpakrepo | \
+      base64 -d > /signed-flatpak-runtime/usr/share/sengu/flathub.gpg && \
     install -d -m700 /tmp/gnupg-home && \
     test "$(GNUPGHOME=/tmp/gnupg-home gpg --batch --with-colons --show-keys \
-      /signed-flatpak-runtime/usr/share/isotope/flathub.gpg 2>/dev/null | \
+      /signed-flatpak-runtime/usr/share/sengu/flathub.gpg 2>/dev/null | \
       awk -F: '$1 == "fpr" {print $10; exit}')" = \
       "${FLATHUB_PRIMARY_FINGERPRINT}"
-RUN : > /signed-flatpak-runtime/usr/share/isotope/gnupg-runtime-size && \
+RUN : > /signed-flatpak-runtime/usr/share/sengu/gnupg-runtime-size && \
     bytes="$(du -sb /signed-flatpak-runtime | awk '{print $1}')" && \
     printf '%s\n' "$bytes" > \
-      /signed-flatpak-runtime/usr/share/isotope/gnupg-runtime-size && \
+      /signed-flatpak-runtime/usr/share/sengu/gnupg-runtime-size && \
     bytes="$(du -sb /signed-flatpak-runtime | awk '{print $1}')" && \
     test "$bytes" -le 20971520 && \
     printf '%s\n' "$bytes" > \
-      /signed-flatpak-runtime/usr/share/isotope/gnupg-runtime-size
+      /signed-flatpak-runtime/usr/share/sengu/gnupg-runtime-size
 
 # AppStream trio — flatpak 1.16 hard-requires libappstream at build.
 FROM toolchain AS libyaml
@@ -2921,9 +2921,9 @@ RUN meson setup buildDir ${COMMON_MESON_FLAGS}
 RUN DESTDIR=/wl-clipboard ninja -C buildDir install
 
 
-# cliphist — the clipboard history of Sway and COSMIC (isotope-clipboard).
+# cliphist — the clipboard history of Sway and COSMIC (sengu-clipboard).
 # `wl-paste --watch cliphist store` records each copy. Static Go binary
-# (CGO_ENABLED=0), like isotope-update, so it runs on musl with no runtime
+# (CGO_ENABLED=0), like sengu-update, so it runs on musl with no runtime
 # linkage. niri needs none: Noctalia keeps its own history.
 FROM golang:1.25.0-alpine3.22 AS cliphist
 # renovate: datasource=github-tags depName=sentriz/cliphist extractVersion=^v(?<version>\d+(\.\d+)*)$
@@ -2934,7 +2934,7 @@ RUN wget -qO- https://github.com/sentriz/cliphist/archive/refs/tags/v${CLIPHIST_
     [ "$(/cliphist/usr/bin/cliphist version 2>&1 | awk '$1 == "version" { print $2 }')" = "${CLIPHIST_VERSION}" ]
 
 
-# restic — the backup engine of `isotope backup` and `isotope restore`:
+# restic — the backup engine of `sengu backup` and `sengu restore`:
 # encrypted, deduplicated snapshots to a directory (a USB disk), SFTP, a REST
 # server or S3. Static Go binary, like cliphist. In every desktop and the
 # server; Dockerfile.agent removes it. restic 0.19 needs Go 1.25.8 or later,
@@ -2951,8 +2951,8 @@ RUN wget -qO- https://github.com/restic/restic/archive/refs/tags/v${RESTIC_VERSI
 # bootvine (codeberg.org/wvhulle/bootvine, GPL-3.0-or-later): a live tree of
 # the boot's systemd jobs, the units that failed and why, and the slowest
 # ones, on tty12. The splash starts it in the initramfs when D is pressed or
-# isotope.bootvine is on the kernel command line (splash/README.md); the
-# 52isotope-bootvine dracut module puts it in the initramfs, not enabled.
+# sengu.bootvine is on the kernel command line (splash/README.md); the
+# 52sengu-bootvine dracut module puts it in the initramfs, not enabled.
 # Pinned to a commit, not a release: v0.1.4 talks to systemd through libdbus
 # and libsystemd, and only later commits replaced both with pure Rust (zbus,
 # sdjournal), which is what lets it build as one static musl binary here.
@@ -3035,7 +3035,7 @@ RUN meson setup buildDir ${COMMON_MESON_FLAGS} -Dpam=enabled -Dgdk-pixbuf=disabl
 RUN DESTDIR=/swaylock ninja -C buildDir install
 
 
-# wlsunset — the sway night light, started by isotope-night-light. It warms the
+# wlsunset — the sway night light, started by sengu-night-light. It warms the
 # screen through wlr-gamma-control, at fixed times (Hadron has no location).
 # niri does not need it: Noctalia has its own night light.
 FROM toolchain AS wlsunset
@@ -3401,7 +3401,7 @@ COPY --from=libxau /libxau /
 COPY --from=libxcb /libxcb /
 COPY --from=x11-libs /x11-libs /
 # The Wayland platform too: the graphical installer (cage and
-# isotope-install-gui) is a Wayland client on every variant, i3 included.
+# sengu-install-gui) is a Wayland client on every variant, i3 included.
 COPY --from=wayland /wayland /
 COPY --from=glslang /glslang /
 COPY --from=mesa-rust /mesa-rust/ /
@@ -3621,7 +3621,7 @@ RUN DESTDIR=/i3 ninja -C buildDir install
 
 # Native X11 desktop tools: xauth for Ly's X session cookie, st terminal, dmenu
 # launcher, xsel clipboard and clipnotify for the clipboard history. These
-# replace foot/fuzzel/wl-clipboard/cliphist; the isotope-xroot stage below
+# replace foot/fuzzel/wl-clipboard/cliphist; the sengu-xroot stage below
 # replaces swaybg.
 FROM toolchain AS x11-desktop-tools
 COPY --from=xorgproto /xorgproto /
@@ -3710,7 +3710,7 @@ RUN curl --retry-all-errors -fL --retry 5 https://github.com/astrand/xclip/archi
     autoreconf -fi && ./configure ${COMMON_CONFIGURE_ARGS} && \
     make -j"$(nproc)" && install -m0755 xclip /x11-desktop-tools/usr/bin/xclip
 
-# xsct is the i3 night light: isotope-night-light runs it every minute, and it
+# xsct is the i3 night light: sengu-night-light runs it every minute, and it
 # sets the X RandR gamma once and exits. One C file against libX11 and
 # libXrandr, which the i3 image already has.
 # renovate: datasource=github-tags depName=faf0/sct extractVersion=^(?<version>\d+(\.\d+)*)$
@@ -3729,7 +3729,7 @@ RUN curl --retry-all-errors -fL --retry 5 https://xorg.freedesktop.org/archive/i
     ./configure ${COMMON_CONFIGURE_ARGS} && \
     make -j"$(nproc)" && install -s -m0755 setxkbmap /x11-desktop-tools/usr/bin/setxkbmap
 # clipnotify waits for the next clipboard change (XFixes) and exits; the
-# isotope-clipboard daemon runs it in a loop to record the i3 clipboard
+# sengu-clipboard daemon runs it in a loop to record the i3 clipboard
 # history, reading the text with xsel and the types with xclip. One C file.
 # Not clipmenu: its C rewrite has no release tag to pin, and its last tagged
 # release is a bash script.
@@ -3741,9 +3741,9 @@ RUN curl --retry-all-errors -fL --retry 5 https://github.com/cdown/clipnotify/ar
     install -m0755 clipnotify /x11-desktop-tools/usr/bin/clipnotify
 
 
-# isotope-xroot: the i3 wallpaper. Paints a PNG scaled to fill each monitor on
+# sengu-xroot: the i3 wallpaper. Paints a PNG scaled to fill each monitor on
 # the X root window, with cairo (already in the i3 image for i3 and dunst).
-FROM toolchain AS isotope-xroot
+FROM toolchain AS sengu-xroot
 COPY --from=xorgproto /xorgproto /
 COPY --from=xcbproto /xcbproto /
 COPY --from=libxau /libxau /
@@ -3754,10 +3754,10 @@ COPY --from=freetype /freetype /
 COPY --from=fontconfig /fontconfig /
 COPY --from=libpng /libpng /
 COPY --from=cairo-x11 /cairo-x11 /
-COPY tools/isotope-xroot.c /build/isotope-xroot.c
-RUN mkdir -p /isotope-xroot/usr/bin && \
-    cc -O2 -Wall -Wextra -Werror /build/isotope-xroot.c $(pkg-config --cflags --libs cairo-xlib cairo-png xrandr x11) -lm \
-      -o /isotope-xroot/usr/bin/isotope-xroot
+COPY tools/sengu-xroot.c /build/sengu-xroot.c
+RUN mkdir -p /sengu-xroot/usr/bin && \
+    cc -O2 -Wall -Wextra -Werror /build/sengu-xroot.c $(pkg-config --cflags --libs cairo-xlib cairo-png xrandr x11) -lm \
+      -o /sengu-xroot/usr/bin/sengu-xroot
 
 
 # X11 notification daemon replacing mako.
@@ -4011,7 +4011,7 @@ RUN DESTDIR=/libgudev ninja -C buildDir install
 # UPower: the org.freedesktop.UPower system service that reports the battery
 # and the AC adapter from /sys/class/power_supply. COSMIC's battery applet and
 # Noctalia show the battery only through it (sway's waybar and i3's
-# isotope-status read /sys themselves). It installs its D-Bus system policy
+# sengu-status read /sys themselves). It installs its D-Bus system policy
 # and activation file, upower.service, its udev rules and hwdb, and its polkit
 # action. --libexecdir=lib for the same reason as polkit (upowerd lands in
 # /usr/lib). The tests are not run: the integration tests need a running
@@ -4299,7 +4299,7 @@ ARG JUST_VERSION=1.43.0
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     cargo install just --version ${JUST_VERSION} --locked --root /usr/local
 COPY tools/cosmic-build.sh /usr/local/bin/cosmic-build
-COPY patches/cosmic /usr/share/isotope-patches
+COPY patches/cosmic /usr/share/sengu-patches
 WORKDIR /build
 
 # greetd, the login daemon cosmic-greeter runs under, and pop-launcher, the
@@ -4366,8 +4366,8 @@ ENV CARGO_TARGET_DIR=/cargo-target
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,id=cosmic-target,target=/cargo-target,sharing=locked cosmic-build xdg-desktop-portal-cosmic && rm -rf /cargo-target/*
 # COSMIC Settings without its Users page: accountsservice writes only /etc,
 # which Kairos rebuilds at every boot, so users added there are lost (booted
-# test, docs/superpowers/specs/2026-11-21-isotope-system-app-design.md,
-# "Users (phase 2)"). Isotope System's Users page is the one place users
+# test, docs/superpowers/specs/2026-11-21-sengu-system-app-design.md,
+# "Users (phase 2)"). Sengu System's Users page is the one place users
 # change. The list is the epoch's default features without page-users;
 # check it again against cosmic-settings/Cargo.toml at every new epoch.
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,id=cosmic-target,target=/cargo-target,sharing=locked \
@@ -4395,8 +4395,8 @@ RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,id=cosmic-target,target=/cargo-target,sharing=locked COSMIC_CARGO_ARGS="--all" cosmic-build cosmic-greeter && rm -rf /cargo-target/*
 # Data-only components: the icon theme (just), the wallpapers (make), and the
 # panel layouts of cosmic-initial-setup (/usr/share/cosmic-layouts), which
-# Isotope Welcome's Layout page reads. cosmic-initial-setup itself (its binary,
-# its autostart file) is not installed: Isotope Welcome is COSMIC's first-login
+# Sengu Welcome's Layout page reads. cosmic-initial-setup itself (its binary,
+# its autostart file) is not installed: Sengu Welcome is COSMIC's first-login
 # flow, as on the other variants.
 RUN mkdir -p /build/icons /build/wallpapers /build/is && \
     curl --retry-all-errors -fsSL --retry 5 https://github.com/pop-os/cosmic-icons/archive/refs/tags/epoch-${COSMIC_VERSION}.tar.gz | tar -xz --strip-components=1 -C /build/icons && \
@@ -4462,13 +4462,13 @@ RUN curl --retry-all-errors -fsSL --retry 5 https://icon-theme.freedesktop.org/r
     meson setup build --prefix=/usr && DESTDIR=/hicolor-icon-theme ninja -C build install && \
     test -f /hicolor-icon-theme/usr/share/icons/hicolor/index.theme
 
-# Conflux, the Isotope icon theme (GPL-3.0 icons, data only), on every variant.
+# Conflux, the Sengu icon theme (GPL-3.0 icons, data only), on every variant.
 # Only what its index.theme lists is installed (index.theme and the directories
 # in Directories= that exist, with the @2x links of ScaledDirectories=), not the whole
 # repo: no Workspace/, images/, preview.png, update.sh or .github/. Its LICENSE
 # and CREDITS.md go to /usr/share/licenses/conflux with a SOURCE file (upstream
-# URL and pinned commit). The icons are unmodified; Isotope adds alias symlinks
-# (theme/conflux-links.txt, installed to /usr/share/isotope), the apps/48 link,
+# URL and pinned commit). The icons are unmodified; Sengu adds alias symlinks
+# (theme/conflux-links.txt, installed to /usr/share/sengu), the apps/48 link,
 # and rewrites the Inherits line of index.theme.
 # That Inherits line names Adwaita and breeze, which the image does not have, so
 # it inherits Cosmic (pop-os/cosmic-icons, installed here the way its justfile
@@ -4485,7 +4485,7 @@ ARG CONFLUX_COMMIT=85b0ef6dc59e4d459364337a92a14f604a2baa82
 ARG COSMIC_VERSION=1.11.0
 COPY theme/conflux-links.txt theme/conflux-missing.txt /build/
 RUN i=/icon-themes/usr/share/icons && c=$i/Conflux && s=/build/conflux && l=/icon-themes/usr/share/licenses/conflux && \
-    mkdir -p $c $s $l $i/Cosmic /build/cosmic-icons /icon-themes/usr/share/isotope && \
+    mkdir -p $c $s $l $i/Cosmic /build/cosmic-icons /icon-themes/usr/share/sengu && \
     curl --retry-all-errors -fsSL --retry 5 https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme/archive/${CONFLUX_COMMIT}.tar.gz | tar -xz --strip-components=1 -C $s && \
     install -m0644 $s/index.theme $c/index.theme && \
     for d in $(sed -n 's/^Directories=//p' $s/index.theme | tr ',' ' '); do \
@@ -4500,8 +4500,8 @@ RUN i=/icon-themes/usr/share/icons && c=$i/Conflux && s=/build/conflux && l=/ico
       'Conflux icon theme, by MoshiurRahmanAdib, licensed GPL-3.0 (see LICENSE; credits in CREDITS.md).' \
       'Upstream: https://github.com/MoshiurRahmanAdib/Conflux-Icon-Theme' \
       "Commit:   ${CONFLUX_COMMIT}" \
-      'The icons are installed unmodified. Isotope adds alias symlinks only (listed in' \
-      '/usr/share/isotope/conflux-links.txt), the apps/48 link, and sets the Inherits line' \
+      'The icons are installed unmodified. Sengu adds alias symlinks only (listed in' \
+      '/usr/share/sengu/conflux-links.txt), the apps/48 link, and sets the Inherits line' \
       'of index.theme to Cosmic,hicolor. Dangling upstream links and the helper script' \
       'apps/scalable/optimize.sh are not installed.' > $l/SOURCE && \
     rm -rf $s && \
@@ -4518,7 +4518,7 @@ RUN i=/icon-themes/usr/share/icons && c=$i/Conflux && s=/build/conflux && l=/ico
       [ $n -gt 0 ] || { echo "conflux-links.txt: no $name.svg in Conflux for $id" >&2; exit 1; }; \
     done && \
     ln -s scalable $c/apps/48 && \
-    install -Dm0644 /build/conflux-links.txt /build/conflux-missing.txt /icon-themes/usr/share/isotope/ && \
+    install -Dm0644 /build/conflux-links.txt /build/conflux-missing.txt /icon-themes/usr/share/sengu/ && \
     rm -rf /build/cosmic-icons && \
     find -L $c -type l -exec rm -f {} + && \
     grep -qx 'Inherits=Cosmic,hicolor' $c/index.theme && \
@@ -4952,7 +4952,7 @@ RUN CGO_ENABLED=1 go build -mod=vendor -trimpath -ldflags="-s -w" -tags nethttpo
 # The printing payload: the runtime files of the stages above and of part one
 # (Avahi, CUPS, libusb, libdaemon), with no headers, pkg-config, static
 # libraries, man pages or docs, stripped. desktop-default copies it; the
-# server does not. /usr/share/isotope/printing.files lists every file, so
+# server does not. /usr/share/sengu/printing.files lists every file, so
 # Dockerfile.agent can remove exactly these.
 FROM toolchain AS printing-files
 COPY --from=libusb /libusb /p/
@@ -4981,12 +4981,12 @@ RUN rm -rf usr/include usr/lib/pkgconfig usr/share/pkgconfig usr/lib/cmake usr/s
     for f in $(find usr -type f \( -name '*.so*' -o -perm -u+x \)); do \
       case "$(head -c 4 "$f" | od -An -c | tr -d ' ')" in *ELF*) strip --strip-unneeded "$f" ;; esac; \
     done && \
-    mkdir -p var/lib/cups usr/share/isotope && \
+    mkdir -p var/lib/cups usr/share/sengu && \
     # The list leaves out lcms2 and libjpeg: general libraries another
     # component of an image may link (niri's has lcms2), which the agent's
     # removal must not take away.
     { find . ! -type d | sed 's#^\.##' | grep -v -e '^/usr/lib/liblcms2\.so' -e '^/usr/lib/libjpeg\.so'; \
-      echo /usr/share/isotope/printing.files; } | sort -u > usr/share/isotope/printing.files && \
+      echo /usr/share/sengu/printing.files; } | sort -u > usr/share/sengu/printing.files && \
     for f in usr/sbin/cupsd usr/sbin/lpadmin usr/sbin/cups-browsed usr/sbin/avahi-daemon usr/sbin/ipp-usb usr/bin/gs \
              usr/lib/cups/filter/universal usr/lib/cups/backend/dnssd usr/lib/cups/backend/ipp \
              usr/share/cups/data/testprint; do \
@@ -5141,7 +5141,7 @@ RUN make -j"$(nproc)" && make install DESTDIR=/libblockdev && \
 
 # exfatprogs: mkfs.exfat, fsck.exfat, tune.exfat, exfatlabel, dump.exfat and
 # exfat2img. libblockdev's fs plugin runs mkfs.exfat when udisks2 formats a
-# disk as exFAT (the Disks page of Isotope System), and exfatlabel to read or
+# disk as exFAT (the Disks page of Sengu System), and exfatlabel to read or
 # set its label. No libraries. desktop-default copies the binaries to /usr/bin
 # (the base image's /usr/sbin is a link to it). -V prints the version and
 # exits 1, so the check reads what it prints.
@@ -5161,7 +5161,7 @@ RUN make -j"$(nproc)" && make install DESTDIR=/exfatprogs && rm -rf /exfatprogs/
 
 # udisks2: the org.freedesktop.UDisks2 system service that mounts and unmounts
 # removable disks for an unprivileged session (udisksctl, and the file manager
-# and Isotope's Backup page through D-Bus). It installs its D-Bus policy and
+# and Sengu's Backup page through D-Bus). It installs its D-Bus policy and
 # activation file, udisks2.service, its udev rules and its polkit actions.
 # --libexecdir=/usr/lib puts udisksd in /usr/lib/udisks2 (not in /usr/libexec,
 # a persistent path on Kairos). The daemon needs the libblockdev plugins above;
@@ -5246,9 +5246,9 @@ RUN curl -fL --retry 5 --retry-delay 3 --retry-all-errors https://github.com/fwu
 WORKDIR /build/src
 RUN pip3 install meson ninja pefile
 RUN env -u LDFLAGS -u CFLAGS meson setup buildDir --prefix=/usr --libdir=lib --libexecdir=lib --buildtype=release \
-      -Defi_sbat_distro_id=isotope -Defi_sbat_distro_summary=Isotope \
+      -Defi_sbat_distro_id=sengu -Defi_sbat_distro_summary=Sengu \
       -Defi_sbat_distro_pkgname=fwupd-efi -Defi_sbat_distro_version=${FWUPD_EFI_VERSION} \
-      -Defi_sbat_distro_url=https://github.com/kairos-io/isotope
+      -Defi_sbat_distro_url=https://github.com/kairos-io/sengu
 RUN DESTDIR=/fwupd-efi ninja -C buildDir install && \
     test -f /fwupd-efi/usr/lib/fwupd/efi/fwupdx64.efi && \
     rm -rf /fwupd-efi/usr/lib/debug && \
@@ -5287,7 +5287,7 @@ RUN meson setup buildDir ${COMMON_MESON_FLAGS} --libexecdir=lib \
       -Dbash_completion=false -Dfish_completion=false -Dfirmware-packager=false \
       -Dgnutls=disabled -Dopenssl=enabled -Dpolkit=enabled -Dsystemd=enabled -Dlogind=enabled \
       -Dlibdrm=disabled -Dlibmnl=disabled -Dpassim=disabled -Dplugin_modem_manager=disabled \
-      -Dplugin_uefi_capsule_splash=false -Defi_binary=false -Defi_os_dir=isotope \
+      -Dplugin_uefi_capsule_splash=false -Defi_binary=false -Defi_os_dir=sengu \
       -Dlvfs=true -Dsupported_build=enabled -Dvendor_ids_dir=/usr/share/hwdata \
       -Dpython=/usr/bin/python3
 RUN DESTDIR=/fwupd ninja -C buildDir install && \
@@ -5461,7 +5461,7 @@ RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry
 # niri's release profile keeps line-table debug info (~130 MB binary); the
 # installed copy is stripped.
 # rootfs/niri's niri.desktop replaces the one installed here: it starts
-# isotope-niri-session (the GPU check, then niri-session).
+# sengu-niri-session (the GPU check, then niri-session).
 FROM niri-build AS niri
 # renovate: datasource=github-tags depName=YaLTeR/niri extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG NIRI_VERSION=26.04
@@ -5570,12 +5570,12 @@ RUN d=/adwaita-cursors/usr/share/icons && mkdir -p $d/Adwaita $d/default && \
 # Flatpak apps learn the colour scheme (org.freedesktop.appearance
 # color-scheme) and, for GTK3 apps, the theme and fonts. xdg-desktop-portal-gtk
 # reads them from org.gnome.desktop.interface. Hadron's defaults are a vendor
-# override: dark colour scheme, Adwaita-dark for GTK3, and the Isotope fonts
-# (the isotope-fonts stage) by their real family names, because a Flatpak sees
+# override: dark colour scheme, Adwaita-dark for GTK3, and the Sengu fonts
+# (the sengu-fonts stage) by their real family names, because a Flatpak sees
 # the host's font files but not its fontconfig aliases. GTK3 has the dark
 # Adwaita built in only as a variant, so the theme named Adwaita-dark is a
 # one-line stylesheet that imports it. COSMIC adds its own override
-# (rootfs/cosmic/usr/share/glib-2.0/schemas/91_isotope-cosmic.gschema.override)
+# (rootfs/cosmic/usr/share/glib-2.0/schemas/91_sengu-cosmic.gschema.override)
 # that puts GTK's window buttons on the left, as its patched libcosmic does.
 #
 # No dconf: GLib then uses its keyfile backend, which reads the compiled schemas
@@ -5602,11 +5602,11 @@ RUN pip3 install meson ninja
 RUN meson setup buildDir ${COMMON_MESON_FLAGS} -Dintrospection=false && \
     DESTDIR=/gsettings-desktop-schemas ninja -C buildDir install
 RUN d=/gsettings-desktop-schemas/usr/share && \
-    printf '%s\n' '# Isotope defaults: dark apps and the Isotope fonts, including Flatpak apps through the portal.' \
+    printf '%s\n' '# Sengu defaults: dark apps and the Sengu fonts, including Flatpak apps through the portal.' \
       '[org.gnome.desktop.interface]' "color-scheme='prefer-dark'" "gtk-theme='Adwaita-dark'" \
       "font-name='Inter Variable 10.5'" "icon-theme='Conflux'" "document-font-name='Inter Variable 10.5'" \
       "monospace-font-name='JetBrains Mono 10.5'" \
-      > $d/glib-2.0/schemas/90_isotope.gschema.override && \
+      > $d/glib-2.0/schemas/90_sengu.gschema.override && \
     mkdir -p $d/themes/Adwaita-dark/gtk-3.0 && \
     printf '@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");\n' \
       > $d/themes/Adwaita-dark/gtk-3.0/gtk.css && \
@@ -6154,9 +6154,9 @@ COPY --from=cpp-date /cpp-date /
 COPY --from=libdbusmenu /libdbusmenu /
 COPY --from=waybar /waybar /
 COPY --from=nerdfont /nerdfont /
-COPY --from=isotope-fonts /isotope-fonts /
+COPY --from=sengu-fonts /sengu-fonts /
 COPY --from=emoji /emoji /
-COPY --from=isotope-wallpapers /isotope-wallpapers /
+COPY --from=sengu-wallpapers /sengu-wallpapers /
 # Fallback icon theme and the Adwaita cursors (system default via
 # /usr/share/icons/default), as on niri.
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
@@ -6174,7 +6174,7 @@ COPY --from=xdg-desktop-portal /xdg-desktop-portal /
 COPY --from=xdg-desktop-portal-gtk /xdg-desktop-portal-gtk /
 COPY --from=xdg-desktop-portal-wlr /xdg-desktop-portal-wlr /
 COPY --from=gsettings-desktop-schemas /gsettings-desktop-schemas /
-# polkit, which answers isotope-updated's "may this user install updates?"
+# polkit, which answers sengu-updated's "may this user install updates?"
 COPY --from=duktape /duktape /
 COPY --from=polkit /polkit /
 
@@ -6216,7 +6216,7 @@ COPY --from=xlibre /xlibre /
 COPY --from=xlibre-input-libinput /xlibre-input-libinput /
 COPY --from=i3 /i3 /
 COPY --from=x11-desktop-tools /x11-desktop-tools /
-COPY --from=isotope-xroot /isotope-xroot /
+COPY --from=sengu-xroot /sengu-xroot /
 COPY --from=dunst /dunst /
 COPY --from=i3lock /i3lock /
 COPY --from=xss-lock /xss-lock /
@@ -6254,9 +6254,9 @@ COPY --from=bluez-full /bluez-full /
 COPY --from=libical-runtime /libical-runtime /
 # Shared visual assets + login manager.
 COPY --from=nerdfont /nerdfont /
-COPY --from=isotope-fonts /isotope-fonts /
+COPY --from=sengu-fonts /sengu-fonts /
 COPY --from=emoji /emoji /
-COPY --from=isotope-wallpapers /isotope-wallpapers /
+COPY --from=sengu-wallpapers /sengu-wallpapers /
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
 COPY --from=adwaita-cursors /adwaita-cursors /
@@ -6269,7 +6269,7 @@ COPY --from=gtk3-x11 /gtk3-x11 /
 COPY --from=xdg-desktop-portal /xdg-desktop-portal /
 COPY --from=xdg-desktop-portal-gtk-x11 /xdg-desktop-portal-gtk-x11 /
 COPY --from=gsettings-desktop-schemas /gsettings-desktop-schemas /
-# polkit, which answers isotope-updated's "may this user install updates?", and
+# polkit, which answers sengu-updated's "may this user install updates?", and
 # the update tray's host: snixembed shows its StatusNotifierItem in i3bar,
 # which hosts only XEmbed icons. It uses the same GTK3 X11 build as the portal.
 COPY --from=duktape /duktape /
@@ -6354,24 +6354,24 @@ COPY --from=xdg-desktop-portal /xdg-desktop-portal /
 COPY --from=greetd /greetd /
 COPY --from=pop-launcher /pop-launcher /
 COPY --from=cosmic /cosmic /
-# fuzzel and the font library it links: the picker of the Isotope menu
-# (isotope-pick) and the emoji picker.
+# fuzzel and the font library it links: the picker of the Sengu menu
+# (sengu-pick) and the emoji picker.
 COPY --from=fcft /fcft /
 COPY --from=fuzzel /fuzzel /
 # wl-clipboard: wl-copy puts the emoji picker's choice on the clipboard
-# (isotope-emoji), and wl-paste --watch feeds cliphist the clipboard history
-# (isotope-clipboard). cosmic-comp offers the data-control protocols to every
+# (sengu-emoji), and wl-paste --watch feeds cliphist the clipboard history
+# (sengu-clipboard). cosmic-comp offers the data-control protocols to every
 # client that is not in a sandbox, so wl-paste needs no setting.
 COPY --from=wl-clipboard /wl-clipboard /
 COPY --from=cliphist /cliphist /
 COPY --from=cosmic-fonts /cosmic-fonts /
 # gsettings-desktop-schemas, for the GTK window-button override in
-# rootfs/cosmic/usr/share/glib-2.0/schemas (and Isotope's shared override).
+# rootfs/cosmic/usr/share/glib-2.0/schemas (and Sengu's shared override).
 COPY --from=gsettings-desktop-schemas /gsettings-desktop-schemas /
 # xdg-desktop-portal-gtk, as the second Settings backend after COSMIC's: it
 # serves org.gnome.desktop.wm.preferences button-layout and
 # org.gnome.desktop.interface icon-theme (the two keys xdg-desktop-portal-cosmic
-# lacks), so Flatpak GTK apps follow the Isotope look. rootfs/cosmic's
+# lacks), so Flatpak GTK apps follow the Sengu look. rootfs/cosmic's
 # cosmic-portals.conf lists it after cosmic, so the colour scheme still comes
 # from COSMIC. It needs the GTK3 stack, which COSMIC's own apps do not.
 COPY --from=cairo /cairo /
@@ -6389,10 +6389,10 @@ COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
 COPY --from=musl-locales /musl-locales /
 COPY --from=nerdfont /nerdfont /
-COPY --from=isotope-fonts /isotope-fonts /
+COPY --from=sengu-fonts /sengu-fonts /
 COPY --from=emoji /emoji /
-COPY --from=isotope-wallpapers /isotope-wallpapers /
-COPY --from=isotope-wallpapers-day /isotope-wallpapers-day /
+COPY --from=sengu-wallpapers /sengu-wallpapers /
+COPY --from=sengu-wallpapers-day /sengu-wallpapers-day /
 
 
 FROM scratch AS niri-rootfs
@@ -6497,15 +6497,15 @@ COPY --from=gsettings-desktop-schemas /gsettings-desktop-schemas /
 COPY --from=tllist /tllist /
 COPY --from=fcft /fcft /
 COPY --from=foot /foot /
-# fuzzel: the picker of the Isotope menu (isotope-pick).
+# fuzzel: the picker of the Sengu menu (sengu-pick).
 COPY --from=fuzzel /fuzzel /
 COPY --from=wl-clipboard /wl-clipboard /
 COPY --from=cosmic-fonts /cosmic-fonts /
 COPY --from=nerdfont /nerdfont /
-COPY --from=isotope-fonts /isotope-fonts /
+COPY --from=sengu-fonts /sengu-fonts /
 COPY --from=emoji /emoji /
-COPY --from=isotope-wallpapers /isotope-wallpapers /
-COPY --from=isotope-wallpapers-day /isotope-wallpapers-day /
+COPY --from=sengu-wallpapers /sengu-wallpapers /
+COPY --from=sengu-wallpapers-day /sengu-wallpapers-day /
 COPY --from=hicolor-icon-theme /hicolor-icon-theme /
 COPY --from=icon-themes /icon-themes /
 COPY --from=adwaita-cursors /adwaita-cursors /
@@ -6524,29 +6524,29 @@ COPY rootfs/sway/ /
 FROM common-config AS i3-config
 COPY rootfs/i3/ /
 
-# The Isotope theme as COSMIC's system defaults: the builder and the computed
+# The Sengu theme as COSMIC's system defaults: the builder and the computed
 # theme, dark and light, written by libcosmic's own cosmic-theme crate from
 # theme/cosmic-theme.json, so the numbers are COSMIC's and not ours. The crate
-# sits at tools/isotope-cosmic-theme because its tests include_str the JSON as
+# sits at tools/sengu-cosmic-theme because its tests include_str the JSON as
 # ../../theme/cosmic-theme.json. The build fails if the computed accent differs
 # from the one in the JSON.
 FROM cosmic-build AS cosmic-theme
 WORKDIR /src
-COPY tools/isotope-cosmic-theme tools/isotope-cosmic-theme
+COPY tools/sengu-cosmic-theme tools/sengu-cosmic-theme
 COPY theme/cosmic-theme.json theme/cosmic-theme.json
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,id=cosmic-theme-target,target=/cargo-target,sharing=locked \
-    cd tools/isotope-cosmic-theme && export CARGO_TARGET_DIR=/cargo-target && \
+    cd tools/sengu-cosmic-theme && export CARGO_TARGET_DIR=/cargo-target && \
     cargo test --locked && \
     cargo run --release --locked -- ../../theme/cosmic-theme.json /cosmic-theme/usr/share/cosmic && \
     test -s /cosmic-theme/usr/share/cosmic/com.system76.CosmicTheme.Dark/v2/accent && \
     test -s /cosmic-theme/usr/share/cosmic/com.system76.CosmicTheme.Light/v2/accent && \
     test "$(cat /cosmic-theme/usr/share/cosmic/com.system76.CosmicTheme.Mode/v1/is_dark)" = true
 
-# Isotope's own COSMIC panel applets: applets/, a Cargo workspace (see
-# applets/Cargo.toml and applets/justfile): the Isotope mark and the focused
-# app at the left of the top bar (isotope-applet-mark, panel ID
-# io.kairos.Isotope.Mark) and the quick settings at the right
-# (isotope-applet-quick, io.kairos.Isotope.QuickSettings). Built like a stock
+# Sengu's own COSMIC panel applets: applets/, a Cargo workspace (see
+# applets/Cargo.toml and applets/justfile): the Sengu mark and the focused
+# app at the left of the top bar (sengu-applet-mark, panel ID
+# io.kairos.Sengu.Mark) and the quick settings at the right
+# (sengu-applet-quick, io.kairos.Sengu.QuickSettings). Built like a stock
 # COSMIC component, through cosmic-build's directory mode, so the libcosmic
 # patches apply to them and every installed ELF is ldd-checked. Their
 # libcosmic is the rev cosmic-applets pins (test/cosmic-build/
@@ -6555,41 +6555,41 @@ RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry
 # the COSMIC halves come prebuilt, and locally the neighbouring stages empty
 # the shared cosmic-target cache after each component.
 # The unit tests run first, in their own target dir; one of them compares the
-# mark's icon with docs/assets/isotope-mark.svg at its path in the repo, so
+# mark's icon with docs/assets/sengu-mark.svg at its path in the repo, so
 # that file is copied to the same place relative to applets/.
-FROM cosmic-build AS isotope-applets
+FROM cosmic-build AS sengu-applets
 # renovate: datasource=github-tags depName=pop-os/cosmic-session extractVersion=^epoch-(?<version>\d+(\.\d+)*)$
 ARG COSMIC_VERSION=1.11.0
 ENV COSMIC_VERSION=${COSMIC_VERSION} COSMIC_OUT=/cosmic
 ENV CARGO_TARGET_DIR=/cargo-target
 COPY applets /src/applets
-COPY docs/assets/isotope-mark.svg /src/docs/assets/isotope-mark.svg
+COPY docs/assets/sengu-mark.svg /src/docs/assets/sengu-mark.svg
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked --mount=type=cache,id=cosmic-target,target=/cargo-target,sharing=locked \
     (cd /src/applets && CARGO_TARGET_DIR=/cargo-target/applets-test cargo test --locked) && \
     cosmic-build /src/applets && rm -rf /cargo-target/* && \
-    test -x /cosmic/usr/bin/isotope-applet-mark && \
-    grep -qa window_controls_left /cosmic/usr/bin/isotope-applet-mark && \
-    test -f /cosmic/usr/share/applications/io.kairos.Isotope.Mark.desktop && \
-    test -f /cosmic/usr/share/icons/hicolor/scalable/apps/io.kairos.Isotope.Mark-symbolic.svg && \
-    test -x /cosmic/usr/bin/isotope-applet-quick && \
-    grep -qa window_controls_left /cosmic/usr/bin/isotope-applet-quick && \
-    test -f /cosmic/usr/share/applications/io.kairos.Isotope.QuickSettings.desktop && \
-    test -f /cosmic/usr/share/icons/hicolor/scalable/apps/io.kairos.Isotope.QuickSettings-symbolic.svg
+    test -x /cosmic/usr/bin/sengu-applet-mark && \
+    grep -qa window_controls_left /cosmic/usr/bin/sengu-applet-mark && \
+    test -f /cosmic/usr/share/applications/io.kairos.Sengu.Mark.desktop && \
+    test -f /cosmic/usr/share/icons/hicolor/scalable/apps/io.kairos.Sengu.Mark-symbolic.svg && \
+    test -x /cosmic/usr/bin/sengu-applet-quick && \
+    grep -qa window_controls_left /cosmic/usr/bin/sengu-applet-quick && \
+    test -f /cosmic/usr/share/applications/io.kairos.Sengu.QuickSettings.desktop && \
+    test -f /cosmic/usr/share/icons/hicolor/scalable/apps/io.kairos.Sengu.QuickSettings-symbolic.svg
 
 FROM common-config AS cosmic-config
 COPY rootfs/cosmic/ /
-# Isotope's own applets (the isotope-applets stage), next to COSMIC's.
-COPY --from=isotope-applets /cosmic/ /
-# The Isotope panel defaults live once, in the Isotope layout (the Layout page
+# Sengu's own applets (the sengu-applets stage), next to COSMIC's.
+COPY --from=sengu-applets /cosmic/ /
+# The Sengu panel defaults live once, in the Sengu layout (the Layout page
 # installs that dir into a user's config); the system defaults are a copy of
 # it, so the two cannot drift. No RUN: this stage has no shell. Each COPY
 # below is one config dir of the layout (a new one needs a line here);
 # test/look/check-look.sh diffs them against the layout.
-COPY rootfs/cosmic/usr/share/cosmic-layouts/isotope/com.system76.CosmicPanel /usr/share/cosmic/com.system76.CosmicPanel
-COPY rootfs/cosmic/usr/share/cosmic-layouts/isotope/com.system76.CosmicPanel.Panel /usr/share/cosmic/com.system76.CosmicPanel.Panel
-COPY rootfs/cosmic/usr/share/cosmic-layouts/isotope/com.system76.CosmicPanel.Dock /usr/share/cosmic/com.system76.CosmicPanel.Dock
+COPY rootfs/cosmic/usr/share/cosmic-layouts/sengu/com.system76.CosmicPanel /usr/share/cosmic/com.system76.CosmicPanel
+COPY rootfs/cosmic/usr/share/cosmic-layouts/sengu/com.system76.CosmicPanel.Panel /usr/share/cosmic/com.system76.CosmicPanel.Panel
+COPY rootfs/cosmic/usr/share/cosmic-layouts/sengu/com.system76.CosmicPanel.Dock /usr/share/cosmic/com.system76.CosmicPanel.Dock
 COPY --from=cosmic-theme /cosmic-theme/ /
-COPY --from=isotope-wallpapers-blur /isotope-wallpapers-blur/ /
+COPY --from=sengu-wallpapers-blur /sengu-wallpapers-blur/ /
 
 FROM common-config AS niri-config
 COPY rootfs/niri/ /
@@ -6617,56 +6617,56 @@ COPY --from=duktape /duktape /
 COPY --from=polkit /polkit /
 
 FROM scratch AS server-config
-# The disk passphrase prompt in the initramfs (isotope-unlock, and the splash
+# The disk passphrase prompt in the initramfs (sengu-unlock, and the splash
 # answering the password agent), the console font and the GRUB theme.
 COPY rootfs/common/etc/dracut.conf.d/ /etc/dracut.conf.d/
 COPY rootfs/common/usr/lib/dracut/ /usr/lib/dracut/
 COPY rootfs/common/etc/vconsole.conf /etc/vconsole.conf
 # The language that the text installer writes to /etc/locale.conf, for login shells.
-COPY rootfs/common/etc/profile.d/isotope-locale.sh /etc/profile.d/isotope-locale.sh
+COPY rootfs/common/etc/profile.d/sengu-locale.sh /etc/profile.d/sengu-locale.sh
 COPY rootfs/common/etc/kairos/ /etc/kairos/
-COPY rootfs/common/usr/libexec/isotope-grub-theme /usr/libexec/isotope-grub-theme
-COPY rootfs/common/system/oem/08_isotope_rename.yaml rootfs/common/system/oem/09_isotope_grub_theme.yaml rootfs/common/system/oem/10_isotope_grub_env.yaml rootfs/common/system/oem/11_isotope_efi_boot_entry.yaml /system/oem/
+COPY rootfs/common/usr/libexec/sengu-grub-theme /usr/libexec/sengu-grub-theme
+COPY rootfs/common/system/oem/08_sengu_rename.yaml rootfs/common/system/oem/09_sengu_grub_theme.yaml rootfs/common/system/oem/10_sengu_grub_env.yaml rootfs/common/system/oem/11_sengu_efi_boot_entry.yaml /system/oem/
 # The installer, and system extensions.
-COPY rootfs/common/system/oem/90_desktop_installer.yaml rootfs/common/system/oem/93_isotope_extensions.yaml /system/oem/
-COPY rootfs/common/etc/isotope/extensions.conf /etc/isotope/extensions.conf
+COPY rootfs/common/system/oem/90_desktop_installer.yaml rootfs/common/system/oem/93_sengu_extensions.yaml /system/oem/
+COPY rootfs/common/etc/sengu/extensions.conf /etc/sengu/extensions.conf
 # The update service, its D-Bus activation and its polkit policy.
-COPY rootfs/common/usr/lib/systemd/system/isotope-updated.service /usr/lib/systemd/system/isotope-updated.service
+COPY rootfs/common/usr/lib/systemd/system/sengu-updated.service /usr/lib/systemd/system/sengu-updated.service
 # Kernel errors off the boot screen: the command line's loglevel= applied again
-# in the real root (isotope-console-level.service).
-COPY rootfs/common/usr/lib/systemd/system/isotope-console-level.service /usr/lib/systemd/system/isotope-console-level.service
-COPY rootfs/common/usr/libexec/isotope-console-level /usr/libexec/isotope-console-level
+# in the real root (sengu-console-level.service).
+COPY rootfs/common/usr/lib/systemd/system/sengu-console-level.service /usr/lib/systemd/system/sengu-console-level.service
+COPY rootfs/common/usr/libexec/sengu-console-level /usr/libexec/sengu-console-level
 # A serial getty only on a port with a UART behind it, and the tss user for the
 # TPM udev rules.
 COPY rootfs/common/usr/lib/systemd/system/serial-getty@.service.d/ /usr/lib/systemd/system/serial-getty@.service.d/
-COPY rootfs/common/usr/libexec/isotope-serial-present /usr/libexec/isotope-serial-present
+COPY rootfs/common/usr/libexec/sengu-serial-present /usr/libexec/sengu-serial-present
 COPY rootfs/common/usr/lib/sysusers.d/tpm2-tss.conf /usr/lib/sysusers.d/tpm2-tss.conf
 COPY rootfs/common/etc/systemd/system/sysinit.target.wants/ /etc/systemd/system/sysinit.target.wants/
 COPY rootfs/common/usr/share/dbus-1/ /usr/share/dbus-1/
 COPY rootfs/common/usr/share/polkit-1/ /usr/share/polkit-1/
 # smartd stays off (smartmontools comes from its layer, copied in server-default).
-COPY rootfs/common/usr/lib/systemd/system-preset/80-isotope-smartd.preset /usr/lib/systemd/system-preset/80-isotope-smartd.preset
-# Backups: the daily timer of `isotope backup --scheduled`, and the one-shot
+COPY rootfs/common/usr/lib/systemd/system-preset/80-sengu-smartd.preset /usr/lib/systemd/system-preset/80-sengu-smartd.preset
+# Backups: the daily timer of `sengu backup --scheduled`, and the one-shot
 # after a whole restore.
-COPY rootfs/common/usr/lib/systemd/system/isotope-backup.service rootfs/common/usr/lib/systemd/system/isotope-backup.timer rootfs/common/usr/lib/systemd/system/isotope-restore-finish.service /usr/lib/systemd/system/
-# Automatic updates: the daily timer of `isotope update --auto` (it does
-# nothing until `isotope update auto on`).
-COPY rootfs/common/usr/lib/systemd/system/isotope-autoupdate.service rootfs/common/usr/lib/systemd/system/isotope-autoupdate.timer /usr/lib/systemd/system/
+COPY rootfs/common/usr/lib/systemd/system/sengu-backup.service rootfs/common/usr/lib/systemd/system/sengu-backup.timer rootfs/common/usr/lib/systemd/system/sengu-restore-finish.service /usr/lib/systemd/system/
+# Automatic updates: the daily timer of `sengu update --auto` (it does
+# nothing until `sengu update auto on`).
+COPY rootfs/common/usr/lib/systemd/system/sengu-autoupdate.service rootfs/common/usr/lib/systemd/system/sengu-autoupdate.timer /usr/lib/systemd/system/
 # Firmware: the LVFS metadata refresh only on an installed system, daily.
-# The polkit rule (50-isotope-fwupd.rules) comes with the polkit-1 copy above.
+# The polkit rule (50-sengu-fwupd.rules) comes with the polkit-1 copy above.
 COPY rootfs/common/usr/lib/systemd/system/fwupd-refresh.timer.d/ /usr/lib/systemd/system/fwupd-refresh.timer.d/
 COPY rootfs/common/usr/lib/systemd/system/fwupd-refresh.service.d/ /usr/lib/systemd/system/fwupd-refresh.service.d/
 # Docker: its units, and the boot stage that persists /var/lib/docker and
 # starts the daemon on the installed system only.
 COPY rootfs/common/usr/lib/systemd/system/docker.service rootfs/common/usr/lib/systemd/system/docker.socket /usr/lib/systemd/system/
 COPY rootfs/common/system/oem/92_docker.yaml /system/oem/92_docker.yaml
-COPY rootfs/common/system/oem/94_isotope_state.yaml /system/oem/94_isotope_state.yaml
+COPY rootfs/common/system/oem/94_sengu_state.yaml /system/oem/94_sengu_state.yaml
 # The firewall: its unit (linked into sysinit.target by the
 # sysinit.target.wants copy above), the loader, the base ruleset and the
 # default allowed list (SSH).
-COPY rootfs/common/usr/lib/systemd/system/isotope-firewall.service /usr/lib/systemd/system/isotope-firewall.service
-COPY rootfs/common/usr/libexec/isotope-firewall /usr/libexec/isotope-firewall
-COPY rootfs/common/usr/share/isotope/firewall.nft rootfs/common/usr/share/isotope/firewall-default.nft /usr/share/isotope/
+COPY rootfs/common/usr/lib/systemd/system/sengu-firewall.service /usr/lib/systemd/system/sengu-firewall.service
+COPY rootfs/common/usr/libexec/sengu-firewall /usr/libexec/sengu-firewall
+COPY rootfs/common/usr/share/sengu/firewall.nft rootfs/common/usr/share/sengu/firewall-default.nft /usr/share/sengu/
 COPY rootfs/server/ /
 
 FROM ${DESKTOP}-rootfs AS desktop-rootfs
@@ -6695,7 +6695,7 @@ FROM golang:1.25.0-alpine3.22 AS install-ui-build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY cmd/isotope-install-ui/ cmd/isotope-install-ui/
+COPY cmd/sengu-install-ui/ cmd/sengu-install-ui/
 COPY pkg/installer/ pkg/installer/
 COPY pkg/i18n/ pkg/i18n/
 # The trailing check is a smoke test: the binary must run and reject an unknown
@@ -6704,14 +6704,14 @@ COPY pkg/i18n/ pkg/i18n/
 # fails the RUN -- written as `... && bin --nonsense; [ $? -eq 2 ]` the RUN's
 # status would be the test's alone, and a build that happened to exit 2 would
 # "pass" having produced no binary at all.
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/isotope-install-ui ./cmd/isotope-install-ui \
-    && { /out/isotope-install-ui --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sengu-install-ui ./cmd/sengu-install-ui \
+    && { /out/sengu-install-ui --nonsense 2>/dev/null; [ $? -eq 2 ]; }
 
 
 # ---------------------------------------------------------------------------
-# The graphical installer of the desktop ISOs: isotope-install-gui
-# (cmd/isotope-install-gui, Gio over pkg/installer) inside cage, a kiosk Wayland compositor.
-# isotope-install-ui starts it and keeps the text installer as the fallback;
+# The graphical installer of the desktop ISOs: sengu-install-gui
+# (cmd/sengu-install-gui, Gio over pkg/installer) inside cage, a kiosk Wayland compositor.
+# sengu-install-ui starts it and keeps the text installer as the fallback;
 # see docs/superpowers/specs/2026-11-17-graphical-installer-design.md. Only the
 # desktop images get it (desktop-default); the server keeps the text installer.
 #
@@ -6738,45 +6738,45 @@ COPY --from=x11-libs /x11-libs /
 FROM scratch AS gl-server
 FROM gl-${DESKTOP} AS gl
 
-# isotope-gpu-probe: can Mesa draw on this GPU in hardware? The sessions
-# (/usr/libexec/isotope-gpu-env) and the installer run it before a
+# sengu-gpu-probe: can Mesa draw on this GPU in hardware? The sessions
+# (/usr/libexec/sengu-gpu-env) and the installer run it before a
 # compositor starts, and fall back to software rendering when it says no. It
 # dlopens libgbm and libEGL, so it builds with libc alone and runs with
 # glvnd's EGL (sway, COSMIC, niri) and Mesa's own (i3).
-FROM toolchain AS isotope-gpu-probe
-COPY tools/isotope-gpu-probe.c /build/isotope-gpu-probe.c
-RUN mkdir -p /isotope-gpu-probe/usr/bin && \
-    cc -O2 -Wall -Wextra -Werror /build/isotope-gpu-probe.c -o /isotope-gpu-probe/usr/bin/isotope-gpu-probe && \
-    ! ldd /isotope-gpu-probe/usr/bin/isotope-gpu-probe | grep 'not found'
+FROM toolchain AS sengu-gpu-probe
+COPY tools/sengu-gpu-probe.c /build/sengu-gpu-probe.c
+RUN mkdir -p /sengu-gpu-probe/usr/bin && \
+    cc -O2 -Wall -Wextra -Werror /build/sengu-gpu-probe.c -o /sengu-gpu-probe/usr/bin/sengu-gpu-probe && \
+    ! ldd /sengu-gpu-probe/usr/bin/sengu-gpu-probe | grep 'not found'
 
-# isotope-glibc-loader: the stand-in for glibc's dynamic loader. A program
+# sengu-glibc-loader: the stand-in for glibc's dynamic loader. A program
 # built for glibc names /lib64/ld-linux-x86-64.so.2 as its interpreter; the
-# kernel runs this file and it hands the program to `isotope glibc run`. It
+# kernel runs this file and it hands the program to `sengu glibc run`. It
 # must be static with no PT_INTERP and link no library, so it builds against
 # Alpine's musl-dev (Hadron's toolchain has no libc.a). Static-pie, so it loads
 # at a free address even under a non-PIE program. The test hook is compiled in
 # only with -DTESTING, so the production binary must not contain it.
 FROM alpine:3.22 AS glibc-loader
 RUN apk add --no-cache gcc musl-dev binutils
-COPY tools/isotope-glibc-loader.c /build/isotope-glibc-loader.c
+COPY tools/sengu-glibc-loader.c /build/sengu-glibc-loader.c
 RUN mkdir -p /glibc-loader/usr/lib && \
-    cc -static-pie -O2 -Wall -Wextra -Werror /build/isotope-glibc-loader.c -o /glibc-loader/usr/lib/ld-linux-x86-64.so.2 && \
+    cc -static-pie -O2 -Wall -Wextra -Werror /build/sengu-glibc-loader.c -o /glibc-loader/usr/lib/ld-linux-x86-64.so.2 && \
     ! readelf -lW /glibc-loader/usr/lib/ld-linux-x86-64.so.2 | grep -q INTERP && \
-    ! grep -q ISOTOPE_GLIBC_LOADER_TEST_ROOT /glibc-loader/usr/lib/ld-linux-x86-64.so.2
+    ! grep -q SENGU_GLIBC_LOADER_TEST_ROOT /glibc-loader/usr/lib/ld-linux-x86-64.so.2
 
-# isotope-appimage: the binfmt_misc handler for type 2 AppImages
-# (rootfs/common/usr/lib/binfmt.d/isotope-appimage.conf). On the host it hands
-# the AppImage to `isotope glibc run --appimage`; in a container, where the
+# sengu-appimage: the binfmt_misc handler for type 2 AppImages
+# (rootfs/common/usr/lib/binfmt.d/sengu-appimage.conf). On the host it hands
+# the AppImage to `sengu glibc run --appimage`; in a container, where the
 # rule applies too, it runs the AppImage's own runtime from a memfd copy
 # without the magic. Built like the loader: static-pie against musl, no
 # PT_INTERP, and no test hook in this build.
 FROM alpine:3.22 AS appimage-handler
 RUN apk add --no-cache gcc musl-dev binutils
-COPY tools/isotope-appimage.c /build/isotope-appimage.c
+COPY tools/sengu-appimage.c /build/sengu-appimage.c
 RUN mkdir -p /appimage-handler/usr/libexec && \
-    cc -static-pie -O2 -Wall -Wextra -Werror /build/isotope-appimage.c -o /appimage-handler/usr/libexec/isotope-appimage && \
-    ! readelf -lW /appimage-handler/usr/libexec/isotope-appimage | grep -q INTERP && \
-    ! grep -q ISOTOPE_APPIMAGE_TEST_ROOT /appimage-handler/usr/libexec/isotope-appimage
+    cc -static-pie -O2 -Wall -Wextra -Werror /build/sengu-appimage.c -o /appimage-handler/usr/libexec/sengu-appimage && \
+    ! readelf -lW /appimage-handler/usr/libexec/sengu-appimage | grep -q INTERP && \
+    ! grep -q SENGU_APPIMAGE_TEST_ROOT /appimage-handler/usr/libexec/sengu-appimage
 
 # cage, with wlroots linked in from source (a meson subproject), so it needs no
 # libwlroots on cosmic, niri and i3, whose desktops do not use wlroots. cage's
@@ -6809,16 +6809,16 @@ RUN DESTDIR=/cage-root ninja -C buildDir install && \
     install -Dm0755 /cage-root/usr/bin/cage /cage/usr/bin/cage && \
     /cage/usr/bin/cage -v
 
-# isotope-install-gui needs cgo (libwayland-client, libEGL, libxkbcommon), so
+# sengu-install-gui needs cgo (libwayland-client, libEGL, libxkbcommon), so
 # it is built here with the Hadron toolchain, not in golang:alpine like the
 # static text installer. Go itself is copied from the same golang image. The
 # tests run without the screenshots, which need a GPU context; CI runs them
 # (.github/workflows/ci.yml).
-# Two builds, as Isotope Welcome's below: -tags nox11 for cage (a Wayland
+# Two builds, as Sengu Welcome's below: -tags nox11 for cage (a Wayland
 # compositor, on every variant, i3 included) and for the live sessions of
 # sway, COSMIC and niri; -tags novulkan with X11 for i3's live X11 session,
-# where `isotope-install-gui --window` runs as a window. install-gui-${DESKTOP}
-# picks: i3 gets both, the X11 one as isotope-install-gui-x11.
+# where `sengu-install-gui --window` runs as a window. install-gui-${DESKTOP}
+# picks: i3 gets both, the X11 one as sengu-install-gui-x11.
 FROM toolchain AS install-gui-build
 COPY --from=wayland /wayland /
 COPY --from=libxkb /libxkb /
@@ -6839,32 +6839,32 @@ COPY pkg/installer/ pkg/installer/
 COPY pkg/guikit/ pkg/guikit/
 COPY pkg/cosmictheme/ pkg/cosmictheme/
 COPY pkg/i18n/ pkg/i18n/
-COPY cmd/isotope-install-gui/ cmd/isotope-install-gui/
-RUN CGO_ENABLED=1 ISOTOPE_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/isotope-install-gui && \
-    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/isotope-install-gui ./cmd/isotope-install-gui && \
-    { /out/wayland/isotope-install-gui --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
-    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/isotope-install-gui ./cmd/isotope-install-gui && \
-    { /out/x11/isotope-install-gui --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+COPY cmd/sengu-install-gui/ cmd/sengu-install-gui/
+RUN CGO_ENABLED=1 SENGU_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/sengu-install-gui && \
+    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/sengu-install-gui ./cmd/sengu-install-gui && \
+    { /out/wayland/sengu-install-gui --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
+    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/sengu-install-gui ./cmd/sengu-install-gui && \
+    { /out/x11/sengu-install-gui --nonsense 2>/dev/null; [ $? -eq 2 ]; }
 
 FROM scratch AS install-gui-sway
-COPY --from=install-gui-build /out/wayland/isotope-install-gui /usr/bin/isotope-install-gui
+COPY --from=install-gui-build /out/wayland/sengu-install-gui /usr/bin/sengu-install-gui
 FROM scratch AS install-gui-cosmic
-COPY --from=install-gui-build /out/wayland/isotope-install-gui /usr/bin/isotope-install-gui
+COPY --from=install-gui-build /out/wayland/sengu-install-gui /usr/bin/sengu-install-gui
 FROM scratch AS install-gui-niri
-COPY --from=install-gui-build /out/wayland/isotope-install-gui /usr/bin/isotope-install-gui
-# i3: cage (the "Install Isotope" boot entry) is Wayland and takes the
+COPY --from=install-gui-build /out/wayland/sengu-install-gui /usr/bin/sengu-install-gui
+# i3: cage (the "Install Sengu" boot entry) is Wayland and takes the
 # Wayland build; the live X11 session's window takes the X11 one.
-# isotope-live-install-run picks by the session (X11: DISPLAY without
+# sengu-live-install-run picks by the session (X11: DISPLAY without
 # WAYLAND_DISPLAY).
 FROM scratch AS install-gui-i3
-COPY --from=install-gui-build /out/wayland/isotope-install-gui /usr/bin/isotope-install-gui
-COPY --from=install-gui-build /out/x11/isotope-install-gui /usr/bin/isotope-install-gui-x11
+COPY --from=install-gui-build /out/wayland/sengu-install-gui /usr/bin/sengu-install-gui
+COPY --from=install-gui-build /out/x11/sengu-install-gui /usr/bin/sengu-install-gui-x11
 # The server has no graphical installer; the stage only keeps
 # install-gui-${DESKTOP} resolvable, as welcome-server does.
 FROM scratch AS install-gui-server
 FROM install-gui-${DESKTOP} AS install-gui
 
-# Isotope Welcome (cmd/isotope-welcome), the graphical first-login flow, built like the
+# Sengu Welcome (cmd/sengu-welcome), the graphical first-login flow, built like the
 # installer above. Two builds of the same source: Gio's X11 backend links
 # libX11, libX11-xcb, libXcursor, libXfixes and libxkbcommon-x11, which sway,
 # COSMIC and niri do not ship, so they get the -tags nox11 build, and i3 (which
@@ -6895,39 +6895,39 @@ COPY pkg/cosmictheme/ pkg/cosmictheme/
 COPY pkg/cosmiclayout/ pkg/cosmiclayout/
 COPY pkg/cosmicconfig/ pkg/cosmicconfig/
 COPY pkg/i18n/ pkg/i18n/
-COPY cmd/isotope-welcome/ cmd/isotope-welcome/
+COPY cmd/sengu-welcome/ cmd/sengu-welcome/
 # The tests read the app list and the shortcut sheets from the rootfs trees.
-COPY rootfs/common/usr/share/isotope/first-run-apps.list rootfs/common/usr/share/isotope/
-COPY rootfs/sway/usr/share/isotope/shortcuts.txt rootfs/sway/usr/share/isotope/
-COPY rootfs/i3/usr/share/isotope/shortcuts.txt rootfs/i3/usr/share/isotope/
-COPY rootfs/cosmic/usr/share/isotope/shortcuts.txt rootfs/cosmic/usr/share/isotope/
-COPY rootfs/niri/usr/share/isotope/shortcuts.txt rootfs/niri/usr/share/isotope/
+COPY rootfs/common/usr/share/sengu/first-run-apps.list rootfs/common/usr/share/sengu/
+COPY rootfs/sway/usr/share/sengu/shortcuts.txt rootfs/sway/usr/share/sengu/
+COPY rootfs/i3/usr/share/sengu/shortcuts.txt rootfs/i3/usr/share/sengu/
+COPY rootfs/cosmic/usr/share/sengu/shortcuts.txt rootfs/cosmic/usr/share/sengu/
+COPY rootfs/niri/usr/share/sengu/shortcuts.txt rootfs/niri/usr/share/sengu/
 # ...and niri's config, which must include the live keyboard file.
 COPY rootfs/niri/etc/niri/config.kdl rootfs/niri/etc/niri/
-RUN CGO_ENABLED=1 ISOTOPE_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/isotope-welcome && \
-    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/isotope-welcome ./cmd/isotope-welcome && \
-    { /out/wayland/isotope-welcome --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
-    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/isotope-welcome ./cmd/isotope-welcome && \
-    { /out/x11/isotope-welcome --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+RUN CGO_ENABLED=1 SENGU_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/sengu-welcome && \
+    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/sengu-welcome ./cmd/sengu-welcome && \
+    { /out/wayland/sengu-welcome --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
+    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/sengu-welcome ./cmd/sengu-welcome && \
+    { /out/x11/sengu-welcome --nonsense 2>/dev/null; [ $? -eq 2 ]; }
 
 FROM scratch AS welcome-sway
-COPY --from=welcome-build /out/wayland/isotope-welcome /usr/bin/isotope-welcome
+COPY --from=welcome-build /out/wayland/sengu-welcome /usr/bin/sengu-welcome
 FROM scratch AS welcome-cosmic
-COPY --from=welcome-build /out/wayland/isotope-welcome /usr/bin/isotope-welcome
+COPY --from=welcome-build /out/wayland/sengu-welcome /usr/bin/sengu-welcome
 FROM scratch AS welcome-niri
-COPY --from=welcome-build /out/wayland/isotope-welcome /usr/bin/isotope-welcome
+COPY --from=welcome-build /out/wayland/sengu-welcome /usr/bin/sengu-welcome
 FROM scratch AS welcome-i3
-COPY --from=welcome-build /out/x11/isotope-welcome /usr/bin/isotope-welcome
+COPY --from=welcome-build /out/x11/sengu-welcome /usr/bin/sengu-welcome
 # The server has no desktop and takes no welcome; the stage only keeps
 # welcome-${DESKTOP} resolvable, as gl-server does.
 FROM scratch AS welcome-server
 FROM welcome-${DESKTOP} AS welcome
 
-# Isotope System (cmd/isotope-system), the window for the system's jobs (updates,
-# desktop, extensions, backup, the disk's keys, network), built like Isotope
+# Sengu System (cmd/sengu-system), the window for the system's jobs (updates,
+# desktop, extensions, backup, the disk's keys, network), built like Sengu
 # Welcome: the same two builds, system-${DESKTOP} picks one. It imports
 # pkg/isorelease, pkg/recoverykey, pkg/firewall, pkg/shares, pkg/fwupd,
-# pkg/flatpak and pkg/remotedesktop, shared with the isotope CLI.
+# pkg/flatpak and pkg/remotedesktop, shared with the sengu CLI.
 FROM welcome-build AS system-build
 COPY pkg/isorelease/ pkg/isorelease/
 COPY pkg/recoverykey/ pkg/recoverykey/
@@ -6937,31 +6937,31 @@ COPY pkg/printing/ pkg/printing/
 COPY pkg/fwupd/ pkg/fwupd/
 COPY pkg/flatpak/ pkg/flatpak/
 COPY pkg/remotedesktop/ pkg/remotedesktop/
-COPY cmd/isotope-system/ cmd/isotope-system/
+COPY cmd/sengu-system/ cmd/sengu-system/
 # The Look & feel tests read the effect defaults the image ships.
-COPY rootfs/cosmic/usr/share/cosmic/io.kairos.Isotope.Effects/ rootfs/cosmic/usr/share/cosmic/io.kairos.Isotope.Effects/
-RUN CGO_ENABLED=1 ISOTOPE_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/isotope-system && \
-    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/isotope-system ./cmd/isotope-system && \
-    { /out/wayland/isotope-system --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
-    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/isotope-system ./cmd/isotope-system && \
-    { /out/x11/isotope-system --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+COPY rootfs/cosmic/usr/share/cosmic/io.kairos.Sengu.Effects/ rootfs/cosmic/usr/share/cosmic/io.kairos.Sengu.Effects/
+RUN CGO_ENABLED=1 SENGU_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/sengu-system && \
+    CGO_ENABLED=1 go build -tags nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/sengu-system ./cmd/sengu-system && \
+    { /out/wayland/sengu-system --nonsense 2>/dev/null; [ $? -eq 2 ]; } && \
+    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/sengu-system ./cmd/sengu-system && \
+    { /out/x11/sengu-system --nonsense 2>/dev/null; [ $? -eq 2 ]; }
 
 FROM scratch AS system-sway
-COPY --from=system-build /out/wayland/isotope-system /usr/bin/isotope-system
+COPY --from=system-build /out/wayland/sengu-system /usr/bin/sengu-system
 FROM scratch AS system-cosmic
-COPY --from=system-build /out/wayland/isotope-system /usr/bin/isotope-system
+COPY --from=system-build /out/wayland/sengu-system /usr/bin/sengu-system
 FROM scratch AS system-niri
-COPY --from=system-build /out/wayland/isotope-system /usr/bin/isotope-system
+COPY --from=system-build /out/wayland/sengu-system /usr/bin/sengu-system
 FROM scratch AS system-i3
-COPY --from=system-build /out/x11/isotope-system /usr/bin/isotope-system
+COPY --from=system-build /out/x11/sengu-system /usr/bin/sengu-system
 # The server has no desktop and takes no system app.
 FROM scratch AS system-server
 FROM system-${DESKTOP} AS system
 
 
 # ---------------------------------------------------------------------------
-# isotope-update: release checker, desktop notifier, `kairos-agent upgrade`
-# wrapper and the root update service on the system bus (isotope-updated). Static
+# sengu-update: release checker, desktop notifier, `kairos-agent upgrade`
+# wrapper and the root update service on the system bus (sengu-updated). Static
 # (CGO_ENABLED=0), like the installer TUI, and for the same reasons kept out of
 # the --no-cache-filter list. Not stdlib-only any more: the D-Bus service needs
 # godbus, downloaded in its own layer so a source change does not refetch it.
@@ -6973,17 +6973,17 @@ FROM golang:1.25.0-alpine3.22 AS update-build
 RUN apk add --no-cache bash
 # The tree sits at /src as in the repo, because the locale tests read the
 # installer's golden files at ../../pkg/installer/testdata: both writers of
-# /oem/91_isotope_locale.yaml are held to the same bytes.
+# /oem/91_sengu_locale.yaml are held to the same bytes.
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY pkg/installer/testdata/oem-locale-de_DE.golden pkg/installer/testdata/locale.conf-de_DE.golden pkg/installer/testdata/
 # TestFirewallDefaultsMatchTheImage holds pkg/firewall's defaults to the shipped file.
-COPY rootfs/common/usr/share/isotope/firewall-default.nft rootfs/common/usr/share/isotope/
+COPY rootfs/common/usr/share/sengu/firewall-default.nft rootfs/common/usr/share/sengu/
 # TestShippedCatalogsConfIsTheDefault reads the shipped catalog list.
-COPY rootfs/common/etc/isotope/extensions.conf rootfs/common/etc/isotope/
-# TestReadPicks reads Isotope Welcome's app list, the Apps page's picks.
-COPY rootfs/common/usr/share/isotope/first-run-apps.list rootfs/common/usr/share/isotope/
+COPY rootfs/common/etc/sengu/extensions.conf rootfs/common/etc/sengu/
+# TestReadPicks reads Sengu Welcome's app list, the Apps page's picks.
+COPY rootfs/common/usr/share/sengu/first-run-apps.list rootfs/common/usr/share/sengu/
 COPY pkg/isorelease/ pkg/isorelease/
 COPY pkg/recoverykey/ pkg/recoverykey/
 COPY pkg/firewall/ pkg/firewall/
@@ -6993,15 +6993,15 @@ COPY pkg/fwupd/ pkg/fwupd/
 COPY pkg/flatpak/ pkg/flatpak/
 COPY pkg/remotedesktop/ pkg/remotedesktop/
 COPY pkg/i18n/ pkg/i18n/
-COPY cmd/isotope/ cmd/isotope/
-RUN CGO_ENABLED=0 go test ./cmd/isotope/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... \
-    && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/isotope ./cmd/isotope \
-    && { /out/isotope --nonsense >/dev/null 2>&1; [ $? -eq 2 ]; }
+COPY cmd/sengu/ cmd/sengu/
+RUN CGO_ENABLED=0 go test ./cmd/sengu/... ./pkg/isorelease/... ./pkg/recoverykey/... ./pkg/shares/... ./pkg/printing/... ./pkg/fwupd/... ./pkg/flatpak/... ./pkg/remotedesktop/... \
+    && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sengu ./cmd/sengu \
+    && { /out/sengu --nonsense >/dev/null 2>&1; [ $? -eq 2 ]; }
 
 
 FROM ${BASE_IMAGE} AS desktop-default
 ARG BASE_IMAGE
-# The firewall (isotope-firewall.service) needs nft from the base. Hadron
+# The firewall (sengu-firewall.service) needs nft from the base. Hadron
 # v0.6.7 and hadron-trusted:v0.6.7 have none; stop here, before the long
 # build, rather than ship a unit that fails at every boot.
 RUN test -x /usr/sbin/nft || { echo "${BASE_IMAGE} has no /usr/sbin/nft: the firewall needs a Hadron base with nftables (kairos-io/hadron#893)" >&2; exit 1; }
@@ -7093,8 +7093,8 @@ COPY --from=desktop-config / /
 # The boot splash, at the path kairos-init's units and dracut module exec. It
 # must be in place before the kairos stage runs kairos-init, which then keeps it
 # instead of linking the stock `kairos splash` there.
-COPY --from=isotope-splash /build/splash/isotope-splash /usr/bin/kairos-splash
-# bootvine, which the splash hands the screen to on D (52isotope-bootvine).
+COPY --from=sengu-splash /build/splash/sengu-splash /usr/bin/kairos-splash
+# bootvine, which the splash hands the screen to on D (52sengu-bootvine).
 COPY --from=bootvine /bootvine/ /
 
 # System setup. NOTE: no user is created here — the desktop user is defined at
@@ -7106,7 +7106,7 @@ RUN chmod 1777 /tmp; \
     # Register the bundled fonts for the selected bar, terminal, and launcher.
     fc-cache -f 2>/dev/null || true; \
     # Compile the GSettings schemas the variant ships (GTK's, and
-    # gsettings-desktop-schemas with Isotope's dark override; COSMIC adds its
+    # gsettings-desktop-schemas with Sengu's dark override; COSMIC adds its
     # window-button override from rootfs/cosmic): the
     # stages install them under DESTDIR, where meson skips this, and GLib
     # aborts a GTK app that opens a file chooser with no compiled schemas. On
@@ -7120,18 +7120,18 @@ RUN chmod 1777 /tmp; \
     # bounce straight back to the login screen. The installer TUI lives in
     # /usr/bin for the same reason (it is COPYied in after this block, already
     # executable, so the glob below deliberately does not have to reach it).
-    chmod +x /usr/bin/isotope-*; \
+    chmod +x /usr/bin/sengu-*; \
     if [ -e /usr/bin/start-desktop ]; then chmod +x /usr/bin/start-desktop; fi; \
     if [ -e /usr/lib/systemd/system/ly@.service ]; then \
     # ly runs on tty1 via the ly@tty1 instance of the ly@.service template (ly
     # 1.3.x dropped the plain ly.service and the config `tty` option — the tty is
     # the systemd instance). It authenticates the cloud-config user and launches
     # the selected Sway or i3 session via its desktop entry.
-    # Isotope colours for ly, in eight-colour mode. The Linux console has 16
+    # Sengu colours for ly, in eight-colour mode. The Linux console has 16
     # colours: it maps ly's 24-bit values to the nearest of them by hue, so
     # the accent came out cyan and the navy background black. Instead ly asks
     # for the console's own colours, which the kernel command line sets to the
-    # Isotope palette (vt.default_* in grubmenu.cfg): the default background is
+    # Sengu palette (vt.default_* in grubmenu.cfg): the default background is
     # colour 0 (base), bright white is 15 (text), bright yellow is 11 (brand:
     # the login box is a brand moment, like the splash), red is 1 (error).
     # Not bright blue: that is the terminal's own blue. The values are
@@ -7146,7 +7146,7 @@ RUN chmod 1777 /tmp; \
       -e 's/^border_fg = .*/border_fg = 0x40000004/' \
       -e 's/^error_fg = .*/error_fg = 0x01000002/' \
       -e 's/^error_bg = .*/error_bg = 0x00000000/' \
-      -e 's/^box_title = .*/box_title = Isotope/' \
+      -e 's/^box_title = .*/box_title = Sengu/' \
       -e 's/^clock = .*/clock = %H:%M/' \
       /etc/ly/config.ini 2>/dev/null || true; \
     # XLibre's libseat integration is initialized before its later automatic
@@ -7175,13 +7175,13 @@ RUN chmod 1777 /tmp; \
       # path, compiled in; exec follows the link to the setuid target.
       mkdir -p /usr/libexec && ln -sf /usr/lib/polkit-1/polkit-agent-helper-1 /usr/libexec/polkit-agent-helper-1; \
       # COSMIC's play/pause, next and previous keys run playerctl, which Hadron
-      # does not ship; isotope-media-key does the same over MPRIS with busctl.
+      # does not ship; sengu-media-key does the same over MPRIS with busctl.
       # The build fails if upstream renames these actions, so the keys cannot
       # silently stop working.
       f=/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions; \
-      sed -i -E 's/"playerctl (play-pause|next|previous)"/"isotope-media-key \1"/' "$f" || exit 1; \
-      grep -q '"isotope-media-key play-pause"' "$f" && ! grep -q playerctl "$f" || exit 1; \
-      # Super+Escape opens the Isotope menu, as in every variant. COSMIC binds
+      sed -i -E 's/"playerctl (play-pause|next|previous)"/"sengu-media-key \1"/' "$f" || exit 1; \
+      grep -q '"sengu-media-key play-pause"' "$f" && ! grep -q playerctl "$f" || exit 1; \
+      # Super+Escape opens the Sengu menu, as in every variant. COSMIC binds
       # it to the screen lock, which moves to Super+Alt+L, the lock key of the
       # other variants (Super+Alt+Right still moves to the output on the right).
       # The build fails if upstream changes either line.
@@ -7193,20 +7193,20 @@ RUN chmod 1777 /tmp; \
       # binds nothing to it; the build fails if upstream starts to.
       ! grep -qF '(modifiers: [Super, Ctrl], key: "v")' "$f" || exit 1; \
       sed -i \
-        -e 's/(modifiers: \[Super\], key: "Escape"): System(LockScreen),/(modifiers: [Super], key: "Escape"): Spawn("isotope-menu"),\n    (modifiers: [Super], key: "semicolon"): Spawn("isotope-emoji"),/' \
+        -e 's/(modifiers: \[Super\], key: "Escape"): System(LockScreen),/(modifiers: [Super], key: "Escape"): Spawn("sengu-menu"),\n    (modifiers: [Super], key: "semicolon"): Spawn("sengu-emoji"),/' \
         -e 's/(modifiers: \[Super, Alt\], key: "l"): SwitchOutput(Right),/(modifiers: [Super, Alt], key: "l"): System(LockScreen),/' \
-        -e '/(modifiers: \[Super\], key: "Escape"): Spawn("isotope-menu"),/a\    (modifiers: [Super, Ctrl], key: "v"): Spawn("isotope-clipboard"),' \
+        -e '/(modifiers: \[Super\], key: "Escape"): Spawn("sengu-menu"),/a\    (modifiers: [Super, Ctrl], key: "v"): Spawn("sengu-clipboard"),' \
         "$f" || exit 1; \
-      grep -qF '(modifiers: [Super], key: "Escape"): Spawn("isotope-menu"),' "$f" || exit 1; \
+      grep -qF '(modifiers: [Super], key: "Escape"): Spawn("sengu-menu"),' "$f" || exit 1; \
       grep -qF '(modifiers: [Super, Alt], key: "l"): System(LockScreen),' "$f" || exit 1; \
       # Super+Alt+BackSpace turns do not disturb on and off, as in the other
-      # variants (isotope-notify-key). COSMIC has no command to close a
+      # variants (sengu-notify-key). COSMIC has no command to close a
       # notification, so the other notification keys are not bound here.
-      sed -i 's/\((modifiers: \[Super\], key: "Escape"): Spawn("isotope-menu"),\)/\1\n    (modifiers: [Super, Alt], key: "BackSpace"): Spawn("isotope-notify-key dnd"),/' "$f" || exit 1; \
-      grep -qF '(modifiers: [Super, Alt], key: "BackSpace"): Spawn("isotope-notify-key dnd"),' "$f" || exit 1; \
+      sed -i 's/\((modifiers: \[Super\], key: "Escape"): Spawn("sengu-menu"),\)/\1\n    (modifiers: [Super, Alt], key: "BackSpace"): Spawn("sengu-notify-key dnd"),/' "$f" || exit 1; \
+      grep -qF '(modifiers: [Super, Alt], key: "BackSpace"): Spawn("sengu-notify-key dnd"),' "$f" || exit 1; \
       [ "$(grep -cF '(modifiers: [Super], key: "semicolon")' "$f")" -eq 1 ] || exit 1; \
-      grep -qF '(modifiers: [Super], key: "semicolon"): Spawn("isotope-emoji"),' "$f" || exit 1; \
-      [ "$(grep -cF '(modifiers: [Super, Ctrl], key: "v"): Spawn("isotope-clipboard"),' "$f")" -eq 1 ] || exit 1; \
+      grep -qF '(modifiers: [Super], key: "semicolon"): Spawn("sengu-emoji"),' "$f" || exit 1; \
+      [ "$(grep -cF '(modifiers: [Super, Ctrl], key: "v"): Spawn("sengu-clipboard"),' "$f")" -eq 1 ] || exit 1; \
       mkdir -p /etc/systemd/system/multi-user.target.wants; \
       for u in cosmic-greeter cosmic-greeter-daemon accounts-daemon; do \
         ln -sf /usr/lib/systemd/system/$u.service /etc/systemd/system/multi-user.target.wants/$u.service; \
@@ -7276,78 +7276,78 @@ RUN chmod 1777 /tmp; \
     # Per-user setup (Flathub remote) runs late on the booted system via a
     # systemd oneshot. Like ly/bluetooth it must be pulled into
     # multi-user.target directly (Kairos forces that target).
-    chmod +x /usr/bin/isotope-user-setup; \
-    systemctl enable isotope-user-setup.service 2>/dev/null || true; \
-    ln -sf /usr/lib/systemd/system/isotope-user-setup.service /etc/systemd/system/multi-user.target.wants/isotope-user-setup.service
+    chmod +x /usr/bin/sengu-user-setup; \
+    systemctl enable sengu-user-setup.service 2>/dev/null || true; \
+    ln -sf /usr/lib/systemd/system/sengu-user-setup.service /etc/systemd/system/multi-user.target.wants/sengu-user-setup.service
 
 # Installer TUI. /usr/bin, not /usr/local/bin: /usr/local is shadowed by an empty
 # overlay at runtime on Kairos, so a binary there is invisible to the installed
 # system. (The shell installer it replaces lived in /usr/local/bin and only
 # worked because the installer runs in the live environment.)
-COPY --from=install-ui-build /out/isotope-install-ui /usr/bin/isotope-install-ui
-# The graphical installer: isotope-install-ui runs it inside cage when both are
+COPY --from=install-ui-build /out/sengu-install-ui /usr/bin/sengu-install-ui
+# The graphical installer: sengu-install-ui runs it inside cage when both are
 # here. The server image has neither and keeps the text installer. The
-# variant's build (install-gui-${DESKTOP}); i3 also has isotope-install-gui-x11.
+# variant's build (install-gui-${DESKTOP}); i3 also has sengu-install-gui-x11.
 COPY --from=install-gui / /
 COPY --from=cage /cage/usr/bin/cage /usr/bin/cage
 # The GPU probe, for the sessions' and the installer's software fallback
-# (rootfs/common/usr/libexec/isotope-gpu-env).
-COPY --from=isotope-gpu-probe /isotope-gpu-probe /
-# Programs built for glibc. The stand-in loader (tools/isotope-glibc-loader.c)
+# (rootfs/common/usr/libexec/sengu-gpu-env).
+COPY --from=sengu-gpu-probe /sengu-gpu-probe /
+# Programs built for glibc. The stand-in loader (tools/sengu-glibc-loader.c)
 # at /usr/lib/ld-linux-x86-64.so.2, which is also /lib64's (a link to usr/lib
-# on Hadron), hands such a program to `isotope glibc run`; glibc.conf names the
-# container's image. AppImages reach /usr/libexec/isotope-appimage
-# (tools/isotope-appimage.c, the appimage-handler stage) through the binfmt
-# rule in rootfs/common/usr/lib/binfmt.d/isotope-appimage.conf, which
+# on Hadron), hands such a program to `sengu glibc run`; glibc.conf names the
+# container's image. AppImages reach /usr/libexec/sengu-appimage
+# (tools/sengu-appimage.c, the appimage-handler stage) through the binfmt
+# rule in rootfs/common/usr/lib/binfmt.d/sengu-appimage.conf, which
 # systemd-binfmt.service registers at boot. Hadron's systemd already links that
 # unit and proc-sys-fs-binfmt_misc.automount into sysinit.target (statically,
 # under /usr/lib), and binfmt_misc is a module the automount loads; stop here
 # if a base ever drops one of them. Not on the server (server-default copies
 # none of this) and not on the agent (Dockerfile.agent removes it).
-# The help page ships too, so `isotope glibc --help` can name it offline.
+# The help page ships too, so `sengu glibc --help` can name it offline.
 # test/glibc/check-glibc.sh checks the image.
 COPY --from=glibc-loader /glibc-loader /
 COPY --from=appimage-handler /appimage-handler /
-COPY docs/glibc-programs.md /usr/share/doc/isotope/glibc-programs.md
+COPY docs/glibc-programs.md /usr/share/doc/sengu/glibc-programs.md
 ARG GLIBC_BOX_IMAGE
-RUN printf 'image=%s\n' "${GLIBC_BOX_IMAGE}" > /usr/share/isotope/glibc.conf && \
+RUN printf 'image=%s\n' "${GLIBC_BOX_IMAGE}" > /usr/share/sengu/glibc.conf && \
     test "$(readlink /lib64)" = usr/lib && \
     test -L /usr/lib/systemd/system/sysinit.target.wants/systemd-binfmt.service && \
     test -L /usr/lib/systemd/system/sysinit.target.wants/proc-sys-fs-binfmt_misc.automount && \
     { ls /usr/lib/modules/*/kernel/fs/binfmt_misc.ko* >/dev/null 2>&1 || \
       grep -qs '/binfmt_misc.ko$' /usr/lib/modules/*/modules.builtin; } && \
-    test -f /usr/lib/binfmt.d/isotope-appimage.conf && \
-    test -x /usr/libexec/isotope-appimage && test -f /usr/share/doc/isotope/glibc-programs.md || \
+    test -f /usr/lib/binfmt.d/sengu-appimage.conf && \
+    test -x /usr/libexec/sengu-appimage && test -f /usr/share/doc/sengu/glibc-programs.md || \
     { echo "${BASE_IMAGE}: the glibc loader's /lib64 link, systemd-binfmt.service, the binfmt_misc automount or module, or the AppImage rule is missing" >&2; exit 1; }
-# Isotope Welcome, the variant's build (welcome-${DESKTOP}). The sessions
-# start `isotope-welcome --login`; Dockerfile.agent removes it.
+# Sengu Welcome, the variant's build (welcome-${DESKTOP}). The sessions
+# start `sengu-welcome --login`; Dockerfile.agent removes it.
 COPY --from=welcome / /
-# Isotope System, the variant's build (system-${DESKTOP}). The tray and
-# the Isotope menu open its pages; Dockerfile.agent removes it.
+# Sengu System, the variant's build (system-${DESKTOP}). The tray and
+# the Sengu menu open its pages; Dockerfile.agent removes it.
 COPY --from=system / /
 # libX11's Compose tables, data only. libxkbcommon reads them for the locale,
 # and Gio stops ("xkb_compose_table_new_from_locale failed") without them;
 # they also make dead keys work in the GUI. Only i3 ships libX11 itself.
 COPY --from=x11-libs /x11-libs/usr/share/X11/locale /usr/share/X11/locale
-# The isotope command: updates, system extensions, the disk's recovery key,
-# backups. /usr/bin for the same /usr/local reason. isotope-update,
-# isotope-ext and isotope-recovery are its older names, kept as links: run as
-# isotope-ext it is `isotope ext`, as isotope-recovery `isotope recovery`.
-COPY --from=update-build /out/isotope /usr/bin/isotope
-RUN ln -sf isotope /usr/bin/isotope-update
-RUN ln -sf isotope /usr/bin/isotope-ext
-RUN ln -sf isotope /usr/bin/isotope-recovery
-# Backups: restic, the daily timer that runs `isotope backup --scheduled`
-# (it does nothing until `isotope backup schedule` turns it on), and the
+# The sengu command: updates, system extensions, the disk's recovery key,
+# backups. /usr/bin for the same /usr/local reason. sengu-update,
+# sengu-ext and sengu-recovery are its older names, kept as links: run as
+# sengu-ext it is `sengu ext`, as sengu-recovery `sengu recovery`.
+COPY --from=update-build /out/sengu /usr/bin/sengu
+RUN ln -sf sengu /usr/bin/sengu-update
+RUN ln -sf sengu /usr/bin/sengu-ext
+RUN ln -sf sengu /usr/bin/sengu-recovery
+# Backups: restic, the daily timer that runs `sengu backup --scheduled`
+# (it does nothing until `sengu backup schedule` turns it on), and the
 # one-shot that installs the apps and extensions after a whole restore.
 COPY --from=restic /restic/ /
-RUN systemctl enable isotope-backup.timer isotope-restore-finish.service && \
-    test -L /etc/systemd/system/timers.target.wants/isotope-backup.timer && \
-    test -L /etc/systemd/system/multi-user.target.wants/isotope-restore-finish.service
-# Automatic updates: the daily timer of `isotope update --auto`, which does
-# nothing until `isotope update auto on` turns them on.
-RUN systemctl enable isotope-autoupdate.timer && \
-    test -L /etc/systemd/system/timers.target.wants/isotope-autoupdate.timer
+RUN systemctl enable sengu-backup.timer sengu-restore-finish.service && \
+    test -L /etc/systemd/system/timers.target.wants/sengu-backup.timer && \
+    test -L /etc/systemd/system/multi-user.target.wants/sengu-restore-finish.service
+# Automatic updates: the daily timer of `sengu update --auto`, which does
+# nothing until `sengu update auto on` turns them on.
+RUN systemctl enable sengu-autoupdate.timer && \
+    test -L /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer
 # Printing's users and services. lp runs CUPS's filters and backends, avahi
 # runs avahi-daemon; the base image has the lp group but no lp user. The
 # printing stage was built where lp is another gid, so CUPS's directories get
@@ -7358,7 +7358,7 @@ RUN systemctl enable isotope-autoupdate.timer && \
 # its udev rule. They run on the live desktop too: printing from the live
 # session touches nothing on the disk. /var/lib/cups is CUPS's ServerRoot
 # (rootfs/common/etc/cups/cups-files.conf), kept on the persistent partition
-# by 94_isotope_state.yaml.
+# by 94_sengu_state.yaml.
 # cups-files.conf names the admin group as SystemGroup, and cupsd refuses to
 # start on a group that does not exist, so the image has it, as the server's
 # does (the installer and the live boot add their user to it). GID 900, the
@@ -7390,10 +7390,10 @@ RUN set -e; \
     grep -qx 'ServerRoot /var/lib/cups' /etc/cups/cups-files.conf; \
     cupsd -t -c /etc/cups/cupsd.conf -s /etc/cups/cups-files.conf
 # Firmware: the LVFS metadata refresh, daily on an installed system
-# (fwupd-refresh.timer.d/10-isotope.conf). fwupd itself is D-Bus activated.
+# (fwupd-refresh.timer.d/10-sengu.conf). fwupd itself is D-Bus activated.
 RUN systemctl enable fwupd-refresh.timer && \
     test -L /etc/systemd/system/timers.target.wants/fwupd-refresh.timer && \
-    test -f /usr/lib/systemd/system/fwupd-refresh.timer.d/10-isotope.conf
+    test -f /usr/lib/systemd/system/fwupd-refresh.timer.d/10-sengu.conf
 # Fingerprint (the fingerprint system extension, extensions/fingerprint): a
 # finger may authorize sudo and polkit (their password prompts), as it
 # unlocks the lock screens (rootfs/<variant>/etc/pam.d). The line goes first
@@ -7420,7 +7420,7 @@ RUN set -e; \
 # desktop-default above.
 FROM ${BASE_IMAGE} AS server-default
 ARG BASE_IMAGE
-# The firewall (isotope-firewall.service) needs nft from the base. Hadron
+# The firewall (sengu-firewall.service) needs nft from the base. Hadron
 # v0.6.7 and hadron-trusted:v0.6.7 have none; stop here, before the long
 # build, rather than ship a unit that fails at every boot.
 RUN test -x /usr/sbin/nft || { echo "${BASE_IMAGE} has no /usr/sbin/nft: the firewall needs a Hadron base with nftables (kairos-io/hadron#893)" >&2; exit 1; }
@@ -7438,14 +7438,14 @@ COPY --from=smartmontools / /
 COPY --from=docker /docker /
 COPY --from=server-config / /
 # The splash is kept for one job: in the initramfs it asks for the disk
-# passphrase (51isotope-askpass), and falls back to text without a framebuffer.
-COPY --from=isotope-splash /build/splash/isotope-splash /usr/bin/kairos-splash
+# passphrase (51sengu-askpass), and falls back to text without a framebuffer.
+COPY --from=sengu-splash /build/splash/sengu-splash /usr/bin/kairos-splash
 COPY --from=bootvine /bootvine/ /
 # The installer puts its user in the desktop groups (pkg/installer/config.go);
 # a group that does not exist would stop the user from being created.
 # NetworkManager starts at boot; nmcli changes need root (sudo), see
 # rootfs/server/etc/NetworkManager/NetworkManager.conf. polkit answers the
-# update service only (50-isotope-update.rules: the admin group, no prompt),
+# update service only (50-sengu-update.rules: the admin group, no prompt),
 # so it works the same from SSH and from the console. Docker stays disabled
 # in the image, as on the desktop: the live ISO's /var is an overlayfs, where
 # overlay2 fails its nested-overlay check. 92_docker.yaml starts it on the
@@ -7468,26 +7468,26 @@ RUN chmod 1777 /tmp; \
     systemctl enable NetworkManager.service; \
     test -L /etc/systemd/system/multi-user.target.wants/NetworkManager.service && \
     test -L /etc/systemd/system/network-online.target.wants/NetworkManager-wait-online.service
-COPY --from=install-ui-build /out/isotope-install-ui /usr/bin/isotope-install-ui
-COPY --from=update-build /out/isotope /usr/bin/isotope
-RUN ln -sf isotope /usr/bin/isotope-update
-RUN ln -sf isotope /usr/bin/isotope-ext
-RUN ln -sf isotope /usr/bin/isotope-recovery
+COPY --from=install-ui-build /out/sengu-install-ui /usr/bin/sengu-install-ui
+COPY --from=update-build /out/sengu /usr/bin/sengu
+RUN ln -sf sengu /usr/bin/sengu-update
+RUN ln -sf sengu /usr/bin/sengu-ext
+RUN ln -sf sengu /usr/bin/sengu-recovery
 COPY --from=restic /restic/ /
-RUN systemctl enable isotope-backup.timer isotope-restore-finish.service && \
-    test -L /etc/systemd/system/timers.target.wants/isotope-backup.timer && \
-    test -L /etc/systemd/system/multi-user.target.wants/isotope-restore-finish.service
-# Automatic updates: the daily timer of `isotope update --auto`, which does
-# nothing until `isotope update auto on` turns them on.
-RUN systemctl enable isotope-autoupdate.timer && \
-    test -L /etc/systemd/system/timers.target.wants/isotope-autoupdate.timer
+RUN systemctl enable sengu-backup.timer sengu-restore-finish.service && \
+    test -L /etc/systemd/system/timers.target.wants/sengu-backup.timer && \
+    test -L /etc/systemd/system/multi-user.target.wants/sengu-restore-finish.service
+# Automatic updates: the daily timer of `sengu update --auto`, which does
+# nothing until `sengu update auto on` turns them on.
+RUN systemctl enable sengu-autoupdate.timer && \
+    test -L /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer
 # Firmware: fwupd and fwupdmgr, the daily LVFS metadata refresh. No
 # udisks2 here, so no ESP for UEFI capsules: the capsule plugin is off and
 # the other plugins (disks, USB, Thunderbolt, a BMC through Redfish) work.
 COPY --from=fwupd-runtime /fwupd-runtime /
 RUN systemctl enable fwupd-refresh.timer && \
     test -L /etc/systemd/system/timers.target.wants/fwupd-refresh.timer && \
-    test -f /usr/lib/systemd/system/fwupd-refresh.timer.d/10-isotope.conf && \
+    test -f /usr/lib/systemd/system/fwupd-refresh.timer.d/10-sengu.conf && \
     sed -i '/^\[fwupd\]$/a DisabledPlugins=uefi_capsule' /etc/fwupd/fwupd.conf && \
     [ "$(grep -c '^DisabledPlugins=uefi_capsule$' /etc/fwupd/fwupd.conf)" = 1 ]
 
@@ -7498,7 +7498,7 @@ FROM desktop-default AS i3-default
 FROM desktop-default AS cosmic-default
 # The compiled schemas carry COSMIC's own override (GTK's window buttons on the
 # left). This proves the default is compiled, not that an app follows it:
-# cosmic-settings-daemon writes a user value over it, which its Isotope patch
+# cosmic-settings-daemon writes a user value over it, which its Sengu patch
 # keeps on the left (test/look/check-look.sh greps the binary). Host GTK apps
 # read the value directly; Flatpak GTK apps read it through
 # xdg-desktop-portal-gtk, the second Settings backend (cosmic-portals.conf).
@@ -7508,7 +7508,7 @@ FROM ${DESKTOP}-default AS default
 
 # A development build's wallpaper: drawn from the build's commit by
 # tools/wallpapers/build_wallpaper.py, and the stable names
-# isotope-desktop-{night,day}.png pointed at it, in place of the release's
+# sengu-desktop-{night,day}.png pointed at it, in place of the release's
 # Hydrogen. A release build passes no WALLPAPER_COMMIT and this stage is
 # empty, so the link keeps pointing at Hydrogen. Only the pictures are made
 # here (numpy and SciPy wheels need glibc, which the Hadron base does not
@@ -7518,14 +7518,14 @@ FROM python:3.12-slim-bookworm AS build-wallpaper
 ARG WALLPAPER_COMMIT=
 COPY tools/wallpapers /w
 COPY tools/gen-wallpaper.py /w/gen-wallpaper.py
-RUN mkdir -p /out/usr/share/backgrounds/isotope && \
+RUN mkdir -p /out/usr/share/backgrounds/sengu && \
     if [ -n "${WALLPAPER_COMMIT}" ]; then \
       pip install --no-cache-dir -r /w/requirements.txt && \
-      d=/out/usr/share/backgrounds/isotope && short="$(printf %s "${WALLPAPER_COMMIT}" | cut -c1-12)" && \
+      d=/out/usr/share/backgrounds/sengu && short="$(printf %s "${WALLPAPER_COMMIT}" | cut -c1-12)" && \
       for mode in night day; do \
         python3 /w/build_wallpaper.py --seed "${WALLPAPER_COMMIT}" --mode "$mode" --out "$d" && \
-        ln -sf "isotope-build-${short}-${mode}-3840x2160.png" "$d/isotope-desktop-${mode}.png" && \
-        python3 /w/gen-wallpaper.py --blur "$d/isotope-desktop-${mode}.png" "$d/isotope-desktop-${mode}-blur.png"; \
+        ln -sf "sengu-build-${short}-${mode}-3840x2160.png" "$d/sengu-desktop-${mode}.png" && \
+        python3 /w/gen-wallpaper.py --blur "$d/sengu-desktop-${mode}.png" "$d/sengu-desktop-${mode}-blur.png"; \
       done && ls -l "$d"; \
     fi
 
@@ -7568,7 +7568,7 @@ RUN [ ! -f /usr/lib/sysusers.d/fwupd.conf ] || \
     { systemd-sysusers fwupd.conf && grep -q '^fwupd-refresh:' /etc/passwd; }
 # UEFI capsules need fwupdx64.efi to start at the next boot, and on a Trusted
 # Boot image Secure Boot is always on and the helper is not signed with
-# Isotope's db key; the ESP is also mounted read-only at /efi. So the capsule
+# Sengu's db key; the ESP is also mounted read-only at /efi. So the capsule
 # plugin is off there, and every other device still updates. The server
 # turns it off already (no udisks2); the line is added once. See
 # docs/superpowers/specs/2026-11-24-firmware-updates-design.md.
@@ -7577,11 +7577,11 @@ RUN [ "${TRUSTED_BOOT}" = false ] || [ ! -f /etc/fwupd/fwupd.conf ] || \
         sed -i '/^\[fwupd\]$/a DisabledPlugins=uefi_capsule' /etc/fwupd/fwupd.conf; \
       [ "$(grep -c '^DisabledPlugins=uefi_capsule$' /etc/fwupd/fwupd.conf)" = 1 ]; }
 # System extensions from the catalogs are unsigned; the normal install merges
-# them anyway (rootfs/common/etc/kairos/90_isotope_extensions.yaml and
-# rootfs/common/system/oem/93_isotope_extensions.yaml). A Trusted Boot image keeps
+# them anyway (rootfs/common/etc/kairos/90_sengu_extensions.yaml and
+# rootfs/common/system/oem/93_sengu_extensions.yaml). A Trusted Boot image keeps
 # signatures on: it gets neither file.
 RUN [ "${TRUSTED_BOOT}" = false ] || \
-    rm -f /etc/kairos/90_isotope_extensions.yaml /system/oem/93_isotope_extensions.yaml
+    rm -f /etc/kairos/90_sengu_extensions.yaml /system/oem/93_sengu_extensions.yaml
 RUN --mount=type=bind,from=kairos-init,src=/kairos-init,dst=/kairos-init \
     fips_flag=""; [ "$FIPS" = "fips" ] && fips_flag="--fips"; \
     /kairos-init -l debug -s install -m "${MODEL}" -t "${TRUSTED_BOOT}" --version "${VERSION}" $fips_flag && \
@@ -7608,70 +7608,70 @@ RUN --mount=type=bind,source=scripts/kairos-user-live-only.sh,target=/tmp/kairos
 # /etc/kairos-release (which kairos-init just generated) when install.grub-entry-
 # name is unset, preferring it over /etc/os-release. The OS identity fields in
 # /etc/os-release are intentionally left untouched.
-RUN echo 'GRUB_ENTRY_NAME="isotope"' >> /etc/kairos-release
-# Release identity for isotope-update. FLAVOR and GPU name the image line this
-# system upgrades along: isotope-update pulls ${IMAGE_REPO}:${FLAVOR}-<tag> for
+RUN echo 'GRUB_ENTRY_NAME="sengu"' >> /etc/kairos-release
+# Release identity for sengu-update. FLAVOR and GPU name the image line this
+# system upgrades along: sengu-update pulls ${IMAGE_REPO}:${FLAVOR}-<tag> for
 # GPU=full and ${IMAGE_REPO}:${FLAVOR}-vm-<tag> for GPU=vm, which release.yml
 # pushes for every published release. Dockerfile.agent rewrites FLAVOR to
 # `agent` for the appliance, which has the one line agent-<tag>. VERSION is the
 # release tag, so a dev build (v0.0.0) never sorts as newer than a real
 # release.
-ARG IMAGE_REPO=ghcr.io/kairos-io/isotope
+ARG IMAGE_REPO=ghcr.io/kairos-io/sengu
 ARG HADRON_VERSION
 ARG DESKTOP
 ARG GPU
 ARG FIRMWARE=false
 RUN case "${GPU}" in full|vm) ;; *) echo "GPU must be full or vm, not '${GPU}'" >&2; exit 1 ;; esac && \
     printf 'FLAVOR=%s\nGPU=%s\nVERSION=%s\nHADRON_VERSION=%s\nIMAGE_REPO=%s\nGITHUB_REPO=%s\nTRUSTED_BOOT=%s\n' \
-      "${DESKTOP}" "${GPU}" "${VERSION}" "${HADRON_VERSION}" "${IMAGE_REPO}" kairos-io/isotope "${TRUSTED_BOOT}" \
-      > /etc/isotope/release
-# The same identity as OCI labels, so isotope-update can tell an Isotope
+      "${DESKTOP}" "${GPU}" "${VERSION}" "${HADRON_VERSION}" "${IMAGE_REPO}" kairos-io/sengu "${TRUSTED_BOOT}" \
+      > /etc/sengu/release
+# The same identity as OCI labels, so sengu-update can tell a Sengu
 # image from any other one without pulling it (the registry config blob carries
 # them). Kept in this last stage, after every expensive one, because the value
 # changes per release and a LABEL ahead of them would invalidate their cache.
-# The keys must match the constants in cmd/isotope/policy.go.
-LABEL io.kairos.isotope.flavor="${DESKTOP}" \
-      io.kairos.isotope.version="${VERSION}" \
-      io.kairos.isotope.hadron-version="${HADRON_VERSION}" \
-      io.kairos.isotope.gpu="${GPU}" \
-      io.kairos.isotope.firmware="${FIRMWARE}"
-# Isotope GRUB menu colours — text-mode fallback. The main menu renders from
+# The keys must match the constants in cmd/sengu/policy.go.
+LABEL io.kairos.sengu.flavor="${DESKTOP}" \
+      io.kairos.sengu.version="${VERSION}" \
+      io.kairos.sengu.hadron-version="${HADRON_VERSION}" \
+      io.kairos.sengu.gpu="${GPU}" \
+      io.kairos.sengu.firmware="${FIRMWARE}"
+# Sengu GRUB menu colours — text-mode fallback. The main menu renders from
 # /etc/cos/grub.cfg (copied to COS_STATE at install) before grubmenu.cfg switches
 # to the gfxterm theme, and these 16-colour accents also apply if gfxterm/the
 # theme ever fail to load. Inserted after `loadfont unicode`, before the menu.
 # A Trusted Boot image has no GRUB: kairos-init writes no /etc/cos/grub.cfg
 # with -t true, and systemd-boot boots the signed UKIs directly.
 RUN [ "${TRUSTED_BOOT}" = true ] || sed -i '/^loadfont unicode/a set color_normal=light-gray/black\nset color_highlight=black/light-green\nset menu_color_normal=light-green/black\nset menu_color_highlight=black/light-green' /etc/cos/grub.cfg
-# The Isotope gfxterm theme with a background image. kairos-init's branding stage
+# The Sengu gfxterm theme with a background image. kairos-init's branding stage
 # writes its own /etc/kairos/branding/grubmenu.cfg (bundled.ExtraGrubCfg),
 # clobbering the overlay copy, so re-apply ours AFTER kairos-init: it switches the
-# installed menu to gfxterm and `set theme=` to themes/isotope/theme.txt. 08_grub
-# copies this to COS_STATE/grubmenu at install; 09_isotope_grub_theme.yaml (oem)
-# runs /usr/libexec/isotope-grub-theme, which puts the theme dir, the font and the
+# installed menu to gfxterm and `set theme=` to themes/sengu/theme.txt. 08_grub
+# copies this to COS_STATE/grubmenu at install; 09_sengu_grub_theme.yaml (oem)
+# runs /usr/libexec/sengu-grub-theme, which puts the theme dir, the font and the
 # EFI grub modules on STATE so gfxmenu/tga/the theme all resolve there.
-# (isotope-theme/ isn't written by kairos-init, so its COPY at line ~1982 survives.)
+# (sengu-theme/ isn't written by kairos-init, so its COPY at line ~1982 survives.)
 COPY rootfs/common/etc/kairos/branding/grubmenu.cfg /etc/kairos/branding/grubmenu.cfg
 # Console font. kairos-init may regenerate /etc/vconsole.conf, so re-apply ours
 # after it — same treatment as /etc/issue and /etc/motd below.
 COPY rootfs/common/etc/vconsole.conf /etc/vconsole.conf
 # Per-variant GRUB theme subtitle. theme.txt ships in the COMMON overlay with an
 # @VARIANT_SUBTITLE@ placeholder; the variant overlay supplies DESKTOP_NAME and
-# DISPLAY_NAME via /etc/isotope/session. Lowercased to match the theme's
+# DISPLAY_NAME via /etc/sengu/session. Lowercased to match the theme's
 # typographic style ("i3 · xlibre · kairos").
 #
 # The chain is a single && list ending in `! grep`, so ANY link failing (missing
 # session file, empty names, sed error) or the placeholder surviving fails the
 # build: a theme with a literal @VARIANT_SUBTITLE@ would render that text on the
 # boot menu.
-RUN . /etc/isotope/session && \
+RUN . /etc/sengu/session && \
     [ -n "$DESKTOP_NAME" ] && [ -n "$DISPLAY_NAME" ] && \
     subtitle="$(printf '%s · %s · kairos' "$DESKTOP_NAME" "$DISPLAY_NAME" | tr '[:upper:]' '[:lower:]')" && \
-    sed -i "s|@VARIANT_SUBTITLE@|${subtitle}|" /etc/kairos/branding/isotope-theme/theme.txt && \
-    ! grep -q '@VARIANT_SUBTITLE@' /etc/kairos/branding/isotope-theme/theme.txt
+    sed -i "s|@VARIANT_SUBTITLE@|${subtitle}|" /etc/kairos/branding/sengu-theme/theme.txt && \
+    ! grep -q '@VARIANT_SUBTITLE@' /etc/kairos/branding/sengu-theme/theme.txt
 # kairos-init regenerates /etc/motd (and may touch /etc/issue); re-apply the
 # branded console banners from the selected desktop overlay on top. From the
 # build context, not the desktop-config stage: on COSMIC that stage reaches
-# isotope-applets, cosmic-build and LLVM, and release.yml's Trusted Boot job
+# sengu-applets, cosmic-build and LLVM, and release.yml's Trusted Boot job
 # (make UKI_FROM=..., which rebuilds only this stage, with no prebuilt LLVM
 # image) would compile LLVM and time out.
 COPY rootfs/${DESKTOP}/etc/issue rootfs/${DESKTOP}/etc/motd /etc/

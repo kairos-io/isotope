@@ -6,7 +6,7 @@
  *   rd-probe gen DIR                    write rsa-key.pem (PKCS #1),
  *                                       tls-key.pem (SEC 1 EC) and
  *                                       tls-cert.pem, the formats
- *                                       `isotope remote-desktop` writes
+ *                                       `sengu remote-desktop` writes
  *   rd-probe types HOST PORT            print the offered security types
  *   rd-probe vencrypt HOST PORT USER PW print the VeNCrypt subtypes, log in;
  *                                       exit 0 accepted, 1 refused,
@@ -109,7 +109,7 @@ static int gen(const char *dir) {
 	check(gnutls_x509_crt_set_serial(crt, serial, sizeof serial), "serial");
 	check(gnutls_x509_crt_set_activation_time(crt, time(NULL) - 3600), "activation");
 	check(gnutls_x509_crt_set_expiration_time(crt, time(NULL) + 3600 * 24 * 365), "expiration");
-	check(gnutls_x509_crt_set_dn_by_oid(crt, GNUTLS_OID_X520_COMMON_NAME, 0, "isotope-test", 12), "name");
+	check(gnutls_x509_crt_set_dn_by_oid(crt, GNUTLS_OID_X520_COMMON_NAME, 0, "sengu-test", 12), "name");
 	check(gnutls_x509_crt_set_key(crt, ec), "key");
 	check(gnutls_x509_crt_sign2(crt, crt, ec, GNUTLS_DIG_SHA256, 0), "sign");
 	check(gnutls_x509_crt_export2(crt, GNUTLS_X509_FMT_PEM, &out), "certificate export");

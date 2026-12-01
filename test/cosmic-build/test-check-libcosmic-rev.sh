@@ -21,10 +21,10 @@ lock() { # lock REV
 }
 
 root=$work/root
-mkdir -p "$root/patches/cosmic" "$root/applets" "$root/tools/isotope-cosmic-theme" "$work/locks"
+mkdir -p "$root/patches/cosmic" "$root/applets" "$root/tools/sengu-cosmic-theme" "$work/locks"
 printf 'ARG COSMIC_VERSION=9.9.9\n' > "$root/Dockerfile"
 lock $A > "$root/applets/Cargo.lock"
-lock $A > "$root/tools/isotope-cosmic-theme/Cargo.lock"
+lock $A > "$root/tools/sengu-cosmic-theme/Cargo.lock"
 readme() { # readme EPOCH
     cat > "$root/patches/cosmic/README.md" <<R
 ## libcosmic revisions at epoch-$1
@@ -42,7 +42,7 @@ lock $A > "$work/locks/cosmic-panel.Cargo.lock"
 lock $B > "$work/locks/cosmic-comp.Cargo.lock"
 printf '[[package]]\nname = "x"\n' > "$work/locks/cosmic-session.Cargo.lock"
 
-check() { ISOTOPE_ROOT=$root COSMIC_LOCKS_DIR=$work/locks sh "$script" 2>&1; }
+check() { SENGU_ROOT=$root COSMIC_LOCKS_DIR=$work/locks sh "$script" 2>&1; }
 
 if out=$(check); then ok "everything matches"; else bad "match failed: $out"; fi
 
@@ -52,11 +52,11 @@ if out=$(check); then bad "applets/ on another rev passed"; else
 fi
 lock $A > "$root/applets/Cargo.lock"
 
-lock $B > "$root/tools/isotope-cosmic-theme/Cargo.lock"
+lock $B > "$root/tools/sengu-cosmic-theme/Cargo.lock"
 if out=$(check); then bad "theme tool on another rev passed"; else
-    case $out in *"tools/isotope-cosmic-theme/Cargo.lock pins libcosmic $B"*"update libcosmic"*) ok "theme tool mismatch names the file and the rev";; *) bad "theme mismatch message: $out";; esac
+    case $out in *"tools/sengu-cosmic-theme/Cargo.lock pins libcosmic $B"*"update libcosmic"*) ok "theme tool mismatch names the file and the rev";; *) bad "theme mismatch message: $out";; esac
 fi
-lock $A > "$root/tools/isotope-cosmic-theme/Cargo.lock"
+lock $A > "$root/tools/sengu-cosmic-theme/Cargo.lock"
 
 lock $B > "$work/locks/cosmic-panel.Cargo.lock"
 if out=$(check); then bad "stale README row passed"; else

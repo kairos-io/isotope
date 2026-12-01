@@ -1,9 +1,9 @@
-# htop, the interactive process viewer, as an Isotope system extension.
+# htop, the interactive process viewer, as a Sengu system extension.
 # See extensions/README.md for how an extension is built and published.
 #
 # htop needs ncurses, which the Hadron base ships only as libtinfo. A shared
 # ncurses in the extension would put a second copy over files of the running
-# system, which the conflict check of `isotope ext` refuses. So ncurses is
+# system, which the conflict check of `sengu ext` refuses. So ncurses is
 # built as a static library and linked into htop, and the extension carries
 # only the htop binary, its desktop entry and its icons. At run time htop reads
 # the system's terminfo database.

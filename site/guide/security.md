@@ -8,7 +8,7 @@ Open the page: press [[Super+Escape]] and choose **Recovery key**. This entry is
 
 The page says **The disk is encrypted** or **The disk is not encrypted**.
 
-You choose encryption when you install Isotope. To encrypt a disk that is not encrypted, back up the computer, install Isotope again with encryption, and restore the backup. See [Encrypt the disk](install.md#encrypt-the-disk) and [Backup and restore](backup.md).
+You choose encryption when you install Sengu. To encrypt a disk that is not encrypted, back up the computer, install Sengu again with encryption, and restore the backup. See [Encrypt the disk](install.md#encrypt-the-disk) and [Backup and restore](backup.md).
 
 ## What a recovery key is
 
@@ -17,22 +17,22 @@ A recovery key is a second way to open an encrypted disk. It is 8 groups of 8 le
 - You forgot the disk passphrase.
 - On the Trusted Boot edition, the TPM chip does not open the disk, for example after a firmware update.
 
-At the start of the computer, type the recovery key where Isotope asks for the passphrase.
+At the start of the computer, type the recovery key where Sengu asks for the passphrase.
 
 ## Make a new recovery key
 
 Make a new key if the disk has no recovery key, or if you lost the key or someone else saw it.
 
 1. Under **Recovery key**, click **New recovery key…**.
-2. Type the disk passphrase or the current recovery key. On the Trusted Boot edition, the TPM opens the disk and Isotope does not ask.
-3. Isotope shows the new key one time only. Write it down and keep it away from the computer.
-4. Click **I saved it**, then type the group of letters that Isotope asks for.
+2. Type the disk passphrase or the current recovery key. On the Trusted Boot edition, the TPM opens the disk and Sengu does not ask.
+3. Sengu shows the new key one time only. Write it down and keep it away from the computer.
+4. Click **I saved it**, then type the group of letters that Sengu asks for.
 
 The new key replaces the old key. The old key then stops working.
 
-> If Isotope says that it changed only a part of the disk, keep the old key and the new key. Some parts of the disk can already use the new key.
+> If Sengu says that it changed only a part of the disk, keep the old key and the new key. Some parts of the disk can already use the new key.
 
-In a terminal, use `isotope recovery new-key`.
+In a terminal, use `sengu recovery new-key`.
 
 ## Seal the disk to the TPM again (Trusted Boot)
 
@@ -46,4 +46,4 @@ After such a start:
 
 The next start opens the disk without the recovery key.
 
-In a terminal, use `isotope recovery reseal`.
+In a terminal, use `sengu recovery reseal`.

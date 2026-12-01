@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // ---------------------------------------------------------------------------
@@ -253,8 +253,8 @@ func TestVerify_AcceptsCurrentDigest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if len(info.Scopes) != 1 || info.Scopes[0] != "isotope:user" {
-		t.Fatalf("Scopes = %v, want [isotope:user]", info.Scopes)
+	if len(info.Scopes) != 1 || info.Scopes[0] != "sengu:user" {
+		t.Fatalf("Scopes = %v, want [sengu:user]", info.Scopes)
 	}
 	wantUserID := string(userDigest)[len("sha256:") : len("sha256:")+16]
 	if info.UserID != wantUserID {
@@ -282,8 +282,8 @@ func TestVerify_AcceptsAdminCurrentDigest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
-	if len(info.Scopes) != 1 || info.Scopes[0] != "isotope:admin" {
-		t.Fatalf("Scopes = %v, want [isotope:admin]", info.Scopes)
+	if len(info.Scopes) != 1 || info.Scopes[0] != "sengu:admin" {
+		t.Fatalf("Scopes = %v, want [sengu:admin]", info.Scopes)
 	}
 }
 

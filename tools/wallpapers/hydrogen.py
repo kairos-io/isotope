@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isotope 1 "Hydrogen" ... the water-former.
+"""Sengu 1 "Hydrogen" ... the water-former.
 
 A single drop has just landed on a still mountain lake before first light.
 Run:  python3 hydrogen.py            (4K + 1080p night)
@@ -182,4 +182,4 @@ def render(cv, mode='night'):
 
 
 if __name__ == '__main__':
-    cli('isotope-1-hydrogen', render)
+    cli('sengu-1-hydrogen', render)

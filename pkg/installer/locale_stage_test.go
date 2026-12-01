@@ -36,7 +36,7 @@ func fileContent(t *testing.T, cfg, path string) string {
 
 func TestLocaleInCloudConfig(t *testing.T) {
 	without := RenderCloudConfig(localeChoice(""), "$6$abc$def")
-	for _, no := range []string{"locale.conf", "91_isotope_locale", "LANG="} {
+	for _, no := range []string{"locale.conf", "91_sengu_locale", "LANG="} {
 		if strings.Contains(without, no) {
 			t.Errorf("no Locale, but the config has %q", no)
 		}
@@ -45,8 +45,8 @@ func TestLocaleInCloudConfig(t *testing.T) {
 	if got := fileContent(t, with, "/etc/locale.conf"); got != "LANG=de_DE.UTF-8\n" {
 		t.Errorf("/etc/locale.conf = %q", got)
 	}
-	if !strings.Contains(with, "path: /oem/91_isotope_locale.yaml") {
-		t.Error("no /oem/91_isotope_locale.yaml")
+	if !strings.Contains(with, "path: /oem/91_sengu_locale.yaml") {
+		t.Error("no /oem/91_sengu_locale.yaml")
 	}
 	// A name that could break out of the YAML is dropped, not written.
 	for _, bad := range []string{"de_DE\nfoo: bar", "x y", "$(reboot)", strings.Repeat("a", 65)} {
@@ -67,7 +67,7 @@ func TestNoLocaleCloudConfigIsUnchanged(t *testing.T) {
 	}
 }
 
-// isotope-updated's SetLocale (cmd/isotope/settings_bus.go, oemLocale) writes
+// sengu-updated's SetLocale (cmd/sengu/settings_bus.go, oemLocale) writes
 // the same /oem file. update cannot be imported here, so both sides are
 // tested against one golden file: update's TestOemLocaleMatchesTheInstaller.
 func TestLocaleStageMatchesSetLocale(t *testing.T) {
@@ -76,7 +76,7 @@ func TestLocaleStageMatchesSetLocale(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := RenderCloudConfig(localeChoice("de_DE.UTF-8"), "x")
-	if got := fileContent(t, cfg, "/oem/91_isotope_locale.yaml"); got != string(golden) {
+	if got := fileContent(t, cfg, "/oem/91_sengu_locale.yaml"); got != string(golden) {
 		t.Errorf("installer's /oem file differs from SetLocale's:\n%s\nwant:\n%s", got, golden)
 	}
 	if OEMLocaleYAML("de_DE.UTF-8") != string(golden) {
@@ -85,18 +85,18 @@ func TestLocaleStageMatchesSetLocale(t *testing.T) {
 }
 
 // The installer's config runs at every boot. Every write of /etc/locale.conf
-// or /oem/91_isotope_locale.yaml must be guarded by the existence of that
+// or /oem/91_sengu_locale.yaml must be guarded by the existence of that
 // /oem file, so a later SetLocale is not undone at the next boot.
 func TestLanguageWritesAreGuardedByTheOEMFile(t *testing.T) {
 	cfg := RenderCloudConfig(localeChoice("de_DE.UTF-8"), "$6$abc$def")
-	guard := "if: '[ ! -e /oem/91_isotope_locale.yaml ]'"
+	guard := "if: '[ ! -e /oem/91_sengu_locale.yaml ]'"
 	var entries []string
 	for _, part := range strings.Split(cfg, "\n    - name: ")[1:] {
 		entries = append(entries, part)
 	}
 	seen := map[string]bool{}
 	for _, e := range entries {
-		for _, path := range []string{"/etc/locale.conf", "/oem/91_isotope_locale.yaml"} {
+		for _, path := range []string{"/etc/locale.conf", "/oem/91_sengu_locale.yaml"} {
 			if !strings.Contains(e, "- path: "+path+"\n") {
 				continue
 			}
@@ -115,8 +115,8 @@ func TestLanguageWritesAreGuardedByTheOEMFile(t *testing.T) {
 	if i := strings.Index(cfg, "- path: /etc/locale.conf"); i < 0 || i > boot {
 		t.Error("/etc/locale.conf must be written in the initramfs stage")
 	}
-	if i := strings.Index(cfg, "- path: /oem/91_isotope_locale.yaml"); i < boot {
-		t.Error("/oem/91_isotope_locale.yaml must be written in the boot stage")
+	if i := strings.Index(cfg, "- path: /oem/91_sengu_locale.yaml"); i < boot {
+		t.Error("/oem/91_sengu_locale.yaml must be written in the boot stage")
 	}
 }
 

@@ -6,16 +6,16 @@ Open the page: press [[Super+Escape]], choose **System**, then choose **Desktop 
 
 ## Change to another desktop
 
-Isotope has four desktops: COSMIC, niri, Sway and i3. See [Desktops, the Isotope menu and keys](desktops.md).
+Sengu has four desktops: COSMIC, niri, Sway and i3. See [Desktops, the Sengu menu and keys](desktops.md).
 
 1. Under **Desktop**, find the desktop that you want.
 2. Click **Switch…**, then confirm.
 3. Wait until the installation is done.
 4. Restart the computer.
 
-The new desktop starts at the next restart. Isotope installs the newest release of that desktop, the same as an update. Later updates follow the new desktop.
+The new desktop starts at the next restart. Sengu installs the newest release of that desktop, the same as an update. Later updates follow the new desktop.
 
-In a terminal, use `isotope switch niri`. Use `cosmic`, `niri`, `sway` or `i3`.
+In a terminal, use `sengu switch niri`. Use `cosmic`, `niri`, `sway` or `i3`.
 
 If you do not like the new desktop, you can [go back to the previous version](rollback.md), or switch again.
 
@@ -33,7 +33,7 @@ If you installed the virtual machine image on a real computer, the screen is dra
 1. Under **Image**, click **Switch to the hardware image** or **Switch to the virtual machine image**.
 2. Confirm, then restart when the installation is done.
 
-In a terminal, use `isotope switch --gpu full` for the hardware image, or `isotope switch --gpu vm`.
+In a terminal, use `sengu switch --gpu full` for the hardware image, or `sengu switch --gpu vm`.
 
 ## The Trusted Boot edition
 
