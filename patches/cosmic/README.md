@@ -40,9 +40,20 @@ restores and snaps to an edge with a spring that overshoots slightly,
 instead of COSMIC's tween; it applies after 0004) and
 `cosmic-comp/0006-isotope-wobbly.patch` (a window moved by the pointer
 bends like jelly on a 4x4 spring grid and settles when it is let go; it
-applies after 0005).
+applies after 0005) and
+`cosmic-applets/0001-isotope-dock-magnify.patch` (with `magnify` on in
+`io.kairos.Isotope.Effects`, the dock's icons grow under the pointer, the
+neighbours less, like macOS; each icon keeps its slot and grows away from
+the screen edge into a strip one icon thick, and the app list's desktop
+entry asks for that strip with `X-IsotopeOverflow=true`) and
+`cosmic-panel/0001-isotope-applet-overflow.patch` (while `magnify` is on, a
+panel that hosts such an applet makes its layer surface one icon thicker on
+the side away from the edge, transparent and without input; the bar, its
+blur and the exclusive zone stay as they were, so windows do not move). The
+two go together: without the cosmic-panel patch the strip makes the dock
+thicker.
 
-The cosmic-comp patches are made as commits with `git format-patch -1
+The cosmic-comp, cosmic-applets and cosmic-panel patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,
 `Subject` and `---` lines before the diff are ignored by `patch -p1`).
 
