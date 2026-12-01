@@ -269,21 +269,27 @@ jobs:
           fi
 
       # The build needs the LLVM image: without it, it compiles LLVM for hours.
+      # A tree that changes the LLVM stage has none until release.yml builds
+      # it, so this job then warns and ends green without building; the image
+      # job finds no COSMIC half and skips COSMIC with its own warning.
       - name: Find the prebuilt LLVM image
+        id: llvm
         if: steps.ref.outputs.found != 'true'
         shell: bash
         run: |
           set -euo pipefail
           image="${IMAGE_REPO}:$(make -s print-llvm-tag)"
           if ! docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
-            echo "::error::no prebuilt LLVM image $image; release.yml builds it"
-            exit 1
+            echo "::warning::${STAGE} not built: no prebuilt LLVM image $image; release.yml builds it"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "Using $image"
           echo "LLVM_IMAGE=$image" >> "$GITHUB_ENV"
+          echo "build=true" >> "$GITHUB_OUTPUT"
 
       - name: Reclaim runner disk space
-        if: steps.ref.outputs.found != 'true'
+        if: steps.llvm.outputs.build == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -299,12 +305,12 @@ jobs:
       # The build reads and writes the registry build cache; the default
       # builder exports a cache only from the containerd image store.
       - name: Use the containerd image store
-        if: steps.ref.outputs.found != 'true'
+        if: steps.llvm.outputs.build == 'true'
         shell: bash
         run: scripts/ci-containerd-store.sh
 
       - name: Build and push the ${{ env.STAGE }} image
-        if: steps.ref.outputs.found != 'true'
+        if: steps.llvm.outputs.build == 'true'
         shell: bash
         env:
           STAGE_OUT: ${{ steps.ref.outputs.image }}
