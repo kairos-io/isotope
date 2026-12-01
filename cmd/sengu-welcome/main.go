@@ -163,6 +163,14 @@ func main() {
 		// at once and written for the installer.
 		Live:            liveChoicesNow(os.Getenv, systemLocale()),
 		LiveChoicesFile: LiveChoicesPath(os.Getenv("XDG_RUNTIME_DIR")),
+		RuntimeDir:      os.Getenv("XDG_RUNTIME_DIR"),
+		Notify: func(s, b string) {
+			go func() {
+				if err := Notify(ExecRunner{}, s, b, 3, 2*time.Second); err != nil {
+					fmt.Fprintf(os.Stderr, "sengu-welcome: %s: %s\n", s, b)
+				}
+			}()
+		},
 		SessionLocale: func(lang string) error {
 			if err := SetSessionLocale(ExecRunner{}, lang); err != nil {
 				return err
@@ -233,7 +241,12 @@ func main() {
 				unlock()
 				// An install the window started keeps running; say when
 				// it is done, as the window is gone.
-				if ok, failed, running := u.AwaitInstalls(); running {
+				ok, failed, running := u.AwaitInstalls()
+				// All installed (also a batch that ended before the
+				// window went): the stamp no longer needs to say
+				// apps-pending for them.
+				u.SettleFinished()
+				if running {
 					s, b := CompletionNotice(ok, failed)
 					if err := Notify(ExecRunner{}, s, b, 15, 2*time.Second); err != nil {
 						fmt.Fprintf(os.Stderr, "sengu-welcome: %s: %s\n", s, b)

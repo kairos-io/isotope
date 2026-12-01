@@ -2245,9 +2245,22 @@ msgid "The connection to file transfer was lost."
 msgstr "Se perdió la conexión con la transferencia de archivos."
 
 #: cmd/sengu-system/page_apps.go
+msgid "Installing your apps…"
+msgstr "Instalando sus aplicaciones…"
+
+#: cmd/sengu-system/page_apps.go
+#, go-format
+msgid "Installing your apps… (%[1]d of %[2]d)"
+msgstr "Instalando sus aplicaciones… (%[1]d de %[2]d)"
+
+#: cmd/sengu-system/page_apps.go
 #, go-format
 msgid "Could not download Flathub's catalog: %s"
 msgstr "No se pudo descargar el catálogo de Flathub: %s"
+
+#: cmd/sengu-system/page_apps.go
+msgid "Flathub's catalog is not downloaded yet. Open this page again in a minute."
+msgstr "El catálogo de Flathub aún no se ha descargado. Abra esta página de nuevo dentro de un minuto."
 
 #: cmd/sengu-system/page_apps.go
 #, go-format
@@ -2334,6 +2347,10 @@ msgstr "Aplicaciones de Flathub. Se instalan solo para usted y se actualizan sin
 #: cmd/sengu-system/page_apps.go
 msgid "Flatpak is not on this system, so apps from Flathub cannot be installed here."
 msgstr "Flatpak no está en este sistema, así que aquí no se pueden instalar aplicaciones de Flathub."
+
+#: cmd/sengu-system/page_apps.go
+msgid "Sengu Welcome is installing the apps you picked. This page opens when they are done."
+msgstr "Sengu Welcome está instalando las aplicaciones que eligió. Esta página se abre cuando terminen."
 
 #: cmd/sengu-system/page_apps.go
 msgid "Reading your apps…"

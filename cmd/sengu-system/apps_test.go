@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,6 +85,8 @@ type fakeApps struct {
 	release chan struct{}
 	// icons are the IDs whose icon decodes (a generated picture).
 	icons map[string]bool
+	// welcome is a batch Sengu Welcome is installing, nil for none.
+	welcome *flatpak.InstallState
 }
 
 func (f *fakeApps) rec(s string) {
@@ -98,8 +101,12 @@ func (f *fakeApps) called() []string {
 	return append([]string(nil), f.calls...)
 }
 
-func (f *fakeApps) Available() bool    { return f.available }
-func (f *fakeApps) FlathubReady() bool { return f.flathub }
+func (f *fakeApps) Available() bool { return f.available }
+func (f *fakeApps) FlathubReady() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.flathub
+}
 func (f *fakeApps) Installed() ([]flatpak.Installed, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -123,7 +130,11 @@ func (f *fakeApps) Review(ups []flatpak.Update) []flatpak.Pending {
 	}
 	return out
 }
-func (f *fakeApps) Catalog() (*flatpak.Catalog, error) { return f.cat, f.catErr }
+func (f *fakeApps) Catalog() (*flatpak.Catalog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.cat, f.catErr
+}
 func (f *fakeApps) CatalogAge() (time.Duration, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -212,6 +223,14 @@ func (f *fakeApps) SetAuto(on bool) error {
 	return nil
 }
 func (f *fakeApps) LastRun() (flatpak.LastRun, bool) { return f.last, f.hasLast }
+func (f *fakeApps) WelcomeInstall() (flatpak.InstallState, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.welcome == nil {
+		return flatpak.InstallState{}, false
+	}
+	return *f.welcome, true
+}
 
 // appsTestIcon is a generated 64x64 icon: a ring in a colour from the ID,
 // so the tests draw an icon without shipping an app's artwork.
@@ -608,6 +627,118 @@ func TestAppsWithoutFlathubOrFlatpak(t *testing.T) {
 	f.available = false
 	u, _, _ = appsUI(t, f)
 	u.Layout(gtxOf(1100, 720))
+}
+
+// welcomeAppsUI is the window on the Apps page while Sengu Welcome
+// installs st, the poll made fast.
+func welcomeAppsUI(t *testing.T, f *fakeApps, st flatpak.InstallState) (*UI, *appsPage) {
+	t.Helper()
+	old := appsWelcomePoll
+	appsWelcomePoll = 10 * time.Millisecond
+	t.Cleanup(func() { appsWelcomePoll = old })
+	f.welcome = &st
+	u, d, _ := testUI(t, true)
+	d.mu.Lock()
+	d.ext = []Extension{{Name: "gphoto2", Enabled: true}}
+	d.mu.Unlock()
+	u.hooks.Apps = f
+	u.show(PageApps)
+	p := u.view(PageApps).(*appsPage)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if !p.s().welcome {
+		t.Fatal("the page does not say Welcome is installing")
+	}
+	return u, p
+}
+
+func TestAppsWaitsForWelcomesInstall(t *testing.T) {
+	f := newFakeApps(t)
+	u, p := welcomeAppsUI(t, f, flatpak.InstallState{IDs: []string{"a", "b", "c"}, Done: 1, Total: 3, Current: "b"})
+	u.Layout(gtxOf(1100, 720))
+	time.Sleep(50 * time.Millisecond)
+	u.mu.Lock()
+	checked, line := p.s().checked, welcomeLine(p.s().welcomeSt)
+	u.mu.Unlock()
+	if checked {
+		t.Error("the page read Flathub while Welcome installs")
+	}
+	if line != "Installing your apps… (2 of 3)" {
+		t.Errorf("line %q", line)
+	}
+	for _, c := range f.called() {
+		if c == "Updates" || c == "RefreshCatalog" {
+			t.Errorf("asked Flathub while Welcome installs: %s", c)
+		}
+	}
+	// The batch ends: the page checks and reads everything.
+	f.mu.Lock()
+	f.welcome = nil
+	f.mu.Unlock()
+	appsWait(t, u, p, f)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if s := p.s(); s.welcome || s.cat == nil || !s.flathub {
+		t.Errorf("after the batch: welcome %v, catalog %v, flathub %v", s.welcome, s.cat != nil, s.flathub)
+	}
+}
+
+func TestAppsWelcomeLine(t *testing.T) {
+	for _, c := range []struct {
+		st   flatpak.InstallState
+		want string
+	}{
+		{flatpak.InstallState{}, "Installing your apps…"},
+		{flatpak.InstallState{Done: 0, Total: 2}, "Installing your apps… (1 of 2)"},
+		{flatpak.InstallState{Done: 2, Total: 2}, "Installing your apps… (2 of 2)"},
+	} {
+		if got := welcomeLine(c.st); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.st, got, c.want)
+		}
+	}
+}
+
+func TestAppsChecksFlathubAgainAfterAFailedCheck(t *testing.T) {
+	f := newFakeApps(t)
+	f.flathub = false
+	u, p, _ := appsUI(t, f)
+	f.mu.Lock()
+	f.flathub = true
+	f.mu.Unlock()
+	p.Shown()
+	appsWait(t, u, p, f)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if s := p.s(); !s.flathub || s.cat == nil {
+		t.Errorf("the second visit: flathub %v, catalog %v", s.flathub, s.cat != nil)
+	}
+}
+
+func TestAppsMissingCatalogIsNotARawError(t *testing.T) {
+	f := newFakeApps(t)
+	cat := f.cat
+	f.cat, f.catErr = nil, &fs.PathError{Op: "open", Path: "/home/u/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml", Err: fs.ErrNotExist}
+	u, p, _ := appsUI(t, f)
+	u.mu.Lock()
+	got := p.s().catErr
+	u.mu.Unlock()
+	if got != "Flathub's catalog is not downloaded yet. Open this page again in a minute." {
+		t.Errorf("catalog error %q", got)
+	}
+	if f.refreshed != 1 {
+		t.Errorf("refreshed %d times", f.refreshed)
+	}
+	// The catalog arrived: the next visit reads it.
+	f.mu.Lock()
+	f.cat, f.catErr = cat, nil
+	f.mu.Unlock()
+	p.Shown()
+	appsWait(t, u, p, f)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if s := p.s(); s.cat == nil || s.catErr != "" {
+		t.Errorf("the second visit: catalog %v, error %q", s.cat != nil, s.catErr)
+	}
 }
 
 func TestAppsSearchFindsExtensions(t *testing.T) {

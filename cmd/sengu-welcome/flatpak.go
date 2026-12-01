@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kairos-io/sengu/pkg/flatpak"
 )
 
 // InstalledApps are the user's installed Flatpak apps, by ID.
@@ -74,6 +76,10 @@ type Installer struct {
 	labels map[string]string
 	// OnApp is called, from the installer's goroutine, after each app.
 	OnApp func(id string, ok bool)
+	// StateDir is the XDG_RUNTIME_DIR where a batch keeps its state
+	// (flatpak.BeginInstall), so Sengu System can tell the apps are still
+	// installing after the window has closed. "" keeps none.
+	StateDir string
 
 	mu          sync.Mutex
 	done, total int
@@ -109,10 +115,18 @@ func (in *Installer) Start(ids []string) {
 }
 
 func (in *Installer) run(ids []string, finished chan struct{}) {
-	for _, id := range ids {
+	// The state file is held for the whole batch; another Welcome's batch
+	// holding it leaves this one without it (the installs still run).
+	var state *flatpak.InstallLock
+	if in.StateDir != "" {
+		state, _ = flatpak.BeginInstall(in.StateDir, ids)
+	}
+	defer state.End()
+	for i, id := range ids {
 		in.mu.Lock()
 		in.current = id
 		in.mu.Unlock()
+		state.Update(i, id)
 		ok := in.install(id)
 		if in.OnApp != nil {
 			in.OnApp(id, ok)
@@ -126,6 +140,8 @@ func (in *Installer) run(ids []string, finished chan struct{}) {
 		}
 		in.mu.Unlock()
 	}
+	state.Update(len(ids), "")
+	state.End()
 	in.mu.Lock()
 	in.running = false
 	in.current = ""

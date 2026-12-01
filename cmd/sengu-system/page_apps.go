@@ -1,11 +1,14 @@
 package main
 
 import (
+	"errors"
 	"hash/fnv"
 	"image"
 	"image/color"
+	"io/fs"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -23,6 +26,10 @@ import (
 func init() {
 	pageMakers[PageApps] = func(u *UI) pageView { return newAppsPage(u) }
 }
+
+// appsWelcomePoll is how often the page looks again at a batch Sengu
+// Welcome is installing.
+var appsWelcomePoll = 2 * time.Second
 
 // The most rows a list shows: a search or a category of Flathub can have
 // hundreds; typing more narrows it.
@@ -77,6 +84,10 @@ type appsState struct {
 	auto, hasLast, autoErr bool
 	last                   flatpak.LastRun
 	job                    *appsJob
+	// welcome: Sengu Welcome is installing the apps picked on its Apps
+	// page; welcomeSt is that batch's progress.
+	welcome   bool
+	welcomeSt flatpak.InstallState
 }
 
 // appClicks are one row's buttons.
@@ -110,6 +121,8 @@ type appsPage struct {
 	extOpen                     map[string]*widget.Clickable
 	refreshStarted              bool
 	starting                    bool
+	// watching: a goroutine follows Sengu Welcome's batch.
+	watching bool
 
 	// st is under u.mu.
 	st appsState
@@ -150,7 +163,19 @@ func (p *appsPage) Shown() {
 	if a == nil {
 		return
 	}
+	// While Sengu Welcome installs, the user's Flatpak installation and
+	// Flathub's catalog may not be there yet: the page says so and checks
+	// when the batch has ended.
+	if p.watchWelcome() {
+		return
+	}
 	u.mu.Lock()
+	if s := p.s(); s.checked && s.available && !s.refreshing && (!s.flathub || (s.cat == nil && s.catErr != "")) {
+		// The last check found no Flathub or no catalog: check again, as
+		// they may have arrived since (sengu-user-setup, Welcome).
+		s.checked, s.catErr, s.catLoaded = false, "", false
+		p.starting, p.refreshStarted = false, false
+	}
 	first := !p.s().checked
 	starting := p.starting
 	p.starting = true
@@ -186,6 +211,60 @@ func (p *appsPage) Shown() {
 	})
 }
 
+// watchWelcome reports a batch Sengu Welcome is installing. Then it
+// keeps the page on "Installing your apps" and follows the batch every
+// appsWelcomePoll; when the batch has ended, it runs the page's first
+// check again.
+func (p *appsPage) watchWelcome() bool {
+	u, a := p.u, p.u.hooks.Apps
+	st, on := a.WelcomeInstall()
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	s := p.s()
+	if !on {
+		s.welcome = false
+		return p.watching
+	}
+	s.welcome, s.welcomeSt = true, st
+	if p.watching {
+		return true
+	}
+	p.watching = true
+	go func() {
+		for {
+			time.Sleep(appsWelcomePoll)
+			st, on := a.WelcomeInstall()
+			u.mu.Lock()
+			s := p.s()
+			s.welcome, s.welcomeSt = on, st
+			if !on {
+				p.watching = false
+				s.checked, s.catErr, s.catLoaded = false, "", false
+				p.starting, p.refreshStarted = false, false
+			}
+			u.mu.Unlock()
+			u.hooks.Invalidate()
+			if !on {
+				p.Shown()
+				return
+			}
+		}
+	}()
+	return true
+}
+
+// welcomeLine is the page's line while Sengu Welcome installs.
+func welcomeLine(st flatpak.InstallState) string {
+	if st.Total <= 0 {
+		return i18n.T("Installing your apps…")
+	}
+	n := st.Done + 1
+	if n > st.Total {
+		n = st.Total
+	}
+	return i18n.Tf("Installing your apps… (%[1]d of %[2]d)", n, st.Total)
+}
+
 // loadCatalog reads the catalog, and refreshes it in the background when
 // it is missing or older than a day.
 func (p *appsPage) loadCatalog() {
@@ -198,7 +277,9 @@ func (p *appsPage) loadCatalog() {
 		s.catLoaded = true
 		if err == nil {
 			s.cat, s.catErr = cat, ""
-		} else if s.cat == nil {
+		} else if s.cat == nil && !errors.Is(err, fs.ErrNotExist) {
+			// A catalog never downloaded is not an error: the refresh
+			// below downloads it, and the page says so meanwhile.
 			s.catErr = err.Error()
 		}
 		stale := (!ok || age > catalogMaxAge || err != nil) && !p.refreshStarted
@@ -219,6 +300,10 @@ func (p *appsPage) loadCatalog() {
 			s.cat, s.catErr = cat, ""
 		case rerr != nil && s.cat == nil:
 			s.catErr = i18n.Tf("Could not download Flathub's catalog: %s", rerr.Error())
+		case s.cat == nil && errors.Is(err, fs.ErrNotExist):
+			s.catErr = i18n.T("Flathub's catalog is not downloaded yet. Open this page again in a minute.")
+		case s.cat == nil:
+			s.catErr = err.Error()
 		}
 		u.mu.Unlock()
 	})
@@ -701,6 +786,14 @@ func (p *appsPage) Body(gtx layout.Context) layout.Dimensions {
 			c.add(u.Heading(i18n.T("Apps"), i18n.T(appsIntro)))
 			c.gap(20)
 			c.add(u.errorBox(i18n.T("Flatpak is not on this system, so apps from Flathub cannot be installed here.")))
+			return c.layout(gtx)
+		}
+		if sn.welcome {
+			c.add(u.Heading(i18n.T("Apps"), i18n.T(appsIntro)))
+			c.gap(20)
+			c.add(u.spinnerLine(welcomeLine(sn.welcomeSt)))
+			c.gap(10)
+			c.add(u.dim(i18n.T("Sengu Welcome is installing the apps you picked. This page opens when they are done.")))
 			return c.layout(gtx)
 		}
 		if !sn.checked {

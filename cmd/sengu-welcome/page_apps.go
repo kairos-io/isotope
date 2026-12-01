@@ -253,6 +253,7 @@ func (p *appsPage) Continue() {
 func (u *UI) startInstall(ids []string) {
 	if u.installer == nil {
 		u.installer = NewInstaller(u.hooks.Runner, u.appList)
+		u.installer.StateDir = u.hooks.RuntimeDir
 		u.installer.OnApp = func(id string, ok bool) {
 			if ok && u.hooks.AppInstalled != nil {
 				u.hooks.AppInstalled(id)

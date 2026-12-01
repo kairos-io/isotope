@@ -140,6 +140,12 @@ func TestAppsScreenshots(t *testing.T) {
 			})
 			return u
 		}},
+		{"apps-welcome-installing", func(t *testing.T) *UI {
+			u, _ := welcomeAppsUI(t, newFakeApps(t), flatpak.InstallState{IDs: []string{"a", "b", "c", "d", "e"}, Done: 1, Total: 5, Current: "b"})
+			u.now = func() time.Time { return appsClock }
+			u.pageAt = appsClock.Add(-time.Minute)
+			return u
+		}},
 		{"apps-no-flathub", func(t *testing.T) *UI {
 			f := newFakeApps(t)
 			f.flathub = false
