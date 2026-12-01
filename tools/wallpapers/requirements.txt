@@ -2,4 +2,4 @@
 # versions as well as of the scripts.
 numpy==2.5.3
 scipy==1.18.1
-pillow==12.3.0
+pillow==13.0.0
