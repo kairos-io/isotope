@@ -143,6 +143,8 @@ fi
 # --- build --------------------------------------------------------------
 rm -f "$OUT_DIR"/*.iso
 echo "==> building ISO with AuroraBoot (source: docker:$IMAGE)"
+. auroraboot/pull-image.sh
+pull_image "$AURORA_IMAGE"
 docker run --rm --privileged \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$PWD/$OUT_DIR:/output" \

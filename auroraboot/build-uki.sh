@@ -49,6 +49,8 @@ rm -f "$OUT_DIR"/*-uki.iso
 OUT_ABS="$(cd "$OUT_DIR" && pwd)"
 KEYS_ABS="$(cd "$KEYS_DIR" && pwd)"
 
+. auroraboot/pull-image.sh
+pull_image "$AURORA_IMAGE"
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$OUT_ABS":/output \
