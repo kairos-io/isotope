@@ -21,6 +21,7 @@ Each page shows its items as rows, with their buttons at the right. When a row h
 | [Apps](apps.md) | Find, install, update and remove apps from Flathub. |
 | [Updates](updates.md) | Install a new release, automatic updates, firmware updates, and the previous system. |
 | [Desktop & image](desktop-and-image.md) | Change to another desktop or image. |
+| [Look & feel](look-and-feel.md) | The dock, the panel and the window effects. Only on COSMIC. |
 | [Extensions](extensions.md) | Add programs to the system. |
 | [Backup](backup.md) | Back up the computer, and restore it. |
 | [Security](security.md) | The disk encryption and the recovery key. |
