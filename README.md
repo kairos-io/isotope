@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Sengu: Linux for people who have other hobbies. An immutable Linux built on Hadron, by Kairos" width="100%">
+  <img src="docs/assets/banner.svg" alt="Sengu: Linux for people who have other hobbies. Install it once. The system updates as one signed image, with no package manager to look after." width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/kairos-io/sengu/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kairos-io/sengu?style=flat-square&color=8fd12e&labelColor=141411"></a>
-  <a href="https://github.com/kairos-io/sengu/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/kairos-io/sengu/ci.yml?branch=main&style=flat-square&label=CI&labelColor=141411"></a>
-  <img alt="musl" src="https://img.shields.io/badge/libc-musl-b49cf2?style=flat-square&labelColor=141411">
-  <img alt="amd64" src="https://img.shields.io/badge/arch-amd64-c6f36b?style=flat-square&labelColor=141411">
+  <a href="https://github.com/kairos-io/sengu/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kairos-io/sengu?style=flat-square&color=d9a35b&labelColor=14120f"></a>
+  <a href="https://github.com/kairos-io/sengu/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/kairos-io/sengu/ci.yml?branch=main&style=flat-square&label=CI&labelColor=14120f"></a>
+  <img alt="musl" src="https://img.shields.io/badge/libc-musl-cfc6b4?style=flat-square&labelColor=14120f">
+  <img alt="amd64" src="https://img.shields.io/badge/arch-amd64-cfc6b4?style=flat-square&labelColor=14120f">
 </p>
 
 <p align="center">
@@ -89,7 +89,7 @@ installed machine to another desktop and keeps your files.
   installer and the desktop all use the same Sengu mark and colors.
 
 <p align="center">
-  <img src="docs/assets/boot-splash.webp" alt="The Sengu boot animation: the core of the mark lights, the hexagon shell takes the light, the sixth side lifts and the light gets out, over the sengu wordmark" width="80%">
+  <img src="docs/assets/boot-splash.webp" alt="The Sengu boot animation: the line of the mark is drawn, the two slots come up under it, and the first slot fills with amber, over the sengu wordmark" width="80%">
 </p>
 
 ## Install

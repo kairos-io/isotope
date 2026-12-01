@@ -13,15 +13,15 @@ set $right l
 # Sengu palette. Generated from theme/palette.toml by tools/gen-theme.py:
 # edit the palette, not these values. Inactive titles and workspace labels use
 # $dim, not the darker decoration grey, so they stay readable.
-set $bg      #141411
-set $bg_alt  #1d1d1a
-set $fg      #f4f5f2
-set $blue    #e9e7c1
-set $cyan    #f4f5f2
-set $magenta #d896db
-set $red     #ff7172
-set $dim     #909287
-set $border  #393a34
+set $bg      #14120f
+set $bg_alt  #1c1a16
+set $fg      #efe6d4
+set $blue    #e6d7b9
+set $cyan    #efe6d4
+set $magenta #d69adb
+set $red     #ff7672
+set $dim     #958d7d
+set $border  #3a362d
 
 ### Appearance ############################################################
 font pango:Inter Variable 10

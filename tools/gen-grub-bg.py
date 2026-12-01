@@ -5,10 +5,10 @@
 
 writes into OUTDIR (rootfs/common/etc/kairos/branding/sengu-theme in the repo):
 
-- background.tga: the "One light" scene asleep, a dark shell lit only on its
-  inner edge by the core. The boot splash draws it (`sengu-splash --grub`;
-  SPLASH defaults to splash/sengu-splash, built with `make -C splash`), so
-  GRUB and the splash show the same light. 1920x1080; theme.txt scales it to
+- background.tga: the Sengu mark on the brand ground, at the left of the
+  screen. The boot splash draws it (`sengu-splash --grub`; SPLASH defaults to
+  splash/sengu-splash, built with `make -C splash`), so GRUB and the splash
+  show the same mark on the same ground. 1920x1080; theme.txt scales it to
   the screen's height and anchors it left.
 - wordmark.tga: the sengu wordmark with alpha, the splash's own 1080p mask
   from splash/masks.h. It is a separate image so theme.txt places it in
@@ -17,8 +17,8 @@ writes into OUTDIR (rootfs/common/etc/kairos/branding/sengu-theme in the repo):
   and brand. GRUB draws a progress bar at least 28 px high whatever theme.txt
   says (gui_progress_bar.c), so the pixmaps are 28 px, clear but for a 3 px
   line at the foot.
-- select_*.tga: the nine slices of the selected entry's box, a bar of light at
-  the left and its glow fading to the right, with alpha.
+- select_*.tga: the nine slices of the selected entry's box, an amber bar at
+  the left and a faint amber wash fading to the right, with alpha.
 
 TGA, not PNG: GRUB's png.mod rejects valid PNGs with "unsupported format",
 which makes gfxmenu discard the whole theme; tga.mod decodes cleanly. Colours
@@ -71,32 +71,31 @@ def background(out, splash):
 
 
 def wordmark(out, night):
-    """WORDMARK[1] of splash/masks.h, decoded: the text colour, the dot of the
-    i in brand_glow (the core again, as on the splash)."""
+    """WORDMARK[1] of splash/masks.h, decoded, in the text colour."""
     import re
     src = (ROOT / "splash" / "masks.h").read_text()
-    w, h, base, tx, ty, n, name = re.search(
-        r"WORDMARK\[4\] = \{\s*\{[^}]*\},\s*\{ *(\d+), *(\d+), *(\d+), *(\d+), *(\d+), *(\d+), *(\w+) *\}", src).groups()
-    w, h, tx, ty = int(w), int(h), int(tx), int(ty)
+    w, h, base, n, name = re.search(
+        r"WORDMARK\[4\] = \{\s*\{[^}]*\},\s*\{ *(\d+), *(\d+), *(\d+), *(\d+), *(\w+) *\}", src).groups()
+    w, h = int(w), int(h)
     body = re.search(r"%s\[\d+\] = \{([^}]*)\}" % name, src).group(1)
     data = [int(v) for v in body.replace("\n", "").split(",") if v.strip()]
     rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
-    text, dot = rgb(night["text"]), rgb(night["brand_glow"])
+    text = rgb(night["text"])
     cov = []
     for b in data:
         if b < 0x40: cov += [0] * (b + 1)
         elif b >= 0xc0: cov += [255] * (b - 0xbf)
         else: cov.append(round((b - 0x40) * 255 / 127))
     assert len(cov) == w * h, "wordmark mask does not decode to its size"
-    px = [(*(dot if i % w < tx and i // w < ty else text), a) for i, a in enumerate(cov)]
+    px = [(*text, a) for a in cov]
     tga(out, w, h, px, True)
     return w, h, int(base)
 
 
 def select_box(night):
-    """The box as rows of RGBA: the bar in brand_glow, the fade in brand."""
+    """The box as rows of RGBA: the bar and the fade in brand."""
     rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
-    bar, fade = rgb(night["brand_glow"]), rgb(night["brand"])
+    bar, fade = rgb(night["brand"]), rgb(night["brand"])
     row = []
     for x in range(BOX_W):
         a = 0.17 * math.exp(-x / 150) + 0.035 * max(0, 1 - x / BOX_W)

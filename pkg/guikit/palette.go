@@ -6,33 +6,33 @@ import "image/color"
 // table, which are theme/palette.toml's night palette, the same as the
 // splash and GRUB.
 var (
-	ColDesk1     = RGB(0x2e2c17) // the brand glow at the top of the desktop
-	ColDesk2     = RGB(0x141411)
-	ColDesk3     = RGB(0x0c0d0b)
-	ColWindow    = RGB(0x1d1d1a)
-	ColSidebar   = RGB(0x181915)
-	ColFooter    = RGB(0x1b1b18)
-	ColField     = RGB(0x2a2b25)
-	ColAccent    = RGB(0xe4de48) // brand: the installer is seen before any theme
-	ColOnAccent  = RGB(0x141411)
-	ColGlow      = RGB(0xf9f1af)
-	ColCheck     = RGB(0x9f9615)
-	ColText      = RGB(0xf4f5f2)
-	ColText2     = RGB(0xced0c8)
-	ColDim       = RGB(0x909287)
-	ColRing      = RGB(0x595b52)
-	ColError     = RGB(0xff7172)
-	ColErrorText = RGB(0xffaaa9)
-	ColDisabled  = RGB(0x393a34)
-	ColKeyBox    = RGB(0x141411)
-	ColWarn      = RGB(0xea8a18) // the palette's amber: a warning, not an error
+	ColDesk1     = RGB(0x241e15) // a little of the brand amber at the top of the desktop
+	ColDesk2     = RGB(0x14120f)
+	ColDesk3     = RGB(0x0d0c0a)
+	ColWindow    = RGB(0x1c1a16)
+	ColSidebar   = RGB(0x181612)
+	ColFooter    = RGB(0x1a1814)
+	ColField     = RGB(0x29261f)
+	ColAccent    = RGB(0xd9a35b) // brand amber: the installer is seen before any theme
+	ColOnAccent  = RGB(0x14120f)
+	ColGlow      = RGB(0xecc68f) // the amber's light tone: links, lit text
+	ColCheck     = RGB(0xb5803a) // the amber's deep tone: check marks
+	ColText      = RGB(0xefe6d4)
+	ColText2     = RGB(0xcfc6b4)
+	ColDim       = RGB(0x958d7d)
+	ColRing      = RGB(0x5d574b)
+	ColError     = RGB(0xff7672)
+	ColErrorText = RGB(0xffaba6)
+	ColDisabled  = RGB(0x3a362d)
+	ColKeyBox    = RGB(0x14120f)
+	ColWarn      = RGB(0xf0883a) // the palette's warning orange: a warning, not an error
 )
 
 // FocusRing is the accent ring of the mocks, shown around a focused input.
 var FocusRing = Over(ColWindow, ColAccent, 0.18)
 
 // FocusRingStrong marks the focused button or card. It is light, so it
-// shows around the lime button too. The inputs' faint ring sits next to a
+// shows around the amber button too. The inputs' faint ring sits next to a
 // solid accent border; a button has none, and at 18% the ring did not show
 // on the footer at all.
 var FocusRingStrong = Over(ColWindow, ColText, 0.7)

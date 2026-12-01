@@ -199,7 +199,7 @@ menu to turn it off for one boot. See [`splash/README.md`](../splash/README.md).
 The boot menu also sets the Linux console's 16 colours to the Sengu palette
 (`vt.default_red/grn/blu` on the kernel command line, generated from
 `theme/palette.toml`), so the boot messages, the ly login and the installer
-sit on the desktop's violet ink rather than black.
+sit on the desktop's warm charcoal rather than black.
 
 ## Following Hadron
 

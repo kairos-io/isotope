@@ -35,4 +35,4 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v fuzzel >/dev/null 2>&1; then
     exit 0
 fi
 cut -f1 | dmenu -i -l "$lines" -p "$prompt" -fn 'Inter Variable-11' \
-    -nb '#141411' -nf '#f4f5f2' -sb '#e9e7c1' -sf '#141411'
+    -nb '#14120f' -nf '#efe6d4' -sb '#e6d7b9' -sf '#14120f'

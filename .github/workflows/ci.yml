@@ -224,9 +224,9 @@ jobs:
         run: |
           set -euo pipefail
           for d in a b; do
-            python3 tools/gen-wallpaper.py "$RUNNER_TEMP/$d" sengu-tiles-night-480x270 sengu-plain-day-480x270
+            python3 tools/gen-wallpaper.py "$RUNNER_TEMP/$d" sengu-brand-night-480x270 sengu-plain-day-480x270
           done
-          cmp "$RUNNER_TEMP/a/sengu-tiles-night-480x270.png" "$RUNNER_TEMP/b/sengu-tiles-night-480x270.png"
+          cmp "$RUNNER_TEMP/a/sengu-brand-night-480x270.png" "$RUNNER_TEMP/b/sengu-brand-night-480x270.png"
           cmp "$RUNNER_TEMP/a/sengu-plain-day-480x270.png" "$RUNNER_TEMP/b/sengu-plain-day-480x270.png"
           # The login screen's soft wallpapers (--blur), made the same way.
           python3 tools/test_gen_wallpaper.py

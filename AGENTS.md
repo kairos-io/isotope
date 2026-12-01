@@ -178,6 +178,24 @@ login screen's two marks. After a palette change, run it, commit the
 result, and rebuild. CI runs `--check` and fails on drift or on a
 contrast floor.
 
+The brand is the mark (`docs/assets/sengu-mark.svg`: two slots under a line,
+one filled), the lowercase wordmark "sengu" in Urbanist SemiBold, and two
+palette roles: `brand`, the amber of the filled slot, and `brand_glow`, the
+cream of the line and the open slot. They colour only what names Sengu: the
+boot menu, the splash, the login screen's mark, the installer, the tray icon
+and the website. The theme accent is a cream, not the amber, so amber on the
+desktop always means Sengu. Every drawing of the mark carries the same
+numbers: `splash/main.c`, `pkg/guikit/draw.go`, `cmd/sengu/icons.go`,
+`tools/gen-wallpaper.py`, the applet's icon and the login screen's two SVGs.
+Change them together. Under 24 px the mark has a heavier drawing (the tray,
+the applet, the login screen).
+
+The desktop wallpaper is the brand background, which `tools/gen-wallpaper.py`
+draws, until the release series has artwork in `theme/release/`. A self-built
+image writes its commit on its wallpaper (`make image WALLPAPER_COMMIT=...`).
+`tools/wallpapers/README.md` has the contract; new artwork changes only the
+files in `theme/release/`.
+
 On COSMIC, `tools/sengu-cosmic-theme` (Rust, the `cosmic-theme` stage)
 puts the overlay on libcosmic's own `ThemeBuilder` and writes the dark
 and light themes and `Mode` (dark) under `/usr/share/cosmic`. So COSMIC

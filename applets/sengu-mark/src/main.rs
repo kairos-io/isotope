@@ -22,9 +22,10 @@ use cosmic::{
 use focus::Focus;
 use name::DesktopEntryName;
 
-/// The mark: docs/assets/sengu-mark.svg (the shapes update/icons.go draws
-/// for the tray) without its colours, drawn as a symbolic icon so it takes
-/// the panel's text colour. The same file is installed as the applet's icon.
+/// The mark: the small drawing of docs/assets/sengu-mark.svg (two slots under
+/// a line, one filled; the shapes cmd/sengu/icons.go draws for the tray)
+/// without its colours, drawn as a symbolic icon so it takes the panel's text
+/// colour. The same file is installed as the applet's icon.
 const MARK_SVG: &[u8] = include_bytes!("../data/icons/scalable/apps/io.kairos.Sengu.Mark-symbolic.svg");
 
 /// The program the mark opens.
@@ -198,28 +199,30 @@ impl cosmic::Application for Mark {
 
 #[cfg(test)]
 mod tests {
-    /// The shapes of an SVG: every `d`, `cx`, `cy` and `r` attribute, in order.
-    fn shapes(svg: &str) -> Vec<String> {
+    /// The `d` attribute of every path of an SVG, in order.
+    fn paths(svg: &str) -> Vec<&str> {
         let mut out = Vec::new();
-        for attr in [" d=\"", " cx=\"", " cy=\"", " r=\""] {
-            let mut rest = svg;
-            while let Some(i) = rest.find(attr) {
-                let v = &rest[i + attr.len()..];
-                let end = v.find('"').unwrap();
-                out.push(format!("{}{}", attr.trim(), &v[..end]));
-                rest = &v[end..];
-            }
+        let mut rest = svg;
+        while let Some(i) = rest.find(" d=\"") {
+            let v = &rest[i + 4..];
+            let end = v.find('"').unwrap();
+            out.push(&v[..end]);
+            rest = &v[end..];
         }
         out
     }
 
     #[test]
     fn mark_is_the_sengu_mark_without_colours() {
-        let source = include_str!("../../../docs/assets/sengu-mark.svg");
+        // The line, the filled slot, and the open slot: an outer square and,
+        // wound the other way, the hole in it.
         let mark = std::str::from_utf8(super::MARK_SVG).unwrap();
-        assert_eq!(shapes(mark), shapes(source));
-        assert_eq!(shapes(mark).len(), 5);
+        assert_eq!(
+            paths(mark),
+            ["M8 26H92V32H8Z", "M8 40H46V78H8Z", "M54 40H92V78H54ZM60 46V72H86V46Z"]
+        );
         assert!(!mark.contains("fill"), "a symbolic icon takes the panel's colour");
+        assert!(!mark.contains("stroke"), "filled shapes only, as stock symbolic icons");
     }
 
     /// The numbers after `attr="` in an SVG, e.g. a path's coordinates.
@@ -236,28 +239,20 @@ mod tests {
     #[test]
     fn mark_fills_its_icon_like_a_stock_symbolic_icon() {
         // The stock 16 px symbolic icons reach to about a pixel of their
-        // edges. The mark's paths span 68-444 x 33-478 of the 512 tray
-        // canvas; the icon's square viewBox is cropped to them so the mark
-        // in the bar is as tall as its neighbours.
+        // edges. The mark is wider than it is tall: its paths span 8-92 x
+        // 26-78 of the 100 box, and the icon's square viewBox is cropped to
+        // their width so the mark in the bar is as wide as its neighbours.
         let mark = std::str::from_utf8(super::MARK_SVG).unwrap();
         let view = numbers(mark, "viewBox");
         assert_eq!(view.len(), 4);
         assert_eq!(view[2], view[3], "square");
-        let (mut lo_x, mut hi_x, mut lo_y, mut hi_y) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
-        let mut rest = mark;
-        while let Some(i) = rest.find(" d=\"") {
-            for xy in numbers(rest, "d").chunks(2) {
-                lo_x = lo_x.min(xy[0]);
-                hi_x = hi_x.max(xy[0]);
-                lo_y = lo_y.min(xy[1]);
-                hi_y = hi_y.max(xy[1]);
-            }
-            rest = &rest[i + 4..];
-        }
+        // What the three paths span (mark_is_the_sengu_mark_without_colours
+        // holds them to these numbers).
+        let (lo_x, hi_x, lo_y, hi_y) = (8.0_f32, 92.0_f32, 26.0_f32, 78.0_f32);
         assert!(lo_x >= view[0] && lo_y >= view[1], "the mark is inside the viewBox");
         assert!(hi_x <= view[0] + view[2] && hi_y <= view[1] + view[3]);
         let px = 16.0 / view[3];
-        assert!((hi_y - lo_y) * px >= 15.0, "{} px tall at 16 px", (hi_y - lo_y) * px);
+        assert!((hi_x - lo_x) * px >= 15.0, "{} px wide at 16 px", (hi_x - lo_x) * px);
         // Centred: the margins differ by under half a pixel.
         let (top, bottom) = (lo_y - view[1], view[1] + view[3] - hi_y);
         let (left, right) = (lo_x - view[0], view[0] + view[2] - hi_x);

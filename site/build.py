@@ -381,8 +381,11 @@ def main():
 
     for name in ("app.js", "favicon.svg"):
         shutil.copy(os.path.join(SITE, name), out)
-    for name in os.listdir(os.path.join(SITE, "img")):
-        shutil.copy(os.path.join(SITE, "img", name), os.path.join(out, "img"))
+    # site/img holds pictures made for the site alone. There are none now: the
+    # hero is the brand ground and the mark, drawn by the page itself.
+    site_img = os.path.join(SITE, "img")
+    for name in os.listdir(site_img) if os.path.isdir(site_img) else ():
+        shutil.copy(os.path.join(site_img, name), os.path.join(out, "img"))
     for src, dst in SCREENSHOTS:
         shutil.copy(os.path.join(ROOT, src), os.path.join(out, dst))
     shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(out, "LICENSE.txt"))

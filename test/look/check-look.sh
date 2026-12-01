@@ -118,7 +118,7 @@ check "fuzzel uses Conflux" "grep -qx 'icon-theme=Conflux' /etc/xdg/fuzzel/fuzze
 # accent selection, narrower); the other variants keep the shared one.
 if [ "$DESKTOP" = cosmic ]; then
     check "COSMIC's fuzzel config is the Sengu COSMIC one (radius, line-height, accent row, session width)" \
-        "grep -qx 'radius=18' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'selection-text=141411ff' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'SENGU_MENU_WIDTH=38' /etc/sengu/session"
+        "grep -qx 'radius=18' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'selection-text=14120fff' /etc/xdg/fuzzel/fuzzel.ini && grep -qx 'SENGU_MENU_WIDTH=38' /etc/sengu/session"
 else
     check "the shared fuzzel config is kept (no COSMIC menu style, no menu width override)" \
         "grep -qx 'radius=8' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qx 'line-height=26' /etc/xdg/fuzzel/fuzzel.ini && ! grep -qs SENGU_MENU_WIDTH /etc/sengu/session"
@@ -266,7 +266,7 @@ if [ "$DESKTOP" = cosmic ]; then
             "test \"\$(head -c 4 $W/sengu-desktop-$m-blur.png | tail -c 3)\" = PNG"
     done
     # The mark: the night brand under a dark theme, the day palette's mark
-    # (ink shell, deep brand core) under a light one.
+    # (ink line and open slot) under a light one.
     role_of() { (cd "$(dirname "$0")/../.." && awk -v sec="[$1]" -v r="$2" '$0==sec{n=1;next} /^\[/{n=0} n && $1==r{gsub(/"/,"",$3); print $3; exit}' theme/palette.toml); }
     for f in greeter-mark.svg:night:brand greeter-mark-day.svg:day:text greeter-mark-day.svg:day:brand_deep; do
         IFS=: read -r file mode role <<<"$f"

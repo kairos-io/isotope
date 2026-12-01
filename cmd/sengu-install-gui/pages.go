@@ -635,9 +635,9 @@ func (u *UI) diskCard(gtx layout.Context, i int) layout.Dimensions {
 // field colour.
 var segColors = []func() color.NRGBA{
 	func() color.NRGBA { return guikit.ColRing },
-	func() color.NRGBA { return guikit.RGB(0x4a4857) },
-	func() color.NRGBA { return guikit.RGB(0x6e6a80) },
-	func() color.NRGBA { return guikit.RGB(0x3f3d4b) },
+	func() color.NRGBA { return guikit.RGB(0x4d473c) },
+	func() color.NRGBA { return guikit.RGB(0x736b5c) },
+	func() color.NRGBA { return guikit.RGB(0x403b32) },
 }
 
 // diskBar is what is on the chosen disk now: one segment per partition, and

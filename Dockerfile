@@ -2315,35 +2315,54 @@ RUN n=https://raw.githubusercontent.com/googlefonts/noto-emoji/v${NOTO_EMOJI_VER
     grep -qx '😀 grinning face' /emoji/usr/share/sengu/emoji.txt && \
     rm -f NotoColorEmoji.ttf OFL.txt emoji-test.txt
 
-# The desktop wallpaper is the release's (Sengu 1, Hydrogen), committed in
-# rootfs/common/usr/share/backgrounds/sengu/ and reached through the stable name
-# sengu-desktop-night.png; tools/wallpapers/ renders it and the build
-# wallpaper a development build points that link at instead. Drawn here at
-# build time, from theme/palette.toml by tools/gen-wallpaper.py (stdlib
-# Python, fixed dither seed, no network): the tiles, the fallback, and the
-# plain night image swaylock uses; niri and COSMIC, whose shells have a light
-# mode, also get the day tiles. The 4K images are scaled down to fit smaller
-# screens.
+# The wallpapers, under /usr/share/backgrounds/sengu. Every variant points at
+# the stable name sengu-desktop-night.png (and -day for the shells with a light
+# mode), a link made here:
+# - to the release's artwork, theme/release/{night,day}.png, when the release
+#   has one (tools/wallpapers/README.md, "Release artwork");
+# - else to the brand background, the Sengu mark on the brand ground, drawn
+#   here at build time from theme/palette.toml by tools/gen-wallpaper.py
+#   (stdlib Python, fixed dither seed, no network).
+# A self-built image points the link at its own picture instead, with its
+# commit on it (the build-wallpaper stage). The plain night image is the
+# brand ground without the mark, which swaylock uses. niri and COSMIC, whose
+# shells have a light mode, also get the day pictures. The 4K images are
+# scaled down to fit smaller screens.
 FROM toolchain AS sengu-wallpapers
 COPY theme/palette.toml /build/theme/palette.toml
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-RUN python3 /build/tools/gen-wallpaper.py /sengu-wallpapers/usr/share/backgrounds/sengu \
-      sengu-tiles-night-3840x2160 sengu-plain-night-1920x1080
+COPY theme/release/ /build/release/
+RUN d=/sengu-wallpapers/usr/share/backgrounds/sengu && \
+    python3 /build/tools/gen-wallpaper.py "$d" sengu-brand-night-3840x2160 sengu-plain-night-1920x1080 && \
+    if [ -f /build/release/night.png ]; then \
+      install -m 0644 /build/release/night.png "$d/sengu-release-night.png" && \
+      ln -s sengu-release-night.png "$d/sengu-desktop-night.png"; \
+    else \
+      ln -s sengu-brand-night-3840x2160.png "$d/sengu-desktop-night.png"; \
+    fi
 
 FROM toolchain AS sengu-wallpapers-day
 COPY theme/palette.toml /build/theme/palette.toml
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-RUN python3 /build/tools/gen-wallpaper.py /sengu-wallpapers-day/usr/share/backgrounds/sengu \
-      sengu-tiles-day-3840x2160
+COPY theme/release/ /build/release/
+RUN d=/sengu-wallpapers-day/usr/share/backgrounds/sengu && \
+    python3 /build/tools/gen-wallpaper.py "$d" sengu-brand-day-3840x2160 && \
+    if [ -f /build/release/day.png ]; then \
+      install -m 0644 /build/release/day.png "$d/sengu-release-day.png" && \
+      ln -s sengu-release-day.png "$d/sengu-desktop-day.png"; \
+    else \
+      ln -s sengu-brand-day-3840x2160.png "$d/sengu-desktop-day.png"; \
+    fi
 
 # The COSMIC login screen's soft wallpapers: sengu-desktop-{night,day}-blur.png,
 # a Gaussian blur (sigma 40 px at 4K) of the two desktop wallpapers at a
 # quarter of their size, which the cosmic-greeter patch shows in place of the
 # sharp picture (patches/cosmic/cosmic-greeter). gen-wallpaper.py --blur, stdlib
-# only, about 3 s each. A development build makes its own in build-wallpaper.
+# only, about 3 s each. A self-built image makes its own in build-wallpaper.
 FROM toolchain AS sengu-wallpapers-blur
 COPY tools/gen-wallpaper.py /build/tools/gen-wallpaper.py
-COPY rootfs/common/usr/share/backgrounds/sengu/ /build/wallpapers/
+COPY --from=sengu-wallpapers /sengu-wallpapers/usr/share/backgrounds/sengu/ /build/wallpapers/
+COPY --from=sengu-wallpapers-day /sengu-wallpapers-day/usr/share/backgrounds/sengu/ /build/wallpapers/
 RUN for mode in night day; do \
       python3 /build/tools/gen-wallpaper.py --blur /build/wallpapers/sengu-desktop-$mode.png \
         /sengu-wallpapers-blur/usr/share/backgrounds/sengu/sengu-desktop-$mode-blur.png || exit 1; \
@@ -3674,8 +3693,8 @@ RUN curl --retry-all-errors -fL --retry 5 https://dl.suckless.org/st/st-${ST_VER
     sed -i -e 's|Liberation Mono:pixelsize=12:antialias=true:autohint=true|JetBrains Mono:pixelsize=15:antialias=true:autohint=true|' \
            -e 's|static int borderpx = 2;|static int borderpx = 10;|' \
            -e 's|char \*termname = "st-256color";|char *termname = "xterm-256color";|' \
-           -e 's|"gray90", /\* default foreground colour \*/|"#f4f5f2", /* default foreground colour */|' \
-           -e 's|"black", /\* default background colour \*/|"#141411", /* default background colour */|' config.def.h && \
+           -e 's|"gray90", /\* default foreground colour \*/|"#efe6d4", /* default foreground colour */|' \
+           -e 's|"black", /\* default background colour \*/|"#14120f", /* default background colour */|' config.def.h && \
     grep -q '"JetBrains Mono:pixelsize=15:' config.def.h && \
     make -j"$(nproc)" CC=cc && install -m0755 st /x11-desktop-tools/usr/bin/st
 
@@ -7237,8 +7256,8 @@ RUN chmod 1777 /tmp; \
     # the accent came out cyan and the navy background black. Instead ly asks
     # for the console's own colours, which the kernel command line sets to the
     # Sengu palette (vt.default_* in grubmenu.cfg): the default background is
-    # colour 0 (base), bright white is 15 (text), bright yellow is 11 (brand:
-    # the login box is a brand moment, like the splash), red is 1 (error).
+    # colour 0 (base), bright white is 15 (text), bright yellow is 11 (the brand
+    # amber: the login box is a brand moment, like the splash), red is 1 (error).
     # Not bright blue: that is the terminal's own blue. The values are
     # 0xSSRRGGBB: styling 0x40 is TB_BRIGHT, 0x01 is bold, and the low byte is
     # a termbox colour (2 red, 4 yellow, 8 white). No animation: decision 8 dropped the "Black Hole" one, whose
@@ -7657,26 +7676,34 @@ RUN test "$(gsettings get org.gnome.desktop.wm.preferences button-layout)" = "'c
 FROM desktop-default AS niri-default
 FROM ${DESKTOP}-default AS default
 
-# A development build's wallpaper: drawn from the build's commit by
-# tools/wallpapers/build_wallpaper.py, and the stable names
+# A self-built image's wallpaper: its ground with the build's commit written
+# on it by tools/wallpapers/build_wallpaper.py, and the stable names
 # sengu-desktop-{night,day}.png pointed at it, in place of the release's
-# Hydrogen. A release build passes no WALLPAPER_COMMIT and this stage is
-# empty, so the link keeps pointing at Hydrogen. Only the pictures are made
-# here (numpy and SciPy wheels need glibc, which the Hadron base does not
-# have), so any Python image will do; the libraries are pinned in
+# picture. The ground is the brand background, or theme/release/build-{night,
+# day}.png when the release artwork brings one for self-built images
+# (tools/wallpapers/README.md). A release build passes no WALLPAPER_COMMIT and
+# this stage is empty, so the links stay as the sengu-wallpapers stages made
+# them. Only the pictures are made here (Pillow's wheel needs glibc, which the
+# Hadron base does not have), so any Python image will do; Pillow is pinned in
 # tools/wallpapers/requirements.txt.
 FROM python:3.12-slim-bookworm AS build-wallpaper
 ARG WALLPAPER_COMMIT=
 COPY tools/wallpapers /w
 COPY tools/gen-wallpaper.py /w/gen-wallpaper.py
+COPY theme/palette.toml /w/palette.toml
+COPY theme/release/ /release/
+COPY --from=sengu-wallpapers /sengu-wallpapers/usr/share/backgrounds/sengu/ /ground/
+COPY --from=sengu-wallpapers-day /sengu-wallpapers-day/usr/share/backgrounds/sengu/ /ground/
 RUN mkdir -p /out/usr/share/backgrounds/sengu && \
     if [ -n "${WALLPAPER_COMMIT}" ]; then \
       pip install --no-cache-dir -r /w/requirements.txt && \
       d=/out/usr/share/backgrounds/sengu && short="$(printf %s "${WALLPAPER_COMMIT}" | cut -c1-12)" && \
       for mode in night day; do \
-        python3 /w/build_wallpaper.py --seed "${WALLPAPER_COMMIT}" --mode "$mode" --out "$d" && \
+        ground="/ground/sengu-brand-${mode}-3840x2160.png" stamp=under-mark && \
+        if [ -f "/release/build-${mode}.png" ]; then ground="/release/build-${mode}.png" stamp=corner; fi && \
+        python3 /w/build_wallpaper.py --sha "${WALLPAPER_COMMIT}" --mode "$mode" --ground "$ground" --stamp "$stamp" --out "$d" && \
         ln -sf "sengu-build-${short}-${mode}-3840x2160.png" "$d/sengu-desktop-${mode}.png" && \
-        python3 /w/gen-wallpaper.py --blur "$d/sengu-desktop-${mode}.png" "$d/sengu-desktop-${mode}-blur.png"; \
+        python3 /w/gen-wallpaper.py --blur "$d/sengu-desktop-${mode}.png" "$d/sengu-desktop-${mode}-blur.png" || exit 1; \
       done && ls -l "$d"; \
     fi
 
@@ -7695,7 +7722,7 @@ FROM ${KAIROS_INIT_IMAGE} AS kairos-init
 
 FROM default AS kairos
 ARG MODEL=generic
-# The development build's wallpaper, when there is one (see build-wallpaper).
+# The self-built image's wallpaper, when there is one (see build-wallpaper).
 COPY --from=build-wallpaper /out/ /
 ARG TRUSTED_BOOT=false
 ARG VERSION=v0.0.0

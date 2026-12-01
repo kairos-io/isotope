@@ -3,8 +3,8 @@ all: sengu-splash
 
 CFLAGS_COMMON = -std=c99 -Wall -Wextra -Wpedantic
 
-# -O2, not -Os: the light is arithmetic per pixel, and -O2 draws a frame in two
-# thirds of the time for 10 KB more.
+# -O2, not -Os: the ground is arithmetic per pixel, and -O2 draws it faster
+# for a few KB more.
 sengu-splash: main.c agent.c agent.h masks.h
 	@gcc -O2 $(CFLAGS_COMMON) \
 		-fno-asynchronous-unwind-tables -fno-unwind-tables -fno-stack-protector \
@@ -19,9 +19,9 @@ test_agent: test_agent.c agent.c agent.h
 
 test: test_agent sengu-splash
 	@./test_agent
-	@# A settled frame shows the mark: the palette's brand yellow #e4de48.
+	@# A settled frame shows the mark: the palette's brand amber #d9a35b.
 	@./sengu-splash --render=test-frame.ppm --at=3 && \
-		LC_ALL=C grep -q "$$(printf '\344\336\110')" test-frame.ppm && \
+		LC_ALL=C grep -qF "$$(printf '\331\243\133')" test-frame.ppm && \
 		echo "splash frame has the mark" || { echo "splash frame has no mark"; exit 1; }
 	@rm -f test-frame.ppm
 

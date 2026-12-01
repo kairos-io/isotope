@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-// The installer and the boot splash must show the same wordmark, so the
+// The installer and the boot splash must show the same mark, so the
 // handoff from one to the other reads as one machine. This pins the installer's
 // copy to the ART rows in splash/main.c.
-func TestLogoMatchesSplashWordmark(t *testing.T) {
+func TestLogoMatchesSplashMark(t *testing.T) {
 	src, err := os.ReadFile("../../splash/main.c")
 	if err != nil {
 		t.Skipf("splash source not available outside the repo: %v", err)
@@ -27,7 +27,7 @@ func TestLogoMatchesSplashWordmark(t *testing.T) {
 		}
 	}
 	if strings.Join(logo, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("install-ui logo and the splash wordmark differ:\n%s\n---\n%s",
+		t.Fatalf("install-ui logo and the splash mark differ:\n%s\n---\n%s",
 			strings.Join(logo, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -63,7 +63,7 @@ WM_VARS = [
 ]
 # The terminal's six hues, red to cyan: regular, then bright. Blue and cyan are
 # their own roles, and the terminal does not follow the theme accent. Bright
-# yellow is the brand yellow. Bright black is dim, so shell autosuggestions
+# yellow is the brand amber. Bright black is dim, so shell autosuggestions
 # stay readable.
 ANSI = ["error", "success", "warning", "blue", "violet", "cyan"]
 ANSI_BRIGHT = ["error", "success", "brand", "blue", "violet", "cyan"]
@@ -188,30 +188,31 @@ RULES = {
         (r"""^\s+-e 's\|"black", /\\\* default background colour \\\*/\|"#{hex}", """, "base"),
     ]),
     # The Sengu mark at the top left of the COSMIC login screen: brand, so
-    # the night brand roles, the shell in brand and the lifted side and core
-    # in brand_glow, as in docs/assets/sengu-mark.svg (and the tray icon's
-    # shapes in cmd/sengu/icons.go).
+    # the night brand roles, the filled slot in brand and the line and the
+    # open slot in brand_glow, as in docs/assets/sengu-mark.svg (and the tray
+    # icon's shapes in cmd/sengu/icons.go).
     "rootfs/cosmic/usr/share/sengu/greeter-mark.svg": ("hash", "hash", [
-        (r'^<path fill="#{hex}" d="M423\.12 171\.21L', "brand"),
-        (r'^<path fill="#{hex}" d="M266\.24 33\.34L', "brand_glow"),
-        (r'^<circle fill="#{hex}" cx="245\.76" cy="273\.61"', "brand_glow"),
+        (r'^<path fill="#{hex}" d="M8 26H92', "brand_glow"),
+        (r'^<path fill="#{hex}" d="M8 40H46', "brand"),
+        (r'^<path fill="#{hex}" d="M54 40H92', "brand_glow"),
     ]),
-    # Its light-theme version, the day palette's mark (gen-wallpaper.py's day
-    # mark and palette.toml's day brand_deep): the shell in ink (text), the
-    # lifted side and core in brand_deep, so it reads on the light soft
-    # wallpaper. The greeter picks it when its theme is light.
+    # Its light-theme version, the day palette's mark: the line and the open
+    # slot in ink (day brand_glow), the filled slot still amber (day
+    # brand_deep), so it reads on the light soft wallpaper. The greeter picks
+    # it when its theme is light.
     "rootfs/cosmic/usr/share/sengu/greeter-mark-day.svg": ("hash", "hash", [
-        (r'^<path fill="#{hex}" d="M423\.12 171\.21L', "day.text"),
-        (r'^<path fill="#{hex}" d="M266\.24 33\.34L', "day.brand_deep"),
-        (r'^<circle fill="#{hex}" cx="245\.76" cy="273\.61"', "day.brand_deep"),
+        (r'^<path fill="#{hex}" d="M8 26H92', "day.brand_glow"),
+        (r'^<path fill="#{hex}" d="M8 40H46', "day.brand_deep"),
+        (r'^<path fill="#{hex}" d="M54 40H92', "day.brand_glow"),
     ]),
-    # Sengu System's app icon (sengu-system.desktop): the night mark, as on
-    # the login screen, on a tile in the night base.
+    # Sengu System's app icon (sengu-system.desktop): the night mark on a tile
+    # in the night base. The line and the open slot in brand_glow, the filled
+    # slot in brand; the open slot is one path, its outline as the mark has it.
     "rootfs/common/usr/share/icons/hicolor/scalable/apps/sengu-system.svg": ("hash", "hash", [
         (r'^<rect fill="#{hex}" x="24" y="24"', "base"),
-        (r'^<path fill="#{hex}" d="M423\.12 171\.21L', "brand"),
-        (r'^<path fill="#{hex}" d="M266\.24 33\.34L', "brand_glow"),
-        (r'^<circle fill="#{hex}" cx="245\.76" cy="273\.61"', "brand_glow"),
+        (r'^<path fill="#{hex}" d="M8 18H92', "brand_glow"),
+        (r'^<path fill="#{hex}" d="M8 30H46', "brand"),
+        (r'^<path fill="#{hex}" d="M52 28H94', "brand_glow"),
     ]),
     # The update tray icon: the mark in the panel's text colour, a badge per
     # daemon state, the badge glyph in on_accent. One set for dark panels
@@ -263,7 +264,7 @@ COSMIC_LOOK = {
 WINDOW_HINT = "dim"
 
 # The Linux console's 16 colours, set from the kernel command line so the boot
-# messages, ly and the installer sit on the desktop's violet ink instead of black.
+# messages, ly and the installer sit on the desktop's warm charcoal instead of black.
 # It is the terminal palette (FOOT above) with two changes for the console:
 # colour 0 is also the console's background, so it is base, not crust; and
 # colour 8 is the installer's and systemd's grey text, so it is dim, not the
@@ -274,6 +275,11 @@ VT_PALETTE = [
     "rootfs/common/etc/kairos/branding/grubmenu.cfg",
     "auroraboot/live-grub.cfg.tmpl",
     "auroraboot/live-grub-desktop.cfg.tmpl",
+    # The live menu's reference renders (test/live/check-grub.sh), which
+    # carry the same parameters.
+    "test/live/testdata/legacy-amd64.cfg",
+    "test/live/testdata/legacy-amd64-extra.cfg",
+    "test/live/testdata/legacy-arm64.cfg",
 ]
 
 # (foreground roles, background roles, minimum ratio), checked in both modes.

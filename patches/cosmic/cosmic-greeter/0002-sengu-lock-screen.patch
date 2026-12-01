@@ -212,7 +212,7 @@ diff -ruN a/src/common.rs b/src/common.rs
 +}
 +
 +/// Top left: the Sengu mark and wordmark. The mark has a version for light
-+/// themes (ink shell, deep brand core), as on the day wallpaper, so it reads
++/// themes (ink line and open slot), as on the day wallpaper, so it reads
 +/// on the light soft wallpaper.
 +pub fn brand<'a, M: Clone + 'static>() -> Element<'a, M> {
 +    let mark_path = if cosmic::theme::is_dark() {
@@ -455,7 +455,7 @@ diff -ruN a/src/greeter.rs b/src/greeter.rs
 +        let strip_button = common::strip_button::<Message>;
  
 -        // Top left: the Sengu mark and wordmark. The mark has a version
--        // for light themes (ink shell, deep brand core), as on the day
+-        // for light themes (ink line and open slot), as on the day
 -        // wallpaper, so it reads on the light soft wallpaper.
 -        let mark_path = if cosmic::theme::is_dark() {
 -            "/usr/share/sengu/greeter-mark.svg"

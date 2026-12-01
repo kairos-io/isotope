@@ -4,7 +4,7 @@ What: re-lays out the greeter's menu (App::menu in src/greeter.rs) over the
 whole output instead of a two-column card 866 px wide:
 - top left, the Sengu mark and the "SENGU" wordmark. The mark is
   /usr/share/sengu/greeter-mark.svg (the night brand colours) under a dark
-  theme and greeter-mark-day.svg (an ink shell with a deep brand core, the
+  theme and greeter-mark-day.svg (ink for the line and the open slot, the
   day palette's mark) under a light one, so it reads on both soft wallpapers;
 - top right, a strip with the keyboard layout chooser, the on-screen keyboard
   toggle, the session chooser, and the network and battery icons;
@@ -362,7 +362,7 @@ diff -ruN a/src/greeter/background.rs b/src/greeter/background.rs
 +    fn the_link_target_cosmic_bg_records_counts_as_the_wallpaper() {
 +        // cosmic-bg canonicalizes its source: the state names the release
 +        // picture the stable link points at.
-+        let target = "/usr/share/backgrounds/sengu/sengu-1-hydrogen-day-3840x2160.png";
++        let target = "/usr/share/backgrounds/sengu/sengu-brand-day-3840x2160.png";
 +        let resolve = |p: &Path| {
 +            Some(if p == Path::new(DAY) {
 +                PathBuf::from(target)
@@ -378,7 +378,7 @@ diff -ruN a/src/greeter/background.rs b/src/greeter/background.rs
 +            )
 +        );
 +        // Another picture in the same directory is not one of the two.
-+        let other = "/usr/share/backgrounds/sengu/sengu-tiles-night-3840x2160.png";
++        let other = "/usr/share/backgrounds/sengu/sengu-plain-night-1920x1080.png";
 +        assert_eq!(
 +            greeter_background_with(Path::new(other), resolve),
 +            (PathBuf::from(other), true)
@@ -756,7 +756,7 @@ diff -ruN a/src/greeter.rs b/src/greeter.rs
 -                .padding(12.0)
 -                .on_press(Message::DropdownToggle(Dropdown::Accessibility)),
 +        // Top left: the Sengu mark and wordmark. The mark has a version
-+        // for light themes (ink shell, deep brand core), as on the day
++        // for light themes (ink line and open slot), as on the day
 +        // wallpaper, so it reads on the light soft wallpaper.
 +        let mark_path = if cosmic::theme::is_dark() {
 +            "/usr/share/sengu/greeter-mark.svg"

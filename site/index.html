@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sengu, built on Hadron</title>
 <meta name="description" content="Sengu: Linux for people who have other hobbies. Install it once. The system updates as one signed image, with no package manager to look after. Four desktops and a server edition, built on Hadron, by Kairos.">
-<meta name="theme-color" content="#141411">
+<meta name="theme-color" content="#14120f">
 <meta property="og:title" content="Sengu, built on Hadron">
-<meta property="og:description" content="An immutable Linux with A/B updates and rollback. COSMIC, niri, Sway, i3 and Sengu Server.">
+<meta property="og:description" content="Linux for people who have other hobbies. Install it once. The system updates as one signed image, with no package manager to look after.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {{font_preload}}
@@ -19,8 +19,8 @@
 
 <header class="top">
   <a class="brand" href="#top" aria-label="Sengu, home">
-    <svg class="brand-mark" viewBox="0 0 512 512" aria-hidden="true"><use href="#mark"/></svg>
-    <span class="brand-word">Sengu</span>
+    <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
+    <span class="brand-word">sengu</span>
   </a>
   <nav aria-label="Sections">
     <ul class="nav">
@@ -36,9 +36,9 @@
 <svg width="0" height="0" class="defs" aria-hidden="true" focusable="false">
   <defs>
     <g id="mark">
-      <path fill="#e4de48" d="M423.12 171.21L423.12 376.01L245.76 478.41L68.40 376.01L68.40 171.21L245.76 68.81L245.76 104.29L99.12 188.95L99.12 358.28L245.76 442.94L392.40 358.28L392.40 188.95Z"/>
-      <path fill="#f9f1af" d="M266.24 33.34L443.60 135.74L412.88 153.48L266.24 68.81Z"/>
-      <circle fill="#f9f1af" cx="245.76" cy="273.61" r="34.82"/>
+      <rect x="8" y="30" width="38" height="38" fill="#d9a35b"/>
+      <rect x="54" y="30" width="38" height="38" fill="none" stroke="#efe6d4" stroke-width="4"/>
+      <path d="M8 20H92" stroke="#efe6d4" stroke-width="4"/>
     </g>
   </defs>
 </svg>
@@ -46,30 +46,22 @@
 <main id="main">
 
 <section class="hero" id="top" aria-labelledby="hero-title">
-  <picture class="hero-bg">
-    <source media="(max-width: 900px)" srcset="img/hydrogen-night-1200.webp">
-    <img src="img/hydrogen-night-2400.webp" alt="" width="2400" height="1350" fetchpriority="high">
-  </picture>
   <div class="hero-inner">
-    <svg class="hero-mark" viewBox="0 0 512 512" role="img" aria-label="The Sengu mark: a hexagon with a glowing core and one lifted side">
-      <defs>
-        <radialGradient id="core-glow">
-          <stop offset="0" stop-color="#f9f1af" stop-opacity=".9"/>
-          <stop offset="1" stop-color="#f9f1af" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <circle class="m-halo" cx="245.76" cy="273.61" r="150" fill="url(#core-glow)"/>
-      <path class="m-shell" fill="#e4de48" d="M423.12 171.21L423.12 376.01L245.76 478.41L68.40 376.01L68.40 171.21L245.76 68.81L245.76 104.29L99.12 188.95L99.12 358.28L245.76 442.94L392.40 358.28L392.40 188.95Z"/>
-      <path class="m-side" fill="#f9f1af" d="M266.24 33.34L443.60 135.74L412.88 153.48L266.24 68.81Z"/>
-      <circle class="m-core" fill="#f9f1af" cx="245.76" cy="273.61" r="34.82"/>
-    </svg>
-    <h1 id="hero-title">Linux for people who have other hobbies.</h1>
-    <p class="lede">Install it once. The system updates as one signed image, with no package manager to look after.</p>
-    <div class="actions">
-      <a class="button button--primary" href="#download">Download Sengu</a>
-      <a class="button" href="{{repo_url}}">Source on GitHub</a>
+    <div class="hero-text">
+      <h1 id="hero-title">Linux for people who have other hobbies.</h1>
+      <p class="lede">Install it once. The system updates as one signed image, with no package manager to look after.</p>
+      <div class="actions">
+        <a class="button button--primary" href="#download">Download Sengu</a>
+        <a class="button" href="{{repo_url}}">Source on GitHub</a>
+      </div>
+      <p class="version">{{version_line}}</p>
     </div>
-    <p class="version">{{version_line}}</p>
+    <svg class="hero-mark" viewBox="4 12 94 62" role="img" aria-label="The Sengu mark: two slots under a line, one of them filled">
+      <path class="m-line" d="M8 20H92" pathLength="1"/>
+      <rect class="m-body" x="8" y="30" width="38" height="38"/>
+      <rect class="m-fill" x="8" y="30" width="38" height="38"/>
+      <rect class="m-open" x="54" y="30" width="38" height="38"/>
+    </svg>
   </div>
 </section>
 
@@ -103,22 +95,22 @@
     <p class="section-lede">Sengu keeps two systems on the disk, A and B. An update goes to the one you are not running.</p>
     <ol class="ab">
       <li>
-        <svg class="ab-fig" viewBox="0 0 120 56" aria-hidden="true"><rect class="slot on" x="4" y="8" width="50" height="40" rx="4"/><rect class="slot" x="66" y="8" width="50" height="40" rx="4"/><text x="29" y="33">A</text><text x="91" y="33">B</text></svg>
+        <svg class="ab-fig" viewBox="0 0 120 68" aria-hidden="true"><path class="rail" d="M14 5H106"/><rect class="slot on" x="14" y="13" width="40" height="40"/><rect class="slot" x="66" y="13" width="40" height="40"/><text class="on" x="34" y="38.5">A</text><text x="86" y="38.5">B</text></svg>
         <h3>A release is out</h3>
         <p>A tray icon tells you. You are running system A.</p>
       </li>
       <li>
-        <svg class="ab-fig" viewBox="0 0 120 56" aria-hidden="true"><rect class="slot on" x="4" y="8" width="50" height="40" rx="4"/><rect class="slot new" x="66" y="8" width="50" height="40" rx="4"/><text x="29" y="33">A</text><text x="91" y="33">B</text></svg>
+        <svg class="ab-fig" viewBox="0 0 120 68" aria-hidden="true"><path class="rail" d="M14 5H106"/><rect class="slot on" x="14" y="13" width="40" height="40"/><rect class="slot new" x="66" y="13" width="40" height="40"/><text class="on" x="34" y="38.5">A</text><text x="86" y="38.5">B</text></svg>
         <h3>It is written to B</h3>
         <p>Click to install. Nothing you are using changes.</p>
       </li>
       <li>
-        <svg class="ab-fig" viewBox="0 0 120 56" aria-hidden="true"><rect class="slot" x="4" y="8" width="50" height="40" rx="4"/><rect class="slot on" x="66" y="8" width="50" height="40" rx="4"/><text x="29" y="33">A</text><text x="91" y="33">B</text></svg>
+        <svg class="ab-fig" viewBox="0 0 120 68" aria-hidden="true"><path class="rail" d="M14 5H106"/><rect class="slot" x="14" y="13" width="40" height="40"/><rect class="slot on" x="66" y="13" width="40" height="40"/><text x="34" y="38.5">A</text><text class="on" x="86" y="38.5">B</text></svg>
         <h3>Reboot when it suits you</h3>
         <p>The computer starts the new system.</p>
       </li>
       <li>
-        <svg class="ab-fig" viewBox="0 0 120 56" aria-hidden="true"><rect class="slot on" x="4" y="8" width="50" height="40" rx="4"/><rect class="slot" x="66" y="8" width="50" height="40" rx="4"/><text x="29" y="33">A</text><text x="91" y="33">B</text><path class="back" d="M88 6 C 74 -4, 46 -4, 32 6 M32 6 L33.5 -0.5 M32 6 L38.5 6.5"/></svg>
+        <svg class="ab-fig" viewBox="0 0 120 68" aria-hidden="true"><path class="rail" d="M14 5H106"/><rect class="slot on" x="14" y="13" width="40" height="40"/><rect class="slot" x="66" y="13" width="40" height="40"/><text class="on" x="34" y="38.5">A</text><text x="86" y="38.5">B</text><path class="back" d="M86 58 C 76 66, 44 66, 34 58 M34 58 L41 57.5 M34 58 L36.5 64.5"/></svg>
         <h3>Changed your mind?</h3>
         <p>The previous system is still in the boot menu.</p>
       </li>
@@ -310,7 +302,7 @@
 <footer class="foot">
   <div class="wrap foot-grid">
     <div class="foot-brand">
-      <svg class="brand-mark" viewBox="0 0 512 512" aria-hidden="true"><use href="#mark"/></svg>
+      <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>
       <p><b>Sengu</b><br>Built on Hadron, by Kairos.</p>
     </div>
     <ul class="foot-links">
