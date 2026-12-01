@@ -552,16 +552,23 @@ jobs:
         shell: bash
         run: test/timezone/check-timezone.sh "${DESKTOP}-desktop:dev"
 
+      # The bash defaults: a new user's ~/.bashrc, and a terminal's bash
+      # loads the prompt, history settings and completion (also the server).
+      - name: Check the bash defaults
+        if: steps.prebuilt.outputs.skip != 'true'
+        shell: bash
+        run: test/bash/check-bash-defaults.sh "${DESKTOP}-desktop:dev"
+
       # The SSH agent: gcr-ssh-agent's socket, the prompter, SSH_AUTH_SOCK,
       # and a key added through it to OpenSSH's agent.
       - name: Check the SSH agent
-        if: steps.prebuilt.outputs.skip != 'true'
+        if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/keyring/check-ssh-agent.sh "${DESKTOP}-desktop:dev"
       # A new user's login makes the Flatpak export folders, so the first
       # apps installed in that session have their icons.
       - name: Check the Flatpak export folders
-        if: steps.prebuilt.outputs.skip != 'true'
+        if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/flatpak/check-icon-dirs.sh "${DESKTOP}-desktop:dev"
 

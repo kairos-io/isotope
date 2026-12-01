@@ -1,0 +1,38 @@
+# Readline (bash and other line editors) defaults for Sengu. A user's
+# ~/.inputrc replaces this file; start it with `$include /etc/inputrc` to
+# keep these.
+
+# Tab completion: ignore case, treat - and _ alike, list the choices at the
+# first Tab, colour them like ls, and mark folders and links.
+set completion-ignore-case on
+set completion-map-case on
+set show-all-if-ambiguous on
+set colored-stats on
+set colored-completion-prefix on
+set visible-stats on
+set mark-symlinked-directories on
+set completion-query-items 200
+set page-completions off
+
+# No beep; keep 8-bit input and output (accents, symbols).
+set bell-style none
+set input-meta on
+set output-meta on
+set convert-meta off
+
+# Up and Down search the history for lines that start with what you typed.
+"\e[A": history-search-backward
+"\e[B": history-search-forward
+"\eOA": history-search-backward
+"\eOB": history-search-forward
+
+# Ctrl+Left and Ctrl+Right move by word.
+"\e[1;5D": backward-word
+"\e[1;5C": forward-word
+
+# Home, End and Delete in every terminal.
+"\e[H": beginning-of-line
+"\e[F": end-of-line
+"\e[1~": beginning-of-line
+"\e[4~": end-of-line
+"\e[3~": delete-char
