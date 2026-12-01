@@ -46,12 +46,15 @@ applies after 0005) and
 neighbours less, like macOS; each icon keeps its slot and grows away from
 the screen edge into a strip one icon thick, and the app list's desktop
 entry asks for that strip with `X-IsotopeOverflow=true`) and
-`cosmic-panel/0001-isotope-applet-overflow.patch` (while `magnify` is on, a
-panel that hosts such an applet makes its layer surface one icon thicker on
-the side away from the edge, transparent and without input; the bar, its
-blur and the exclusive zone stay as they were, so windows do not move). The
-two go together: without the cosmic-panel patch the strip makes the dock
-thicker.
+`cosmic-panel/0001-isotope-applet-overflow.patch` (the panel gives such an
+applet the strip's thickness in `ISOTOPE_OVERFLOW_SIZE`, from the panel size
+it passes as `COSMIC_PANEL_SIZE`; when the applet's window has the strip, the
+panel makes its layer surface one icon thicker on the side away from the
+edge, transparent and without input, and drops it while autohidden; the
+bar, its blur and the exclusive zone stay as they were, so windows do not
+move). The panel does not read `magnify`: it follows the window's real
+size, so a toggle cannot leave the two out of step. The two patches go
+together: without the cosmic-panel patch the strip makes the dock thicker.
 
 The cosmic-comp, cosmic-applets and cosmic-panel patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,

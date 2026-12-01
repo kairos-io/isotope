@@ -1,4 +1,4 @@
-From 286679493a44e5eea5c88dfd9955baff8212d673 Mon Sep 17 00:00:00 2001
+From c80e50d89933780eb3e9b61ab336f24130b165a3 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Tue, 1 Dec 2026 01:07:15 +0000
 Subject: [PATCH] Isotope: magnify the dock's icons
@@ -17,7 +17,8 @@ of the list so it is not cut off. Each element of the list gets a strip
 one icon thick on that side (the room the icons grow into; tooltips
 open beyond it), and the desktop entry says X-IsotopeOverflow=true so
 cosmic-panel keeps the strip out of the bar and the exclusive zone (see
-Isotope's cosmic-panel patch). With `magnify` off the app list is
+Isotope's cosmic-panel patch). The strip's thickness is the panel's,
+from ISOTOPE_OVERFLOW_SIZE (the icon size when it is missing). With `magnify` off the app list is
 upstream's: no strip, no pointer tracking, no extra widgets.
 
 Why: Isotope's dock magnification, set in Isotope System. The curve,
@@ -30,10 +31,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
  .../data/com.system76.CosmicAppList.desktop   |   1 +
- cosmic-app-list/src/app.rs                    | 230 ++++++++-
+ cosmic-app-list/src/app.rs                    | 233 ++++++++-
  cosmic-app-list/src/lib.rs                    |   1 +
- cosmic-app-list/src/magnify.rs                | 455 ++++++++++++++++++
- 4 files changed, 661 insertions(+), 26 deletions(-)
+ cosmic-app-list/src/magnify.rs                | 480 ++++++++++++++++++
+ 4 files changed, 692 insertions(+), 23 deletions(-)
  create mode 100644 cosmic-app-list/src/magnify.rs
 
 diff --git a/cosmic-app-list/data/com.system76.CosmicAppList.desktop b/cosmic-app-list/data/com.system76.CosmicAppList.desktop
@@ -46,7 +47,7 @@ index 3fe47d4..23fdc5c 100644
  X-HostWaylandDisplay=true
 +X-IsotopeOverflow=true
 diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
-index 08bda82..1390969 100755
+index 08bda82..4d4273a 100755
 --- a/cosmic-app-list/src/app.rs
 +++ b/cosmic-app-list/src/app.rs
 @@ -56,11 +56,18 @@ use cosmic::{
@@ -131,16 +132,18 @@ index 08bda82..1390969 100755
                  vertical_space().height(Length::Fixed(1.0)).into(),
                  indicator.into(),
              ])
-@@ -377,6 +402,8 @@ struct CosmicAppList {
+@@ -377,6 +402,10 @@ struct CosmicAppList {
      locales: Vec<String>,
      overflow_favorites_popup: Option<window::Id>,
      overflow_active_popup: Option<window::Id>,
 +    // Isotope: dock icon magnification
 +    magnifier: Magnifier<DockItemId>,
++    // Isotope: the thickness of the magnification strip, from cosmic-panel
++    strip_size: f32,
  }
  
  #[derive(Debug, Clone, PartialEq)]
-@@ -418,6 +445,11 @@ enum Message {
+@@ -418,6 +447,11 @@ enum Message {
      OpenFavorites,
      OpenActive,
      Surface(surface::Action<Message>),
@@ -152,7 +155,7 @@ index 08bda82..1390969 100755
  }
  
  fn index_in_list(
-@@ -688,6 +720,91 @@ impl CosmicAppList {
+@@ -688,6 +722,91 @@ impl CosmicAppList {
      }
  
      /// Close any open popups.
@@ -183,7 +186,7 @@ index 08bda82..1390969 100755
 +        if !self.magnifier.enabled() {
 +            return Padding::ZERO;
 +        }
-+        let strip = self.core.applet.suggested_size(false).0 as f32;
++        let strip = self.strip_size;
 +        match self.core.applet.anchor {
 +            PanelAnchor::Bottom => Padding::ZERO.top(strip),
 +            PanelAnchor::Top => Padding::ZERO.bottom(strip),
@@ -244,7 +247,7 @@ index 08bda82..1390969 100755
      fn close_popups(&mut self) -> Task<cosmic::Action<Message>> {
          let mut commands = Vec::new();
          if let Some(popup) = self.popup.take() {
-@@ -854,6 +971,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -854,6 +973,15 @@ impl cosmic::Application for CosmicAppList {
              ..Default::default()
          };
  
@@ -252,11 +255,15 @@ index 08bda82..1390969 100755
 +        app_list
 +            .magnifier
 +            .set_config(effects.magnify, effects.magnify_size);
++        app_list.strip_size = magnify::strip_size(
++            std::env::var(magnify::STRIP_ENV).ok().as_deref(),
++            app_list.core.applet.suggested_size(false).0,
++        );
 +
          app_list.update_desktop_entries();
          app_list.update_pinned_list();
  
-@@ -1533,6 +1655,29 @@ impl cosmic::Application for CosmicAppList {
+@@ -1533,6 +1661,29 @@ impl cosmic::Application for CosmicAppList {
              Message::IncrementSubscriptionCtr => {
                  self.subscription_ctr += 1;
              }
@@ -286,7 +293,7 @@ index 08bda82..1390969 100755
              Message::ConfigUpdated(config) => {
                  self.config = config;
                  // drain to active list
-@@ -1797,6 +1942,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1797,6 +1948,7 @@ impl cosmic::Application for CosmicAppList {
                              dot_radius,
                              self.core.main_window_id().unwrap(),
                              Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -294,7 +301,7 @@ index 08bda82..1390969 100755
                          ),
                          dock_item
                              .desktop_info
-@@ -1807,6 +1953,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1807,6 +1959,7 @@ impl cosmic::Application for CosmicAppList {
                          Message::Surface,
                          None,
                      )
@@ -302,7 +309,7 @@ index 08bda82..1390969 100755
                      .into()
              })
              .collect();
-@@ -1831,7 +1978,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1831,7 +1984,7 @@ impl cosmic::Application for CosmicAppList {
              } else {
                  btn.into()
              };
@@ -311,7 +318,7 @@ index 08bda82..1390969 100755
          }
  
          if let Some((item, index)) = self
-@@ -1847,7 +1994,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1847,7 +2000,7 @@ impl cosmic::Application for CosmicAppList {
  
              favorites.insert(
                  index.min(favorites.len()),
@@ -320,7 +327,7 @@ index 08bda82..1390969 100755
                      &self.core.applet,
                      None,
                      false,
-@@ -1857,17 +2004,19 @@ impl cosmic::Application for CosmicAppList {
+@@ -1857,17 +2010,19 @@ impl cosmic::Application for CosmicAppList {
                      dot_radius,
                      self.core.main_window_id().unwrap(),
                      Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -347,7 +354,7 @@ index 08bda82..1390969 100755
              );
          }
  
-@@ -1910,6 +2059,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1910,6 +2065,7 @@ impl cosmic::Application for CosmicAppList {
                                  dot_radius,
                                  self.core.main_window_id().unwrap(),
                                  Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -355,7 +362,7 @@ index 08bda82..1390969 100755
                              ),
                              dock_item
                                  .desktop_info
-@@ -1920,6 +2070,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1920,6 +2076,7 @@ impl cosmic::Application for CosmicAppList {
                              Message::Surface,
                              None,
                          )
@@ -363,7 +370,7 @@ index 08bda82..1390969 100755
                          .into()
                  })
                  .collect();
-@@ -1944,7 +2095,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1944,7 +2101,7 @@ impl cosmic::Application for CosmicAppList {
              } else {
                  btn.into()
              };
@@ -372,7 +379,7 @@ index 08bda82..1390969 100755
          }
  
          let window_size = self.core.applet.suggested_bounds.as_ref();
-@@ -1977,10 +2128,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -1977,10 +2134,11 @@ impl cosmic::Application for CosmicAppList {
                  )
                  .drag_id(DND_FAVORITES),
                  row(active).spacing(app_icon.icon_spacing).into(),
@@ -388,7 +395,7 @@ index 08bda82..1390969 100755
              )
          } else {
              (
-@@ -1992,10 +2144,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -1992,10 +2150,11 @@ impl cosmic::Application for CosmicAppList {
                  )
                  .drag_id(DND_FAVORITES),
                  column(active).spacing(app_icon.icon_spacing).into(),
@@ -404,21 +411,18 @@ index 08bda82..1390969 100755
              )
          };
  
-@@ -2014,9 +2167,10 @@ impl cosmic::Application for CosmicAppList {
-             vec![active]
-         } else {
-             vec![
--                icon::from_name("com.system76.CosmicAppList")
--                    .size(self.core.applet.suggested_size(false).0)
--                    .into(),
-+                self.lift(
-+                    icon::from_name("com.system76.CosmicAppList")
-+                        .size(self.core.applet.suggested_size(false).0),
-+                ),
-             ]
-         };
+@@ -2039,6 +2198,10 @@ impl cosmic::Application for CosmicAppList {
+         if self.active_list.is_empty() && self.pinned_list.is_empty() {
+             let suggested_size = self.core.applet.suggested_size(false);
+             content = content.width(suggested_size.0).height(suggested_size.1);
++            // Isotope: the strip goes around the sized placeholder, not inside it
++            if self.magnifier.enabled() {
++                content = container(self.lift(content));
++            }
+         }
  
-@@ -2317,6 +2471,7 @@ impl cosmic::Application for CosmicAppList {
+         let mut limits = Limits::NONE.min_width(1.).min_height(1.);
+@@ -2317,6 +2480,7 @@ impl cosmic::Application for CosmicAppList {
                                  dot_radius,
                                  id,
                                  Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -426,7 +430,7 @@ index 08bda82..1390969 100755
                              ),
                              dock_item
                                  .desktop_info
-@@ -2425,6 +2580,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -2425,6 +2589,7 @@ impl cosmic::Application for CosmicAppList {
                                  dot_radius,
                                  id,
                                  Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -434,7 +438,7 @@ index 08bda82..1390969 100755
                              ),
                              dock_item
                                  .desktop_info
-@@ -2504,6 +2660,28 @@ impl cosmic::Application for CosmicAppList {
+@@ -2504,6 +2669,28 @@ impl cosmic::Application for CosmicAppList {
                  }
                  Message::ConfigUpdated(u.config)
              }),
@@ -477,10 +481,10 @@ index 51079cc..7ce78fd 100644
  
 diff --git a/cosmic-app-list/src/magnify.rs b/cosmic-app-list/src/magnify.rs
 new file mode 100644
-index 0000000..3ae5d42
+index 0000000..b10517e
 --- /dev/null
 +++ b/cosmic-app-list/src/magnify.rs
-@@ -0,0 +1,455 @@
+@@ -0,0 +1,480 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Isotope: dock icon magnification.
@@ -492,7 +496,8 @@ index 0000000..3ae5d42
 +//! pointer enters or leaves. The icons keep their slots: they grow away from
 +//! the screen edge into a strip one icon thick that the applet adds to its
 +//! window while magnification is on (cosmic-panel keeps that strip out of the
-+//! bar and the exclusive zone, see its `isotope_overflow` module).
++//! bar and the exclusive zone, see its `isotope_overflow` module). The panel
++//! gives the strip's thickness in [`STRIP_ENV`], so both use the same value.
 +//!
 +//! The settings are `magnify` and `magnify_size` in the cosmic-config context
 +//! `io.kairos.Isotope.Effects`, written by Isotope System.
@@ -514,6 +519,17 @@ index 0000000..3ae5d42
 +
 +/// The cosmic-config context of Isotope's effect settings.
 +pub const EFFECTS_ID: &str = "io.kairos.Isotope.Effects";
++
++/// The environment variable in which cosmic-panel gives the strip's thickness.
++pub const STRIP_ENV: &str = "ISOTOPE_OVERFLOW_SIZE";
++
++/// The thickness of the strip: the panel's value from [`STRIP_ENV`], or
++/// `fallback` (the applet's icon size) when it is missing or bad.
++pub fn strip_size(env: Option<&str>, fallback: u16) -> f32 {
++    env.and_then(|v| v.trim().parse::<u16>().ok())
++        .filter(|v| *v > 0)
++        .unwrap_or(fallback) as f32
++}
 +
 +/// The smallest and largest `magnify_size`.
 +const MIN_SIZE: f32 = 1.0;
@@ -822,6 +838,19 @@ index 0000000..3ae5d42
 +        let mut m = Magnifier::default();
 +        m.set_config(true, size);
 +        m
++    }
++
++    #[test]
++    fn strip_comes_from_the_panel() {
++        // the panel's value wins over the applet's own icon size
++        assert_eq!(strip_size(Some("48"), 40), 48.0);
++        assert_eq!(strip_size(Some("39"), 48), 39.0);
++        // missing, empty, zero or bad: the icon size
++        assert_eq!(strip_size(None, 48), 48.0);
++        assert_eq!(strip_size(Some(""), 48), 48.0);
++        assert_eq!(strip_size(Some("0"), 48), 48.0);
++        assert_eq!(strip_size(Some("-4"), 48), 48.0);
++        assert_eq!(strip_size(Some("big"), 48), 48.0);
 +    }
 +
 +    #[test]
