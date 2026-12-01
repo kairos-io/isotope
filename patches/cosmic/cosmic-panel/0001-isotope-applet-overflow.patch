@@ -1,4 +1,4 @@
-From b7a2981280f9eba9a7da37aa0a24e712e16038af Mon Sep 17 00:00:00 2001
+From cc6718f9824624ec0546142a9965ed16ab7e416c Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Tue, 1 Dec 2026 01:07:15 +0000
 Subject: [PATCH] Isotope: room for the dock's magnified icons
@@ -34,20 +34,21 @@ Made against cosmic-panel epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- .../src/space/isotope_overflow.rs             | 209 ++++++++++++++++++
- cosmic-panel-bin/src/space/layout.rs          | 120 +++++++---
+ .../src/space/isotope_overflow.rs             | 274 ++++++++++++++++++
+ cosmic-panel-bin/src/space/layout.rs          | 120 ++++++--
  cosmic-panel-bin/src/space/mod.rs             |   1 +
- cosmic-panel-bin/src/space/panel_space.rs     |  76 ++++---
+ cosmic-panel-bin/src/space/panel_space.rs     | 105 ++++---
  cosmic-panel-bin/src/space/wrapper_space.rs   |  20 +-
- 5 files changed, 363 insertions(+), 63 deletions(-)
+ .../client/handlers/overlap.rs                |  15 +-
+ 6 files changed, 465 insertions(+), 70 deletions(-)
  create mode 100644 cosmic-panel-bin/src/space/isotope_overflow.rs
 
 diff --git a/cosmic-panel-bin/src/space/isotope_overflow.rs b/cosmic-panel-bin/src/space/isotope_overflow.rs
 new file mode 100644
-index 0000000..60e316f
+index 0000000..f97aa8a
 --- /dev/null
 +++ b/cosmic-panel-bin/src/space/isotope_overflow.rs
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,274 @@
 +//! Isotope: room for an applet to draw past the far edge of the bar.
 +//!
 +//! When Isotope's dock magnification is on, an applet whose desktop entry has
@@ -124,6 +125,33 @@ index 0000000..60e316f
 +        PanelAnchor::Bottom | PanelAnchor::Right => centered - window_overflow,
 +        PanelAnchor::Top | PanelAnchor::Left => centered,
 +    }
++}
++
++/// Whether an overlap the compositor reports touches the bar, not only the
++/// strip. cosmic-comp reports a window or a layer over any part of the layer
++/// surface, the strip included, as `(x, y, width, height)` relative to the
++/// surface (`size` is the surface's `(width, height)`), and sends it again
++/// when that part changes. A window just above a bottom dock would then hide
++/// it; the hidden dock drops its strip, the overlap ends, the dock shows, the
++/// strip comes back, and so on. So only an overlap that reaches the bar (the
++/// surface without the strip, on the side [`bar_offset`] gives) counts. With
++/// no strip every overlap counts, as upstream.
++pub fn overlap_touches_bar(
++    anchor: PanelAnchor,
++    size: (i32, i32),
++    overflow: i32,
++    rect: (i32, i32, i32, i32),
++) -> bool {
++    if overflow <= 0 {
++        return true;
++    }
++    let (surface, start, len) = match anchor {
++        PanelAnchor::Top | PanelAnchor::Bottom => (size.1, rect.1, rect.3),
++        PanelAnchor::Left | PanelAnchor::Right => (size.0, rect.0, rect.2),
++    };
++    let bar_start = bar_offset(anchor, overflow);
++    let bar_end = bar_start + bar_thickness(surface, overflow);
++    len > 0 && start < bar_end && start + len > bar_start
 +}
 +
 +/// The corner radius padding `[top, right, bottom, left]` of the blurred bar,
@@ -246,6 +274,44 @@ index 0000000..60e316f
 +        // the gap (4) comes first, the strip after the row
 +        assert_eq!(window_pos(PanelAnchor::Top, 4, 64, 56 + 48, 48), 8);
 +        assert_eq!(blur_padding(PanelAnchor::Top, [4, 10, 0, 10], 48), [4, 10, 48, 10]);
++    }
++
++    #[test]
++    fn strip_overlap_does_not_count() {
++        // a bottom dock 1000 wide: the strip is y 0..48, the bar 48..112
++        let size = (1000, 64 + 48);
++        let b = PanelAnchor::Bottom;
++        // a window up to one icon above the bar covers only the strip
++        assert!(!overlap_touches_bar(b, size, 48, (100, 0, 400, 48)));
++        assert!(!overlap_touches_bar(b, size, 48, (100, 20, 400, 28)));
++        // one pixel into the bar counts
++        assert!(overlap_touches_bar(b, size, 48, (100, 0, 400, 49)));
++        assert!(overlap_touches_bar(b, size, 48, (0, 60, 1000, 52)));
++        // nothing reported
++        assert!(!overlap_touches_bar(b, size, 48, (100, 48, 400, 0)));
++        // without a strip (magnify off, or hidden) any overlap counts: upstream
++        assert!(overlap_touches_bar(b, (1000, 64), 0, (100, 0, 400, 10)));
++        assert!(overlap_touches_bar(b, (1000, 64), 0, (100, 0, 0, 0)));
++        // a top dock: the strip is below the bar, y 64..112
++        let t = PanelAnchor::Top;
++        assert!(!overlap_touches_bar(t, size, 48, (100, 64, 400, 48)));
++        assert!(overlap_touches_bar(t, size, 48, (100, 63, 400, 49)));
++    }
++
++    #[test]
++    fn side_layer_over_the_strip_does_not_count() {
++        // a left dock 64 + 48 wide: the strip is x 64..112. A top panel of a
++        // lower priority that crosses only the strip must not shrink the dock.
++        let size = (64 + 48, 800);
++        let l = PanelAnchor::Left;
++        assert!(!overlap_touches_bar(l, size, 48, (64, 0, 48, 32)));
++        assert!(overlap_touches_bar(l, size, 48, (0, 0, 112, 32)));
++        // a right dock: the strip is x 0..48
++        let r = PanelAnchor::Right;
++        assert!(!overlap_touches_bar(r, size, 48, (0, 0, 48, 32)));
++        assert!(overlap_touches_bar(r, size, 48, (40, 0, 20, 32)));
++        // a bottom dock and a side panel crossing its strip only
++        assert!(!overlap_touches_bar(PanelAnchor::Bottom, (1000, 112), 48, (0, 0, 32, 48)));
 +    }
 +
 +    #[test]
@@ -547,7 +613,7 @@ index 7ec56f2..569a470 100644
  mod overflow;
  mod panel_space;
 diff --git a/cosmic-panel-bin/src/space/panel_space.rs b/cosmic-panel-bin/src/space/panel_space.rs
-index 17ea5fd..f41708e 100644
+index 17ea5fd..917b9fb 100644
 --- a/cosmic-panel-bin/src/space/panel_space.rs
 +++ b/cosmic-panel-bin/src/space/panel_space.rs
 @@ -9,6 +9,7 @@ use std::str::FromStr;
@@ -593,7 +659,19 @@ index 17ea5fd..f41708e 100644
      /// Target gap for the panel on its anchored edge. Logical coordinate space.
      pub anchor_gap: i32,
      pub left_overflow_button_id: id::Id,
-@@ -455,6 +470,8 @@ impl PanelSpace {
+@@ -385,7 +400,10 @@ pub struct PanelSpace {
+     pub is_background_dirty: bool,
+     pub last_minimize_update: Instant,
+     pub(crate) minimized_toplevels: HashSet<wayland_backend::client::ObjectId>,
+-    pub(crate) toplevel_overlaps: HashSet<wayland_backend::client::ObjectId>,
++    /// Isotope: each overlapping toplevel's part of the layer surface, so an
++    /// overlap of the overflow strip alone can be told apart.
++    pub(crate) toplevel_overlaps:
++        HashMap<wayland_backend::client::ObjectId, smithay::utils::Rectangle<i32, Logical>>,
+     pub(crate) layer_overlaps: HashMap<String, smithay::utils::Rectangle<i32, Logical>>,
+     pub(crate) logical_layer_start_overlap: i32,
+     pub(crate) logical_layer_end_overlap: i32,
+@@ -455,6 +473,8 @@ impl PanelSpace {
              container_length: 0,
              scale_change_retries: 0,
              additional_gap: 0,
@@ -602,10 +680,36 @@ index 17ea5fd..f41708e 100644
              left_overflow_button_id: id::Id::new(format!("{}-left-overflow-button", name)),
              center_overflow_button_id: id::Id::new(format!("{}-center-overflow-button", name)),
              right_overflow_button_id: id::Id::new(format!("{}-right-overflow-button", name)),
-@@ -493,8 +510,11 @@ impl PanelSpace {
-         self.toplevel_overlaps.iter().any(|t| !self.minimized_toplevels.contains(t))
+@@ -474,7 +494,7 @@ impl PanelSpace {
+             logical_layer_start_overlap: 0,
+             logical_layer_end_overlap: 0,
+ 
+-            toplevel_overlaps: HashSet::new(),
++            toplevel_overlaps: HashMap::new(),
+             layer_overlaps: HashMap::new(),
+             minimized_toplevels: HashSet::new(),
+ 
+@@ -490,11 +510,27 @@ impl PanelSpace {
      }
  
+     pub fn has_toplevel_overlap(&self) -> bool {
+-        self.toplevel_overlaps.iter().any(|t| !self.minimized_toplevels.contains(t))
++        self.toplevel_overlaps
++            .iter()
++            .any(|(t, r)| !self.minimized_toplevels.contains(t) && self.overlap_touches_bar(r))
+     }
+ 
++    /// Isotope: whether an overlap of the layer surface reaches the bar, not
++    /// only the overflow strip (see [`isotope_overflow::overlap_touches_bar`]).
++    pub fn overlap_touches_bar(&self, r: &Rectangle<i32, Logical>) -> bool {
++        isotope_overflow::overlap_touches_bar(
++            self.config.anchor,
++            (self.dimensions.w, self.dimensions.h),
++            self.overflow,
++            (r.loc.x, r.loc.y, r.size.w, r.size.h),
++        )
++    }
++
 +    /// The thickness of the bar, without Isotope's overflow strip.
      pub fn crosswise(&self) -> i32 {
 -        if self.config.is_horizontal() { self.dimensions.h } else { self.dimensions.w }
@@ -615,7 +719,28 @@ index 17ea5fd..f41708e 100644
      }
  
      pub fn insert_layer_overlap(&mut self, id: String, rect: Rectangle<i32, Logical>) {
-@@ -629,6 +649,8 @@ impl PanelSpace {
+@@ -508,7 +544,7 @@ impl PanelSpace {
+     }
+ 
+     pub fn has_layer_overlap(&self) -> bool {
+-        !self.layer_overlaps.is_empty()
++        self.layer_overlaps.values().any(|r| self.overlap_touches_bar(r))
+     }
+ 
+     pub fn apply_layer_overlaps(&mut self) {
+@@ -517,7 +553,10 @@ impl PanelSpace {
+         self.is_background_dirty = true;
+         self.logical_layer_start_overlap = 0;
+         self.logical_layer_end_overlap = 0;
+-        for rect in self.layer_overlaps.values() {
++        // Isotope: a layer over the overflow strip only does not shrink the bar.
++        let rects: Vec<_> =
++            self.layer_overlaps.values().filter(|r| self.overlap_touches_bar(r)).copied().collect();
++        for rect in rects {
+             if self.config.is_horizontal() {
+                 if rect.loc.x + rect.size.w < self.dimensions.w / 2 {
+                     self.logical_layer_start_overlap =
+@@ -629,6 +668,8 @@ impl PanelSpace {
              shrink_priority: None,
              shrink_min_size: None,
              padding_shrinkable: false,
@@ -624,7 +749,7 @@ index 17ea5fd..f41708e 100644
              auto_popup_hover_press: None,
          };
  
-@@ -680,6 +702,8 @@ impl PanelSpace {
+@@ -680,6 +721,8 @@ impl PanelSpace {
              shrink_priority: None,
              shrink_min_size: None,
              padding_shrinkable: false,
@@ -633,7 +758,7 @@ index 17ea5fd..f41708e 100644
              auto_popup_hover_press: None,
          };
          // add to list if not already there
-@@ -865,10 +889,7 @@ impl PanelSpace {
+@@ -865,10 +908,7 @@ impl PanelSpace {
                      if self.show_delay_done(intellihide_no_toplevel) {
                          self.transitioning = true;
                          // start transition to visible
@@ -645,7 +770,7 @@ index 17ea5fd..f41708e 100644
                          self.is_dirty = true;
                          self.needs_layout = true;
                          self.visibility = Visibility::TransitionToVisible {
-@@ -941,11 +962,7 @@ impl PanelSpace {
+@@ -941,11 +981,7 @@ impl PanelSpace {
                          prev_margin,
                      }
                  } else {
@@ -658,19 +783,19 @@ index 17ea5fd..f41708e 100644
                      let target = -panel_size + handle;
  
                      let cur_pix = (progress_norm * target as f32) as i32;
-@@ -957,6 +974,11 @@ impl PanelSpace {
+@@ -957,6 +993,11 @@ impl PanelSpace {
  
                          self.anchor_gap = target;
                          self.visibility = Visibility::Hidden;
 +                        // Isotope: lay out again to drop the overflow strip
-+                        if !self.overflow_windows.is_empty() {
++                        if self.overflow > 0 {
 +                            self.is_dirty = true;
 +                            self.needs_layout = true;
 +                        }
                      } else {
                          if prev_margin != cur_pix {
                              if self.config.exclusive_zone() {
-@@ -1005,11 +1027,7 @@ impl PanelSpace {
+@@ -1005,11 +1046,7 @@ impl PanelSpace {
                          prev_margin,
                      }
                  } else {
@@ -683,7 +808,7 @@ index 17ea5fd..f41708e 100644
                      let start = -panel_size + handle;
  
                      let cur_pix = ((1.0 - progress_norm) * start as f32) as i32;
-@@ -1259,10 +1277,13 @@ impl PanelSpace {
+@@ -1259,10 +1296,13 @@ impl PanelSpace {
                      } else {
                          layer_surface.set_size(width, 0);
                      }
@@ -701,7 +826,7 @@ index 17ea5fd..f41708e 100644
  
                      if !self.config.autohide_enabled() && self.config.exclusive_zone() {
                          self.layer.as_ref().unwrap().set_exclusive_zone(list_thickness as i32);
-@@ -1724,10 +1745,7 @@ impl PanelSpace {
+@@ -1724,10 +1764,7 @@ impl PanelSpace {
              && let Some(l) = self.layer.as_ref()
          {
              let list_thickness = if config.exclusive_zone {
@@ -713,7 +838,7 @@ index 17ea5fd..f41708e 100644
              } else {
                  -1
              };
-@@ -1741,10 +1759,7 @@ impl PanelSpace {
+@@ -1741,10 +1778,7 @@ impl PanelSpace {
                  let margin = config.get_effective_anchor_gap() as i32;
                  Self::set_margin(config.anchor, margin, self.additional_gap, l);
                  self.anchor_gap = 0;
@@ -725,7 +850,7 @@ index 17ea5fd..f41708e 100644
                  l.set_exclusive_zone(list_thickness);
                  let (width, height) = if self.config.is_horizontal() {
                      (0, self.dimensions.h)
-@@ -2117,6 +2132,8 @@ impl PanelSpace {
+@@ -2117,6 +2151,8 @@ impl PanelSpace {
                      PanelAnchor::Top => [gap as i32, rect.loc.x, 0, rect.loc.x],
                      PanelAnchor::Bottom => [0, rect.loc.x, gap as i32, rect.loc.x],
                  };
@@ -734,7 +859,7 @@ index 17ea5fd..f41708e 100644
                  corner_radius_wlr.set_padding(padding[0], padding[1], padding[2], padding[3]);
  
                  for corner in &mut corners {
-@@ -2132,11 +2149,12 @@ impl PanelSpace {
+@@ -2132,11 +2168,12 @@ impl PanelSpace {
                      tracing::error!("Failed to create input region for blur");
                      return;
                  };
@@ -788,3 +913,29 @@ index 6ffc4d2..9b8e5ff 100644
                  if requests_wayland_display
                      && let Some(security_context_manager) = security_context_manager.as_ref()
                  {
+diff --git a/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/overlap.rs b/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/overlap.rs
+index 2a3fc19..69ec9c1 100644
+--- a/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/overlap.rs
++++ b/cosmic-panel-bin/src/xdg_shell_wrapper/client/handlers/overlap.rs
+@@ -77,8 +77,19 @@ impl Dispatch<ZcosmicOverlapNotificationV1, OverlapNotificationV1, GlobalState>
+                 continue;
+             }
+             match event {
+-                zcosmic_overlap_notification_v1::Event::ToplevelEnter { ref toplevel, .. } => {
+-                    s.toplevel_overlaps.insert(toplevel.id());
++                zcosmic_overlap_notification_v1::Event::ToplevelEnter {
++                    ref toplevel,
++                    x,
++                    y,
++                    width,
++                    height,
++                } => {
++                    // Isotope: keep the part it covers; cosmic-comp sends it
++                    // again when that part changes.
++                    s.toplevel_overlaps.insert(
++                        toplevel.id(),
++                        smithay::utils::Rectangle::new((x, y).into(), (width, height).into()),
++                    );
+                 },
+                 zcosmic_overlap_notification_v1::Event::ToplevelLeave { ref toplevel } => {
+                     s.toplevel_overlaps.remove(&toplevel.id());

@@ -1,7 +1,7 @@
-From 19154600cd9242eb31214c08cd41b237f9720605 Mon Sep 17 00:00:00 2001
+From 3e3d1f65922b51427a67eb1c69f32c4f1463876e Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 23:36:36 +0000
-Subject: [PATCH] Isotope: genie minimize and restore
+Subject: [PATCH 4/6] Isotope: genie minimize and restore
 
 What: with minimize = Genie (the default), a window pours into its dock
 icon through a funnel when it minimizes, and pours back out when it is
@@ -55,7 +55,7 @@ Made against cosmic-comp epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- src/backend/render/effects/element.rs  |  99 +++++--
+ src/backend/render/effects/element.rs  | 107 ++++++--
  src/backend/render/effects/genie.rs    | 341 +++++++++++++++++++++++++
  src/backend/render/effects/mod.rs      | 320 ++++++++++++++++++++++-
  src/backend/render/mod.rs              | 114 ++++++++-
@@ -64,14 +64,14 @@ Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
  src/shell/layout/tiling/mod.rs         |  36 ++-
  src/shell/mod.rs                       | 149 ++++++++++-
  src/shell/workspace.rs                 |   4 +
- 9 files changed, 1068 insertions(+), 42 deletions(-)
+ 9 files changed, 1072 insertions(+), 46 deletions(-)
  create mode 100644 src/backend/render/effects/genie.rs
 
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
-index bc7a91f..99973a6 100644
+index effcbb4..f59d00a 100644
 --- a/src/backend/render/effects/element.rs
 +++ b/src/backend/render/effects/element.rs
-@@ -128,12 +128,63 @@ struct CachedImage {
+@@ -155,12 +155,63 @@ struct CachedImage {
      commit: CommitCounter,
      texture: Option<GlesTexture>,
      used: Instant,
@@ -136,13 +136,17 @@ index bc7a91f..99973a6 100644
  
  /// Drops the offscreen images of the windows `keep` says no longer have an
  /// effect. Called once per frame; costs nothing when there are none.
-@@ -431,13 +482,11 @@ where
+@@ -463,17 +514,11 @@ where
      R::TextureId: Send + Clone + 'static,
      CosmicMappedRenderElement<R>: RenderElement<R>,
  {
 -    let Some(geo) = image_geometry(elements, scale) else {
 -        return Ok(None);
 -    };
+-    let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
+-    if !fits_texture((geo.size.w, geo.size.h), max) {
+-        return Ok(None);
+-    }
 -    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
 +    let freezes = effect.frozen_image();
 +    let image = image_geometry(elements, scale);
@@ -153,7 +157,7 @@ index bc7a91f..99973a6 100644
          let user_data = Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
              .egl_context()
              .user_data();
-@@ -446,29 +495,42 @@ where
+@@ -482,29 +527,46 @@ where
          };
          user_data.insert_if_missing(ImageCache::default);
          let mut cache = user_data.get::<ImageCache>().unwrap().borrow_mut();
@@ -184,6 +188,10 @@ index bc7a91f..99973a6 100644
 +            let Some(geo) = image else {
 +                return Ok(None);
 +            };
++            let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++            if !fits_texture((geo.size.w, geo.size.h), max) {
++                return Ok(None);
++            }
 +            let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
 +            let mut texture = match texture.filter(|tex| tex.size() == buffer_size) {
 +                Some(texture) => texture,
@@ -208,7 +216,7 @@ index bc7a91f..99973a6 100644
      commit.increment();
      Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
          .egl_context()
-@@ -483,6 +545,7 @@ where
+@@ -519,6 +581,7 @@ where
                  commit,
                  texture: Some(texture.clone()),
                  used: now,
@@ -564,7 +572,7 @@ index 0000000..0c6bc4d
 +    }
 +}
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
-index 23f9d72..0119688 100644
+index df39b9e..feec325 100644
 --- a/src/backend/render/effects/mod.rs
 +++ b/src/backend/render/effects/mod.rs
 @@ -25,19 +25,21 @@ use std::{
@@ -621,7 +629,7 @@ index 23f9d72..0119688 100644
  }
  
  /// The inputs of `effect.frag` that an effect sets. Rectangles are
-@@ -386,6 +411,38 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+@@ -394,6 +419,38 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
                  .any(|(c, _)| &c.key == key && !c.effect.done(now))
      }
  
@@ -660,7 +668,7 @@ index 23f9d72..0119688 100644
      /// Ends the effect running on the live window `key` (not a closing
      /// one). Returns whether one ran.
      pub fn cancel_running(&mut self, key: &K) -> bool {
-@@ -1244,4 +1301,263 @@ mod tests {
+@@ -1339,4 +1396,263 @@ mod tests {
          assert_eq!(cell(2.0), 2.0 * BURN_NOISE_CELL);
          assert_eq!(cell(1.25), 1.25 * BURN_NOISE_CELL);
      }
@@ -1082,7 +1090,7 @@ index 4083e87..bca2cc5 100644
 +    }
 +}
 diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
-index 6f0b631..4b92f0e 100644
+index 8acfa56..4a7dfcf 100644
 --- a/src/backend/render/shaders/effect.frag
 +++ b/src/backend/render/shaders/effect.frag
 @@ -56,6 +56,37 @@ vec4 zoom_fade(vec2 p) {
@@ -1121,9 +1129,9 @@ index 6f0b631..4b92f0e 100644
 +}
 +
  // Burn: value noise on a fixed lattice, seeded per window (extra0.x).
- float burn_hash(vec2 q) {
-     return fract(sin(dot(q, vec2(127.1, 311.7)) + extra0.x) * 43758.5453);
-@@ -124,11 +155,12 @@ void main() {
+ // Dave Hoskins' hash12, without sin: the classic fract(sin(x) * big) bands on
+ // fp32 and mobile GPUs once x is large. The same code as `burn_hash` in
+@@ -144,11 +175,12 @@ void main() {
      vec4 color;
      if (kind < 0.5) {
          color = zoom_fade(p);
@@ -1319,7 +1327,7 @@ index fce1a56..883ea5f 100644
                      .map(|desc| desc.node != node_id && desc.stack_window.is_none())
                      .unwrap_or(true)
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index c987d66..707109a 100644
+index 1de7e61..049e2dc 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
 @@ -80,8 +80,9 @@ use crate::{
@@ -1374,7 +1382,7 @@ index c987d66..707109a 100644
          }
  
          // Isotope: the open effect, from the app's icon in the dock: this
-@@ -4783,6 +4789,9 @@ impl Shell {
+@@ -4785,6 +4791,9 @@ impl Shell {
          if self.block_by_modal_child(surface, modal) {
              return;
          }
@@ -1384,7 +1392,7 @@ index c987d66..707109a 100644
          if let Some((set, mapped)) = self.workspaces.sets.values_mut().find_map(|set| {
              let mapped = set
                  .sticky_layer
-@@ -4791,8 +4800,12 @@ impl Shell {
+@@ -4793,8 +4802,12 @@ impl Shell {
                  .cloned();
              mapped.map(|m| (set, m))
          }) {
@@ -1397,7 +1405,7 @@ index c987d66..707109a 100644
              set.minimized_windows.push(MinimizedWindow::Floating {
                  window: mapped.clone(),
                  previous: FloatingRestoreData {
-@@ -4802,6 +4815,12 @@ impl Shell {
+@@ -4804,6 +4817,12 @@ impl Shell {
                      was_snapped: None,
                  },
              });
@@ -1410,7 +1418,7 @@ index c987d66..707109a 100644
          } else if let Some((workspace, window)) =
              self.workspaces.sets.values_mut().find_map(|set| {
                  set.workspaces.iter_mut().find_map(|workspace| {
-@@ -4814,9 +4833,35 @@ impl Shell {
+@@ -4816,9 +4835,35 @@ impl Shell {
                  })
              })
          {
@@ -1446,7 +1454,7 @@ index c987d66..707109a 100644
              }
          }
      }
-@@ -4847,7 +4892,18 @@ impl Shell {
+@@ -4849,7 +4894,18 @@ impl Shell {
                  window.set_active(surface);
              }
              set.sticky_layer
@@ -1466,7 +1474,7 @@ index c987d66..707109a 100644
          } else {
              let Some((workspace, window)) = self.workspaces.spaces_mut().find_map(|w| {
                  w.minimized_windows
-@@ -4863,7 +4919,24 @@ impl Shell {
+@@ -4865,7 +4921,24 @@ impl Shell {
                  window.mapped().unwrap().set_active(surface);
              }
              let from = minimize_rectangle(workspace.output(), &window.active_window());
@@ -1492,7 +1500,7 @@ index c987d66..707109a 100644
                  toplevel_leave_output(&surface, &workspace.output);
                  toplevel_leave_workspace(&surface, &workspace.handle);
                  self.remap_unfullscreened_window(surface, restore, loop_handle);
-@@ -5684,6 +5757,54 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
+@@ -5686,6 +5759,54 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
          .map(|icon| icon.as_logical().to_f64().to_physical(scale))
  }
  

@@ -1,7 +1,7 @@
-From 59a16f9fcb64aea59dc074341adbd9382a1cee8b Mon Sep 17 00:00:00 2001
+From bb2645bab3803e601fc1ef9e001d2fae96d99e91 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Tue, 1 Dec 2026 00:06:07 +0000
-Subject: [PATCH] Isotope: spring maximize and restore
+Subject: [PATCH 5/6] Isotope: spring maximize and restore
 
 What: with maximize = Spring (the default) and the effects on, the
 floating layer's geometry animation (Animation::Tiled) follows a spring
@@ -42,15 +42,15 @@ Made against cosmic-comp epoch-1.11.0.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
- src/shell/layout/floating/mod.rs    |  57 +++++-
+ src/shell/layout/floating/mod.rs    |  72 ++++++-
  src/shell/layout/floating/motion.rs | 288 ++++++++++++++++++++++++++++
  src/shell/mod.rs                    |   9 +-
  src/shell/workspace.rs              |  11 +-
- 4 files changed, 355 insertions(+), 10 deletions(-)
+ 4 files changed, 370 insertions(+), 10 deletions(-)
  create mode 100644 src/shell/layout/floating/motion.rs
 
 diff --git a/src/shell/layout/floating/mod.rs b/src/shell/layout/floating/mod.rs
-index 127d2e2..566245c 100644
+index 127d2e2..5a4c604 100644
 --- a/src/shell/layout/floating/mod.rs
 +++ b/src/shell/layout/floating/mod.rs
 @@ -54,7 +54,9 @@ use crate::{
@@ -124,7 +124,7 @@ index 127d2e2..566245c 100644
                  },
              );
          }
-@@ -1462,10 +1479,42 @@ impl FloatingLayout {
+@@ -1462,10 +1479,57 @@ impl FloatingLayout {
          self.dirty.swap(false, Ordering::SeqCst) || !self.animations.is_empty()
      }
  
@@ -135,10 +135,25 @@ index 127d2e2..566245c 100644
 +        self.maximize_motion = motion;
          let was_empty = self.animations.is_empty();
 -        self.animations.retain(|_, anim| {
-+        let output_geometry = self.space.outputs().next().map(|output| {
-+            let layers = layer_map_for_output(output);
-+            layers.non_exclusive_zone()
++        // Only a spring needs the target; it runs every main-loop
++        // iteration, so no layer map lookup without one.
++        let springs = self.animations.values().any(|anim| {
++            matches!(
++                anim,
++                Animation::Tiled {
++                    motion: MaximizeMotion::Spring { .. },
++                    ..
++                }
++            )
 +        });
++        let output_geometry = springs
++            .then(|| {
++                self.space.outputs().next().map(|output| {
++                    let layers = layer_map_for_output(output);
++                    layers.non_exclusive_zone()
++                })
++            })
++            .flatten();
 +        let gaps = self.gaps();
 +        let space = &self.space;
 +        self.animations.retain(|elem, anim| {
@@ -464,7 +479,7 @@ index 0000000..db3418f
 +    }
 +}
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index 707109a..f21e10d 100644
+index 049e2dc..c5387cf 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
 @@ -129,7 +129,7 @@ use self::{

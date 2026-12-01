@@ -1,7 +1,7 @@
-From 88adb3f3408ca8da6dc13f0034baf48b22977ff7 Mon Sep 17 00:00:00 2001
+From 4ac5eda29e756e029435a395ff71622df19b4e63 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 21:57:12 +0000
-Subject: [PATCH] Isotope: read and watch Isotope's window effect settings
+Subject: [PATCH 1/6] Isotope: read and watch Isotope's window effect settings
 
 What: adds src/config/effects.rs, which reads the cosmic-config context
 io.kairos.Isotope.Effects (version 1, one RON value per key: enabled,
@@ -12,6 +12,10 @@ the whole struct when any key changes, as the window-rules watch does.
 A missing key is its default (Isotope's: on, Normal, ZoomFromIcon,
 ShrinkFade, Genie, Spring, no wobbly at stiffness 0.5, no magnify at
 1.6); a bad value is its default too and logs one warning per key.
+When the context cannot be opened at all (no config directory),
+cosmic-comp logs a warning and uses those defaults, so the effects are
+on: Isotope's image ships the same defaults under /usr/share/cosmic, so
+a missing file and the shipped file behave the same.
 speed is kept as the duration multiplier (Fast 0.6, Normal 1.0,
 Slow 1.6), and EffectsConfig::duration scales a base duration by it, or
 gives zero when the effects are off. wobbly_stiffness is clamped to

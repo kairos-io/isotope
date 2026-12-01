@@ -118,7 +118,8 @@ existing `patches/cosmic/*` are.
 3. **Open.** In `map_window`, start the open effect for the new window. Zoom
    from icon starts at the rectangle the dock reports for the app (the same
    `minimize_rectangle` source), or at the center of the window when there is
-   none.
+   none. A dialog (a window with a parent) gets no open effect, as it gets
+   no close effect.
 4. **Close.** Before the surface goes, render the window once to an
    offscreen texture (the postprocess path already renders to textures) and
    keep it as a "closing" element that the effect draws until it is done, then
@@ -132,7 +133,10 @@ existing `patches/cosmic/*` are.
    `src/backend/render/animations/spring.rs` for the `Tiled` geometry
    transition in floating layout instead of the linear ease.
 7. **Burn.** A fragment shader on the closing texture: a noise-driven edge
-   that eats the window from the bottom up, with a hot-colored rim.
+   that eats the window from the bottom up, with a hot-colored rim (an ember,
+   white-hot at the edge, then yellow and orange, over about 4 logical px,
+   and a darker scorch as wide above it). The noise hash has no `sin`, which
+   bands on fp32 and mobile GPUs.
 8. **Wobbly.** While a window is moved by the pointer, keep a small grid of
    springs (for example 4x4) driven by the grab point. Draw it with a fragment
    shader on an enlarged quad that inverse-maps each pixel through the grid.

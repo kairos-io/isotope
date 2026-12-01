@@ -1,7 +1,7 @@
-From 0c117a8c3f74b11a0376f2567b2524076e1d8795 Mon Sep 17 00:00:00 2001
+From aa26ef2bf25051ad1a956d6f31adbbe6b53c9451 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 23:06:35 +0000
-Subject: [PATCH] Isotope: close effects, with a burning window
+Subject: [PATCH 3/6] Isotope: close effects, with a burning window
 
 What: the close effects, on the window effect framework of the previous
 patch: Shrink and fade (the default), Fade and Burn.
@@ -56,19 +56,20 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
  src/backend/kms/surface/mod.rs         |   7 +-
- src/backend/render/effects/close.rs    | 211 +++++++++++
- src/backend/render/effects/element.rs  | 214 +++++++++--
- src/backend/render/effects/mod.rs      | 490 ++++++++++++++++++++++++-
+ src/backend/render/effects/close.rs    | 263 ++++++++++++
+ src/backend/render/effects/element.rs  | 219 +++++++++-
+ src/backend/render/effects/mod.rs      | 561 ++++++++++++++++++++++++-
+ src/backend/render/effects/open.rs     |   3 +
  src/backend/render/mod.rs              |  38 +-
- src/backend/render/shaders/effect.frag |  66 +++-
+ src/backend/render/shaders/effect.frag |  86 +++-
  src/lib.rs                             |   6 +
  src/shell/element/mod.rs               |  20 +
  src/shell/element/surface.rs           |   9 +
- src/shell/mod.rs                       | 298 ++++++++++++++-
+ src/shell/mod.rs                       | 300 ++++++++++++-
  src/state.rs                           |  20 +
  src/wayland/handlers/xdg_shell/mod.rs  |   4 +
  src/xwayland.rs                        |   8 +
- 13 files changed, 1340 insertions(+), 51 deletions(-)
+ 14 files changed, 1493 insertions(+), 51 deletions(-)
  create mode 100644 src/backend/render/effects/close.rs
 
 diff --git a/src/backend/kms/surface/mod.rs b/src/backend/kms/surface/mod.rs
@@ -91,10 +92,10 @@ index 06cc22b..dd2f123 100644
  fn get_surface_dmabuf_feedback(
 diff --git a/src/backend/render/effects/close.rs b/src/backend/render/effects/close.rs
 new file mode 100644
-index 0000000..32c3c72
+index 0000000..7a8a58d
 --- /dev/null
 +++ b/src/backend/render/effects/close.rs
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,263 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! The close effects: a closing window shrinks and fades, only fades, or
@@ -219,6 +220,57 @@ index 0000000..32c3c72
 +    p.clamp(0.0, 1.0).powi(3)
 +}
 +
++/// `burn_hash` of effect.frag: Dave Hoskins' hash12 of the lattice point
++/// `q`, shifted by the window's seed; in `0.0..1.0`. No `sin`: its
++/// `fract(sin(x) * big)` bands on fp32 and mobile GPUs for large `x`.
++pub fn burn_hash(q: [f32; 2], seed: f32) -> f32 {
++    let fract = |x: f32| x - x.floor();
++    let s = [q[0] + seed, q[1] + seed * 1.618];
++    let mut p3 = [fract(s[0] * 0.1031), fract(s[1] * 0.1031), fract(s[0] * 0.1031)];
++    let dot = p3[0] * (p3[1] + 33.33) + p3[1] * (p3[2] + 33.33) + p3[2] * (p3[0] + 33.33);
++    for c in &mut p3 {
++        *c += dot;
++    }
++    fract((p3[0] + p3[1]) * p3[2])
++}
++
++/// `burn_shade` of effect.frag: the burn's colour (premultiplied RGBA) of
++/// a window pixel `win` whose field value is `d`, for the threshold `t`
++/// and the rim width `rim` (field units): transparent under `t`; in the
++/// rim an ember, white-hot at the edge, then yellow and orange, as opaque
++/// as the window, that cools to the scorch in the rim's last 30 %; above
++/// the rim the scorch, as wide again, darkens the window and fades into it.
++pub fn burn_shade(win: [f32; 4], d: f32, t: f32, rim: f32) -> [f32; 4] {
++    let mix = |a: f32, b: f32, k: f32| a + (b - a) * k;
++    let smoothstep = |e0: f32, e1: f32, x: f32| {
++        let k = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
++        k * k * (3.0 - 2.0 * k)
++    };
++    if d < t {
++        return [0.0; 4];
++    }
++    let k = (d - t) / rim.max(1e-6);
++    if k < 1.0 {
++        let (a, b, f) = if k < 0.35 {
++            ([1.0, 0.97, 0.75], [1.0, 0.824, 0.0], k / 0.35)
++        } else {
++            ([1.0, 0.824, 0.0], [1.0, 0.416, 0.0], (k - 0.35) / 0.65)
++        };
++        let w = smoothstep(0.7, 1.0, k);
++        let mut out = [0.0; 4];
++        for c in 0..3 {
++            out[c] = mix(mix(a[c], b[c], f) * win[3], win[c] * 0.55, w);
++        }
++        out[3] = win[3];
++        return out;
++    }
++    if k < 2.0 {
++        let c = 0.55 + 0.45 * smoothstep(1.0, 2.0, k);
++        return [win[0] * c, win[1] * c, win[2] * c, win[3]];
++    }
++    win
++}
++
 +/// The close effect.
 +#[derive(Debug)]
 +pub struct Close {
@@ -263,8 +315,9 @@ index 0000000..32c3c72
 +    /// width, noise mix, noise cell in px]. effect.frag burns a pixel away where its field
 +    /// value, the height above the window image's bottom (0..1) mixed with
 +    /// noise by the noise mix and clamped to 0..=1, is under the
-+    /// threshold, and draws the rim where it is under threshold + rim
-+    /// width. The threshold rises linearly from below 0 minus the rim (no
++    /// threshold, draws the rim where it is under threshold + rim width
++    /// and the scorch up to one rim width above that ([`burn_shade`]).
++    /// The threshold rises linearly from below 0 minus twice the rim (no
 +    /// pixel touched) to above 1 (every pixel gone) at progress 1.
 +    fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms {
 +        let mut extra = [0.0; 16];
@@ -275,7 +328,7 @@ index 0000000..32c3c72
 +            const EPS: f32 = 1e-3;
 +            let p = p.clamp(0.0, 1.0);
 +            extra[0] = self.seed;
-+            extra[1] = -rim - EPS + p * (1.0 + rim + 2.0 * EPS);
++            extra[1] = -2.0 * rim - EPS + p * (1.0 + 2.0 * rim + 2.0 * EPS);
 +            extra[2] = rim;
 +            extra[3] = BURN_NOISE;
 +            extra[4] = BURN_NOISE_CELL * self.scale;
@@ -307,7 +360,7 @@ index 0000000..32c3c72
 +    }
 +}
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
-index 1cddd0a..bc7a91f 100644
+index b74f3f2..effcbb4 100644
 --- a/src/backend/render/effects/element.rs
 +++ b/src/backend/render/effects/element.rs
 @@ -8,7 +8,10 @@ use std::{
@@ -323,7 +376,7 @@ index 1cddd0a..bc7a91f 100644
  };
  
 @@ -27,6 +30,7 @@ use smithay::{
-                 UniformName, UniformType,
+                 UniformName, UniformType, ffi,
              },
              glow::{GlowFrame, GlowRenderer},
 +            sync::SyncPoint,
@@ -344,7 +397,7 @@ index 1cddd0a..bc7a91f 100644
  
  /// The one shader of every effect; `kind` picks the branch.
  pub static EFFECT_SHADER: &str = include_str!("../shaders/effect.frag");
-@@ -230,25 +237,201 @@ pub fn push_effect<R>(
+@@ -257,25 +264,206 @@ pub fn push_effect<R>(
      }
  }
  
@@ -364,11 +417,12 @@ index 1cddd0a..bc7a91f 100644
      scale: f64,
 -) -> Result<Option<(EffectElement, RenderElementStates)>, RenderError<R::Error>>
 +) -> Result<(RenderElementStates, SyncPoint), RenderError<R::Error>>
-+where
-+    R: AsGlowRenderer,
-+    R::TextureId: Send + Clone + 'static,
-+    CosmicMappedRenderElement<R>: RenderElement<R>,
-+{
+ where
+     R: AsGlowRenderer,
+     R::TextureId: Send + Clone + 'static,
+     CosmicMappedRenderElement<R>: RenderElement<R>,
+ {
+-    let Some(geo) = elements
 +    let offset = Point::<i32, Physical>::from((-geo.loc.x, -geo.loc.y));
 +    let relocated = elements
 +        .iter()
@@ -386,12 +440,11 @@ index 1cddd0a..bc7a91f 100644
 +    elements: &[CosmicMappedRenderElement<R>],
 +    scale: f64,
 +) -> Option<Rectangle<i32, Physical>>
- where
-     R: AsGlowRenderer,
-     R::TextureId: Send + Clone + 'static,
-     CosmicMappedRenderElement<R>: RenderElement<R>,
- {
--    let Some(geo) = elements
++where
++    R: AsGlowRenderer,
++    R::TextureId: Send + Clone + 'static,
++    CosmicMappedRenderElement<R>: RenderElement<R>,
++{
 +    elements
          .iter()
          .map(|elem| elem.geometry(scale.into()))
@@ -466,6 +519,11 @@ index 1cddd0a..bc7a91f 100644
 +    let Some(geo) = image_geometry(&elements, scale) else {
 +        return Ok(None);
 +    };
++    // Too large for one texture: it closes without an effect.
++    let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++    if !fits_texture((geo.size.w, geo.size.h), max) {
++        return Ok(None);
++    }
 +    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
 +    let mut texture = Offscreen::<GlesTexture>::create_buffer(renderer, Fourcc::Abgr8888, buffer_size)
 +        .map_err(RenderError::Rendering)?;
@@ -551,8 +609,8 @@ index 1cddd0a..bc7a91f 100644
 +    let Some(geo) = image_geometry(elements, scale) else {
          return Ok(None);
      };
-     let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
-@@ -281,21 +464,10 @@ where
+     let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
+@@ -312,21 +500,10 @@ where
              .map_err(RenderError::Rendering)?,
      };
  
@@ -576,7 +634,7 @@ index 1cddd0a..bc7a91f 100644
      commit.increment();
      Borrow::<GlesRenderer>::borrow(renderer.glow_renderer())
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
-index f37f55e..23f9d72 100644
+index a9cd95c..df39b9e 100644
 --- a/src/backend/render/effects/mod.rs
 +++ b/src/backend/render/effects/mod.rs
 @@ -23,16 +23,21 @@ use std::{
@@ -661,14 +719,16 @@ index f37f55e..23f9d72 100644
              config,
          }
      }
-@@ -284,17 +306,103 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+@@ -290,17 +312,105 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
          }
      }
  
 -    /// Ends the effect on `key` now. Returns whether one ran.
 +    /// Starts drawing a window that is closing, in place of the effect it
-+    /// ran (an open effect is cut short: the window closes from where it
-+    /// is drawn). Replaces an earlier closing entry with the same key.
++    /// ran (an open effect is cut short: the close effect starts from the
++    /// window's place and size in its layout, captured as the layout draws
++    /// it, not from where the open effect drew it). Replaces an earlier
++    /// closing entry with the same key.
 +    pub fn start_closing(&mut self, closing: ClosingWindow<K, D>) {
 +        self.by_window.remove(&closing.key);
 +        self.drop_closing(|c| c.key == closing.key);
@@ -770,7 +830,7 @@ index f37f55e..23f9d72 100644
      }
  
      /// The effect to draw `key` with at `now`, if one runs.
-@@ -320,7 +428,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+@@ -326,7 +436,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
          let before = self.len();
          self.by_window
              .retain(|key, running| key.alive() && !running.effect.done(now));
@@ -779,7 +839,7 @@ index f37f55e..23f9d72 100644
          for running in self.by_window.values_mut() {
              // Held by a snapshot: skip; the next tick's dt covers this one.
              if let Some(effect) = Arc::get_mut(&mut running.effect) {
-@@ -349,7 +457,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
+@@ -355,7 +465,7 @@ impl<K: Eq + Hash + IsAlive> Effects<K> {
      }
  }
  
@@ -788,7 +848,7 @@ index f37f55e..23f9d72 100644
      fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
          f.debug_struct("Effects")
              .field("by_window", &self.by_window.len())
-@@ -786,4 +894,354 @@ mod tests {
+@@ -810,4 +920,423 @@ mod tests {
              );
          }
      }
@@ -908,8 +968,21 @@ index f37f55e..23f9d72 100644
 +        // Turning the effects off drops the closing windows too.
 +        let mut effects = Effects::<Key, ()>::new(EffectsConfig::default());
 +        effects.start_closing(closing(Key::new(1), &output("A"), CloseEffect::Fade, t0, ()));
-+        effects.apply_config(&off);
++        assert!(effects.apply_config(&off), "a closing image went: a frame is due");
 +        assert!(effects.is_empty());
++    }
++
++    /// A dialog (a window with a parent) closes with no effect, so it
++    /// opens with none either; a toplevel gets both.
++    #[test]
++    fn child_windows_get_neither_effect() {
++        let t0 = Instant::now();
++        let config = EffectsConfig::default();
++        assert!(!wants_open_effect(&config, MapKind::Child));
++        assert!(open_effect(&config, MapKind::Child, t0, Some(icon())).is_none());
++        assert!(!wants_close_effect(&config, CloseKind::Child));
++        assert!(wants_open_effect(&config, MapKind::Toplevel));
++        assert!(wants_close_effect(&config, CloseKind::Toplevel));
 +    }
 +
 +    #[test]
@@ -970,9 +1043,9 @@ index f37f55e..23f9d72 100644
 +        assert_eq!(end.kind, KIND_BURN);
 +        assert_eq!(end.progress, 1.0);
 +        assert!(end.extra[1] > 1.0, "threshold {} leaves pixels", end.extra[1]);
-+        // At the start nothing is burned, not even the rim.
++        // At the start nothing is burned, not even the rim or the scorch.
 +        let start = burn.uniforms(0.0, g);
-+        assert!(start.extra[1] + start.extra[2] < 0.0, "{start:?}");
++        assert!(start.extra[1] + 2.0 * start.extra[2] < 0.0, "{start:?}");
 +        assert_eq!(start.extra[0], 7.0, "the window's seed");
 +        assert!((start.extra[3] - BURN_NOISE).abs() < 1e-6);
 +        // The threshold rises with progress: bottom to top.
@@ -1097,7 +1170,7 @@ index f37f55e..23f9d72 100644
 +        assert!(!effects.closing_dropped());
 +
 +        effects.start_closing(closing(Key::new(2), &out, CloseEffect::Fade, t0, ()));
-+        effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() });
++        assert!(effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() }));
 +        assert!(effects.take_closing_dropped(), "effects off");
 +
 +        effects.start_closing(closing(Key::new(3), &out, CloseEffect::Burn, t0, ()));
@@ -1129,6 +1202,62 @@ index f37f55e..23f9d72 100644
 +    }
 +
 +    #[test]
++    fn burn_hash_is_even_and_sin_free() {
++        // Large lattice points and seeds (a 4K window's finest octave, the
++        // largest seed): the values spread evenly over 0..1, with no bands
++        // (runs of one value) along a row.
++        let mut bins = [0usize; 10];
++        let mut repeats = 0;
++        let mut last = -1.0;
++        for j in 0..100 {
++            for i in 0..100 {
++                let q = [600.0 + i as f32, 300.0 + j as f32];
++                let h = burn_hash(q, 999.99);
++                assert!((0.0..1.0).contains(&h), "{h} at {q:?}");
++                bins[(h * 10.0) as usize] += 1;
++                repeats += usize::from((h - last).abs() < 1e-4);
++                last = h;
++            }
++        }
++        assert!(bins.iter().all(|&n| (800..1200).contains(&n)), "{bins:?}");
++        assert!(repeats < 10, "{repeats} equal neighbours");
++        // Seeded: another window burns another way.
++        assert_ne!(burn_hash([3.0, 4.0], 1.0), burn_hash([3.0, 4.0], 2.0));
++        // The shader runs the same hash, without sin.
++        assert!(EFFECT_SHADER.contains("0.1031") && EFFECT_SHADER.contains("33.33"));
++        assert!(!EFFECT_SHADER.contains("43758"), "the sin hash is back");
++    }
++
++    #[test]
++    fn burn_rim_glows() {
++        let luma = |c: [f32; 4]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
++        let win = [0.3, 0.3, 0.3, 1.0];
++        let (t, rim) = (0.5, 0.01);
++        assert_eq!(burn_shade(win, t - 1e-4, t, rim), [0.0; 4], "burnt: transparent");
++        // The rim, edge to end: an ember far brighter than the window over
++        // most of it, white-hot at the edge, orange further in.
++        let edge = burn_shade(win, t, t, rim);
++        assert!(edge[2] > 0.6 && luma(edge) > 0.9, "{edge:?}");
++        for k in [0.1, 0.3, 0.5, 0.7] {
++            let c = burn_shade(win, t + k * rim, t, rim);
++            assert!(luma(c) > 2.0 * luma(win), "dim at {k}: {c:?}");
++            assert_eq!(c[3], 1.0, "as opaque as the window");
++        }
++        let inner = burn_shade(win, t + 0.69 * rim, t, rim);
++        assert!(inner[0] > 0.95 && inner[1] < 0.65 && inner[2] < 0.05, "{inner:?}");
++        // Over a transparent pixel (the shadow's edge) nothing is drawn.
++        assert_eq!(burn_shade([0.0; 4], t + 0.2 * rim, t, rim)[3], 0.0);
++        // The scorch above the rim darkens, then the window as it is.
++        let scorch = burn_shade(win, t + 1.2 * rim, t, rim);
++        assert!(luma(scorch) < luma(win), "{scorch:?}");
++        assert_eq!(burn_shade(win, t + 2.0 * rim, t, rim), win);
++        // The rim's end meets the scorch: no seam.
++        let end = burn_shade(win, t + 0.9999 * rim, t, rim);
++        let start = burn_shade(win, t + rim, t, rim);
++        assert!((luma(end) - luma(start)).abs() < 0.01, "{end:?} vs {start:?}");
++    }
++
++    #[test]
 +    fn burn_noise_follows_scale() {
 +        let t0 = Instant::now();
 +        let g = geo();
@@ -1143,6 +1272,20 @@ index f37f55e..23f9d72 100644
 +        assert_eq!(cell(1.25), 1.25 * BURN_NOISE_CELL);
 +    }
  }
+diff --git a/src/backend/render/effects/open.rs b/src/backend/render/effects/open.rs
+index 7a938f2..144053f 100644
+--- a/src/backend/render/effects/open.rs
++++ b/src/backend/render/effects/open.rs
+@@ -37,6 +37,9 @@ pub enum MapKind {
+     Minimized,
+     /// A window added as a tab to an existing stack.
+     StackTab,
++    /// A dialog or another child window: it gets no close effect, so no
++    /// open effect either.
++    Child,
+     Popup,
+     LayerSurface,
+     OverrideRedirect,
 diff --git a/src/backend/render/mod.rs b/src/backend/render/mod.rs
 index d1bf3f2..4083e87 100644
 --- a/src/backend/render/mod.rs
@@ -1214,16 +1357,22 @@ index d1bf3f2..4083e87 100644
      Ok(elements)
  }
 diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
-index 3380bc2..6f0b631 100644
+index 3380bc2..8acfa56 100644
 --- a/src/backend/render/shaders/effect.frag
 +++ b/src/backend/render/shaders/effect.frag
-@@ -56,6 +56,66 @@ vec4 zoom_fade(vec2 p) {
+@@ -56,6 +56,86 @@ vec4 zoom_fade(vec2 p) {
      return window_at(q) * extra0.x;
  }
  
 +// Burn: value noise on a fixed lattice, seeded per window (extra0.x).
++// Dave Hoskins' hash12, without sin: the classic fract(sin(x) * big) bands on
++// fp32 and mobile GPUs once x is large. The same code as `burn_hash` in
++// effects/close.rs; keep the two in sync.
 +float burn_hash(vec2 q) {
-+    return fract(sin(dot(q, vec2(127.1, 311.7)) + extra0.x) * 43758.5453);
++    vec2 s = q + extra0.x * vec2(1.0, 1.618);
++    vec3 p3 = fract(vec3(s.xyx) * 0.1031);
++    p3 += dot(p3, p3.yzx + 33.33);
++    return fract((p3.x + p3.y) * p3.z);
 +}
 +
 +float value_noise(vec2 q) {
@@ -1249,12 +1398,38 @@ index 3380bc2..6f0b631 100644
 +    return sum / 0.9375;
 +}
 +
++// The burn's colour of a window pixel `win` (premultiplied) whose field
++// value is d, for the threshold t and the rim width rim: gone under t; in
++// the rim an ember, white-hot at the burning edge, then yellow (#ffd200)
++// and orange (#ff6a00), brighter than the window and as opaque as it,
++// that cools to the scorch only in the rim's last part; above the rim the
++// scorch, as wide again, darkens the window and fades into it. The same code as
++// `burn_shade` in effects/close.rs; keep the two in sync.
++vec4 burn_shade(vec4 win, float d, float t, float rim) {
++    if (d < t) {
++        return vec4(0.0);
++    }
++    float k = (d - t) / rim;
++    if (k < 1.0) {
++        vec3 hot = k < 0.35
++            ? mix(vec3(1.0, 0.97, 0.75), vec3(1.0, 0.824, 0.0), k / 0.35)
++            : mix(vec3(1.0, 0.824, 0.0), vec3(1.0, 0.416, 0.0), (k - 0.35) / 0.65);
++        vec4 glow = vec4(hot * win.a, win.a);
++        vec4 scorched = vec4(win.rgb * 0.55, win.a);
++        return mix(glow, scorched, smoothstep(0.7, 1.0, k));
++    }
++    if (k < 2.0) {
++        float c = 0.55 + 0.45 * smoothstep(1.0, 2.0, k);
++        return vec4(win.rgb * c, win.a);
++    }
++    return win;
++}
++
 +// Burn: the window burns away from the bottom up (extra1.x: the noise
-+// cell in px). d is the height above
-+// the image's bottom (0..1) mixed with noise by extra0.w; pixels with d
-+// under the threshold extra0.y are gone, and a rim extra0.z wide above it
-+// glows from yellow (#ffd200, at the burning edge) to orange (#ff6a00)
-+// over the window. The effect makes the threshold rise past 1 at the end.
++// cell in px). d is the height above the image's bottom (0..1) mixed
++// with noise by extra0.w; pixels with d under the threshold extra0.y are
++// gone, and `burn_shade` draws the rim extra0.z wide above it. The effect
++// makes the threshold rise past 1 at the end.
 +vec4 burn(vec2 p) {
 +    if (progress >= 1.0) {
 +        return vec4(0.0);
@@ -1266,25 +1441,13 @@ index 3380bc2..6f0b631 100644
 +    // size and the output's scale.
 +    float n = fbm(local / max(extra1.x, 1.0));
 +    float d = clamp(mix(h, n, extra0.w), 0.0, 1.0);
-+    float t = extra0.y;
-+    float rim = extra0.z;
-+    if (d < t) {
-+        return vec4(0.0);
-+    }
-+    if (d < t + rim) {
-+        float k = (d - t) / rim;
-+        vec3 hot = mix(vec3(1.0, 0.824, 0.0), vec3(1.0, 0.416, 0.0), k);
-+        // Premultiplied, as opaque as the window under it.
-+        vec4 glow = vec4(hot * win.a, win.a);
-+        return mix(glow, win, k * k);
-+    }
-+    return win;
++    return burn_shade(win, d, extra0.y, max(extra0.z, 1e-6));
 +}
 +
  void main() {
      // This pixel, in the same space as the rectangles. v_coords spans the
      // element (dst_geo) whatever the output scale, zoom or crop.
-@@ -64,9 +124,11 @@ void main() {
+@@ -64,9 +144,11 @@ void main() {
      vec4 color;
      if (kind < 0.5) {
          color = zoom_fade(p);
@@ -1368,7 +1531,7 @@ index 58cdd8b..e413078 100644
          match child.0.underlying_surface() {
              WindowSurface::Wayland(toplevel) => {
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index 183e2af..c987d66 100644
+index 183e2af..1de7e61 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
 @@ -80,7 +80,8 @@ use crate::{
@@ -1567,7 +1730,16 @@ index 183e2af..c987d66 100644
              }
          } else if matches!(
              self.overview_mode,
-@@ -3326,9 +3476,10 @@ impl Shell {
+@@ -3232,6 +3382,8 @@ impl Shell {
+         // the same app, else the effect waits for it (pending).
+         let kind = if should_be_minimized {
+             MapKind::Minimized
++        } else if window.has_parent() {
++            MapKind::Child
+         } else {
+             MapKind::Toplevel
+         };
+@@ -3326,9 +3478,10 @@ impl Shell {
      where
          CosmicSurface: PartialEq<S>,
      {
@@ -1580,7 +1752,7 @@ index 183e2af..c987d66 100644
          }
  
          // the focus stack may hold an unrelated window above the parent of a closing modal dialog
-@@ -5532,3 +5683,140 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
+@@ -5532,3 +5685,140 @@ fn effect_icon(output: &Output, window: &CosmicSurface) -> Option<Rectangle<f64,
      toplevel_icon_rectangle(output, window)
          .map(|icon| icon.as_logical().to_f64().to_physical(scale))
  }

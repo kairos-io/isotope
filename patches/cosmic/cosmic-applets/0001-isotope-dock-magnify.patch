@@ -1,4 +1,4 @@
-From c80e50d89933780eb3e9b61ab336f24130b165a3 Mon Sep 17 00:00:00 2001
+From 9646e63c01b8c40f8b3fc29e03b324cae324ce2c Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Tue, 1 Dec 2026 01:07:15 +0000
 Subject: [PATCH] Isotope: magnify the dock's icons
@@ -31,10 +31,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
  .../data/com.system76.CosmicAppList.desktop   |   1 +
- cosmic-app-list/src/app.rs                    | 233 ++++++++-
+ cosmic-app-list/src/app.rs                    | 397 ++++++++++----
  cosmic-app-list/src/lib.rs                    |   1 +
- cosmic-app-list/src/magnify.rs                | 480 ++++++++++++++++++
- 4 files changed, 692 insertions(+), 23 deletions(-)
+ cosmic-app-list/src/magnify.rs                | 502 ++++++++++++++++++
+ 4 files changed, 804 insertions(+), 97 deletions(-)
  create mode 100644 cosmic-app-list/src/magnify.rs
 
 diff --git a/cosmic-app-list/data/com.system76.CosmicAppList.desktop b/cosmic-app-list/data/com.system76.CosmicAppList.desktop
@@ -47,7 +47,7 @@ index 3fe47d4..23fdc5c 100644
  X-HostWaylandDisplay=true
 +X-IsotopeOverflow=true
 diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
-index 08bda82..4d4273a 100755
+index 08bda82..db8a3c3 100755
 --- a/cosmic-app-list/src/app.rs
 +++ b/cosmic-app-list/src/app.rs
 @@ -56,11 +56,18 @@ use cosmic::{
@@ -155,17 +155,69 @@ index 08bda82..4d4273a 100755
  }
  
  fn index_in_list(
-@@ -688,6 +722,91 @@ impl CosmicAppList {
+@@ -687,6 +721,137 @@ impl CosmicAppList {
+             .collect();
      }
  
-     /// Close any open popups.
-+    /// Isotope: the dock items and their centres along the dock, in window
-+    /// coordinates.
++    /// Isotope: the favorites and the active items drawn in the main window, as
++    /// `view` picks them (the others are in the overflow popups), and the
++    /// number of active items on this output and workspace.
++    fn main_window_items(&self) -> (Vec<&DockItem>, Vec<&DockItem>, usize) {
++        let (favorite_popup_cutoff, active_popup_cutoff) = self.panel_overflow_lengths();
++        let mut favorite_to_remove = if let Some(cutoff) = favorite_popup_cutoff {
++            if cutoff < self.pinned_list.len() {
++                self.pinned_list.len() - cutoff + 1
++            } else {
++                0
++            }
++        } else {
++            0
++        };
++        let favorites: Vec<_> = self
++            .pinned_list
++            .iter()
++            .rev()
++            .filter(|f| {
++                if favorite_to_remove > 0 && f.toplevels.is_empty() {
++                    favorite_to_remove -= 1;
++                    false
++                } else {
++                    true
++                }
++            })
++            .collect();
++        let favorites: Vec<_> = favorites[favorite_to_remove..].iter().rev().copied().collect();
++
++        let filtered_active_list: Vec<_> = self
++            .active_list
++            .iter()
++            .filter(|dock_item| {
++                dock_item.toplevels.iter().any(|(toplevel_info, _)| {
++                    self.is_on_current_monitor_and_workspace(toplevel_info)
++                })
++            })
++            .collect();
++        let total = filtered_active_list.len();
++        let shown =
++            active_popup_cutoff.map_or(total, |n| if n < total { n.saturating_sub(1) } else { n });
++        let active = filtered_active_list[..shown].to_vec();
++        (favorites, active, total)
++    }
++
++    /// Isotope: the ids of the dock items drawn in the main window.
++    fn main_window_ids(&self) -> Vec<DockItemId> {
++        let (favorites, active, _) = self.main_window_items();
++        favorites.iter().chain(active.iter()).map(|i| DockItemId::Item(i.id)).collect()
++    }
++
++    /// Isotope: the dock items of the main window and their centres along
++    /// the dock, in window coordinates.
 +    fn magnify_items(&self) -> Vec<(DockItemId, f32)> {
 +        let horizontal = self.core.applet.is_horizontal();
++        let main = self.main_window_ids();
 +        self.rectangles
 +            .iter()
-+            .filter(|(id, _)| matches!(id, DockItemId::Item(_)))
++            .filter(|(id, _)| main.contains(id))
 +            .map(|(id, r)| {
 +                (
 +                    *id,
@@ -226,28 +278,22 @@ index 08bda82..4d4273a 100755
 +            } else {
 +                r.center_y()
 +            };
-+            let end = self
-+                .rectangles
-+                .iter()
-+                .filter(|(id, _)| matches!(id, DockItemId::Item(_)))
-+                .map(|(_, r)| {
-+                    if horizontal {
-+                        r.x + r.width
-+                    } else {
-+                        r.y + r.height
-+                    }
-+                })
-+                .fold(0.0, f32::max);
++            let end = magnify::main_end(
++                self.rectangles.iter().map(|(id, r)| {
++                    (*id, if horizontal { r.x + r.width } else { r.y + r.height })
++                }),
++                &self.main_window_ids(),
++            );
 +            let half = self.core.applet.suggested_size(false).0 as f32 * scale / 2.0;
 +            magnify::edge_shift(center, half, 0.0, end)
 +        });
 +        Some((scale, shift))
 +    }
 +
+     /// Close any open popups.
      fn close_popups(&mut self) -> Task<cosmic::Action<Message>> {
          let mut commands = Vec::new();
-         if let Some(popup) = self.popup.take() {
-@@ -854,6 +973,15 @@ impl cosmic::Application for CosmicAppList {
+@@ -854,6 +1019,15 @@ impl cosmic::Application for CosmicAppList {
              ..Default::default()
          };
  
@@ -263,7 +309,7 @@ index 08bda82..4d4273a 100755
          app_list.update_desktop_entries();
          app_list.update_pinned_list();
  
-@@ -1533,6 +1661,29 @@ impl cosmic::Application for CosmicAppList {
+@@ -1533,6 +1707,29 @@ impl cosmic::Application for CosmicAppList {
              Message::IncrementSubscriptionCtr => {
                  self.subscription_ctr += 1;
              }
@@ -293,7 +339,42 @@ index 08bda82..4d4273a 100755
              Message::ConfigUpdated(config) => {
                  self.config = config;
                  // drain to active list
-@@ -1797,6 +1948,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1752,31 +1949,10 @@ impl cosmic::Application for CosmicAppList {
+             }
+         };
+         let (favorite_popup_cutoff, active_popup_cutoff) = self.panel_overflow_lengths();
+-        let mut favorite_to_remove = if let Some(cutoff) = favorite_popup_cutoff {
+-            if cutoff < self.pinned_list.len() {
+-                self.pinned_list.len() - cutoff + 1
+-            } else {
+-                0
+-            }
+-        } else {
+-            0
+-        };
+-        let favorites: Vec<_> = self
+-            .pinned_list
+-            .iter()
+-            .rev()
+-            .filter(|f| {
+-                if favorite_to_remove > 0 && f.toplevels.is_empty() {
+-                    favorite_to_remove -= 1;
+-                    false
+-                } else {
+-                    true
+-                }
+-            })
+-            .collect();
+-        let mut favorites: Vec<_> = favorites[favorite_to_remove..]
++        // Isotope: the same pick that the magnification uses
++        let (main_favorites, main_active, active_total) = self.main_window_items();
++        let mut favorites: Vec<_> = main_favorites
+             .iter()
+-            .rev()
+             .map(|dock_item| {
+                 let filtered_is_focused = dock_item
+                     .toplevels
+@@ -1797,6 +1973,7 @@ impl cosmic::Application for CosmicAppList {
                              dot_radius,
                              self.core.main_window_id().unwrap(),
                              Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -301,7 +382,7 @@ index 08bda82..4d4273a 100755
                          ),
                          dock_item
                              .desktop_info
-@@ -1807,6 +1959,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1807,6 +1984,7 @@ impl cosmic::Application for CosmicAppList {
                          Message::Surface,
                          None,
                      )
@@ -309,7 +390,7 @@ index 08bda82..4d4273a 100755
                      .into()
              })
              .collect();
-@@ -1831,7 +1984,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1831,7 +2009,7 @@ impl cosmic::Application for CosmicAppList {
              } else {
                  btn.into()
              };
@@ -318,7 +399,7 @@ index 08bda82..4d4273a 100755
          }
  
          if let Some((item, index)) = self
-@@ -1847,7 +2000,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -1847,7 +2025,7 @@ impl cosmic::Application for CosmicAppList {
  
              favorites.insert(
                  index.min(favorites.len()),
@@ -327,7 +408,7 @@ index 08bda82..4d4273a 100755
                      &self.core.applet,
                      None,
                      false,
-@@ -1857,17 +2010,19 @@ impl cosmic::Application for CosmicAppList {
+@@ -1857,74 +2035,61 @@ impl cosmic::Application for CosmicAppList {
                      dot_radius,
                      self.core.main_window_id().unwrap(),
                      Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -354,23 +435,99 @@ index 08bda82..4d4273a 100755
              );
          }
  
-@@ -1910,6 +2065,7 @@ impl cosmic::Application for CosmicAppList {
-                                 dot_radius,
-                                 self.core.main_window_id().unwrap(),
-                                 Some(&|info| self.is_on_current_monitor_and_workspace(info)),
-+                                self.magnification(dock_item.id),
-                             ),
-                             dock_item
-                                 .desktop_info
-@@ -1920,6 +2076,7 @@ impl cosmic::Application for CosmicAppList {
-                             Message::Surface,
-                             None,
-                         )
-+                        .padding(self.strip())
-                         .into()
-                 })
-                 .collect();
-@@ -1944,7 +2101,7 @@ impl cosmic::Application for CosmicAppList {
+-        let filtered_active_list: Vec<_> = self
+-            .active_list
++        let mut active: Vec<_> = main_active
+             .iter()
+-            .filter(|dock_item| {
+-                dock_item.toplevels.iter().any(|(toplevel_info, _)| {
+-                    self.is_on_current_monitor_and_workspace(toplevel_info)
+-                })
++            .map(|dock_item| {
++                let filtered_is_focused = dock_item
++                    .toplevels
++                    .iter()
++                    .filter(|(info, _)| self.is_on_current_monitor_and_workspace(info))
++                    .any(|y| focused_item.contains(&y.0.foreign_toplevel));
++
++                self.core
++                    .applet
++                    .applet_tooltip(
++                        dock_item.as_icon(
++                            &self.core.applet,
++                            self.rectangle_tracker.as_ref(),
++                            self.popup.is_none(),
++                            self.config.enable_drag_source,
++                            self.gpus.as_deref(),
++                            filtered_is_focused,
++                            dot_radius,
++                            self.core.main_window_id().unwrap(),
++                            Some(&|info| self.is_on_current_monitor_and_workspace(info)),
++                            self.magnification(dock_item.id),
++                        ),
++                        dock_item
++                            .desktop_info
++                            .full_name(&self.locales)
++                            .unwrap_or_default()
++                            .into_owned(),
++                        self.popup.is_some(),
++                        Message::Surface,
++                        None,
++                    )
++                    .padding(self.strip())
++                    .into()
+             })
+             .collect();
+ 
+-        let mut active: Vec<_> =
+-            filtered_active_list[..active_popup_cutoff.map_or(filtered_active_list.len(), |n| {
+-                if n < filtered_active_list.len() {
+-                    n.saturating_sub(1)
+-                } else {
+-                    n
+-                }
+-            })]
+-                .iter()
+-                .map(|dock_item| {
+-                    let filtered_is_focused = dock_item
+-                        .toplevels
+-                        .iter()
+-                        .filter(|(info, _)| self.is_on_current_monitor_and_workspace(info))
+-                        .any(|y| focused_item.contains(&y.0.foreign_toplevel));
+-
+-                    self.core
+-                        .applet
+-                        .applet_tooltip(
+-                            dock_item.as_icon(
+-                                &self.core.applet,
+-                                self.rectangle_tracker.as_ref(),
+-                                self.popup.is_none(),
+-                                self.config.enable_drag_source,
+-                                self.gpus.as_deref(),
+-                                filtered_is_focused,
+-                                dot_radius,
+-                                self.core.main_window_id().unwrap(),
+-                                Some(&|info| self.is_on_current_monitor_and_workspace(info)),
+-                            ),
+-                            dock_item
+-                                .desktop_info
+-                                .full_name(&self.locales)
+-                                .unwrap_or_default()
+-                                .into_owned(),
+-                            self.popup.is_some(),
+-                            Message::Surface,
+-                            None,
+-                        )
+-                        .into()
+-                })
+-                .collect();
+-
+-        if active_popup_cutoff.is_some_and(|n| n < filtered_active_list.len()) {
++        if active_popup_cutoff.is_some_and(|n| n < active_total) {
+             // button to show more active
+             let icon = match self.core.applet.anchor {
+                 PanelAnchor::Bottom => "go-up-symbolic",
+@@ -1944,7 +2109,7 @@ impl cosmic::Application for CosmicAppList {
              } else {
                  btn.into()
              };
@@ -379,7 +536,7 @@ index 08bda82..4d4273a 100755
          }
  
          let window_size = self.core.applet.suggested_bounds.as_ref();
-@@ -1977,10 +2134,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -1977,10 +2142,11 @@ impl cosmic::Application for CosmicAppList {
                  )
                  .drag_id(DND_FAVORITES),
                  row(active).spacing(app_icon.icon_spacing).into(),
@@ -395,7 +552,7 @@ index 08bda82..4d4273a 100755
              )
          } else {
              (
-@@ -1992,10 +2150,11 @@ impl cosmic::Application for CosmicAppList {
+@@ -1992,10 +2158,11 @@ impl cosmic::Application for CosmicAppList {
                  )
                  .drag_id(DND_FAVORITES),
                  column(active).spacing(app_icon.icon_spacing).into(),
@@ -411,7 +568,7 @@ index 08bda82..4d4273a 100755
              )
          };
  
-@@ -2039,6 +2198,10 @@ impl cosmic::Application for CosmicAppList {
+@@ -2039,6 +2206,10 @@ impl cosmic::Application for CosmicAppList {
          if self.active_list.is_empty() && self.pinned_list.is_empty() {
              let suggested_size = self.core.applet.suggested_size(false);
              content = content.width(suggested_size.0).height(suggested_size.1);
@@ -422,7 +579,7 @@ index 08bda82..4d4273a 100755
          }
  
          let mut limits = Limits::NONE.min_width(1.).min_height(1.);
-@@ -2317,6 +2480,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -2317,6 +2488,7 @@ impl cosmic::Application for CosmicAppList {
                                  dot_radius,
                                  id,
                                  Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -430,7 +587,7 @@ index 08bda82..4d4273a 100755
                              ),
                              dock_item
                                  .desktop_info
-@@ -2425,6 +2589,7 @@ impl cosmic::Application for CosmicAppList {
+@@ -2425,6 +2597,7 @@ impl cosmic::Application for CosmicAppList {
                                  dot_radius,
                                  id,
                                  Some(&|info| self.is_on_current_monitor_and_workspace(info)),
@@ -438,14 +595,22 @@ index 08bda82..4d4273a 100755
                              ),
                              dock_item
                                  .desktop_info
-@@ -2504,6 +2669,28 @@ impl cosmic::Application for CosmicAppList {
+@@ -2504,6 +2677,36 @@ impl cosmic::Application for CosmicAppList {
                  }
                  Message::ConfigUpdated(u.config)
              }),
 +            // Isotope: dock icon magnification
 +            self.core
 +                .watch_config::<EffectsConfig>(magnify::EFFECTS_ID)
-+                .map(|u| Message::MagnifyConfig(u.config)),
++                .map(|u| {
++                    for why in u.errors {
++                        tracing::error!(
++                            why = why.to_string(),
++                            "Error watching the effects config"
++                        );
++                    }
++                    Message::MagnifyConfig(u.config)
++                }),
 +            if self.magnifier.enabled() {
 +                listen_with(|e, _, id| match e {
 +                    cosmic::iced::core::Event::Mouse(
@@ -481,10 +646,10 @@ index 51079cc..7ce78fd 100644
  
 diff --git a/cosmic-app-list/src/magnify.rs b/cosmic-app-list/src/magnify.rs
 new file mode 100644
-index 0000000..b10517e
+index 0000000..61fc7b1
 --- /dev/null
 +++ b/cosmic-app-list/src/magnify.rs
-@@ -0,0 +1,480 @@
+@@ -0,0 +1,502 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Isotope: dock icon magnification.
@@ -585,6 +750,18 @@ index 0000000..b10517e
 +    } else {
 +        0.0
 +    }
++}
++
++/// The far end of the icons drawn in the main window: the largest `end` of
++/// the items whose key is in `main`. The tracker also has the rectangles of
++/// the items drawn in the overflow popups, in the popups' coordinates; they
++/// are left out.
++pub fn main_end<K: PartialEq>(items: impl IntoIterator<Item = (K, f32)>, main: &[K]) -> f32 {
++    items
++        .into_iter()
++        .filter(|(k, _)| main.contains(k))
++        .map(|(_, end)| end)
++        .fold(0.0, f32::max)
 +}
 +
 +/// The magnification state of the icons, keyed by `K`.
@@ -838,6 +1015,16 @@ index 0000000..b10517e
 +        let mut m = Magnifier::default();
 +        m.set_config(true, size);
 +        m
++    }
++
++    #[test]
++    fn popup_items_do_not_set_the_end() {
++        // items 0..2 in the dock, 3 and 4 in an overflow popup, whose
++        // rectangles are in the popup's own coordinates (here far out)
++        let rects = [(0, 76.0), (1, 152.0), (2, 228.0), (3, 900.0), (4, 76.0)];
++        assert_eq!(main_end(rects, &[0, 1, 2]), 228.0);
++        assert_eq!(main_end(rects, &[]), 0.0);
++        assert_eq!(main_end(rects, &[0, 1, 2, 3, 4]), 900.0);
 +    }
 +
 +    #[test]

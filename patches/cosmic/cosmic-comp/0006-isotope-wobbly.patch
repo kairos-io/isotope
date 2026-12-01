@@ -1,7 +1,7 @@
-From ddafdd787a99f18cf03a26ff4c24aa7ca0ac34d8 Mon Sep 17 00:00:00 2001
+From 00b684118c015a75b28c11b44a291015e58cea18 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Tue, 1 Dec 2026 00:31:29 +0000
-Subject: [PATCH] Isotope: wobbly windows while moving
+Subject: [PATCH 6/6] Isotope: wobbly windows while moving
 
 What: with wobbly on (and the effects on), a window moved by the pointer
 (or by touch or a tablet tool: the same move grab) bends like jelly and
@@ -69,20 +69,20 @@ Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
  src/backend/render/effects/close.rs    |   2 +
  src/backend/render/effects/element.rs  |  18 +-
  src/backend/render/effects/genie.rs    |   1 +
- src/backend/render/effects/mod.rs      | 566 ++++++++++++++++++++-
+ src/backend/render/effects/mod.rs      | 611 +++++++++++++++++++++-
  src/backend/render/effects/open.rs     |   1 +
- src/backend/render/effects/wobbly.rs   | 677 +++++++++++++++++++++++++
+ src/backend/render/effects/wobbly.rs   | 685 +++++++++++++++++++++++++
  src/backend/render/shaders/effect.frag |  65 ++-
  src/shell/grabs/moving.rs              |  22 +-
  src/shell/mod.rs                       |  69 ++-
- 9 files changed, 1410 insertions(+), 11 deletions(-)
+ 9 files changed, 1463 insertions(+), 11 deletions(-)
  create mode 100644 src/backend/render/effects/wobbly.rs
 
 diff --git a/src/backend/render/effects/close.rs b/src/backend/render/effects/close.rs
-index 32c3c72..9050c72 100644
+index 7a8a58d..86095f9 100644
 --- a/src/backend/render/effects/close.rs
 +++ b/src/backend/render/effects/close.rs
-@@ -188,6 +188,7 @@ impl WindowEffect for Close {
+@@ -240,6 +240,7 @@ impl WindowEffect for Close {
                  from: EffectUniforms::rect(geo),
                  to: EffectUniforms::rect(geo),
                  extra,
@@ -90,7 +90,7 @@ index 32c3c72..9050c72 100644
              };
          }
          let (to, alpha) = self.rect_and_alpha(p, geo);
-@@ -198,6 +199,7 @@ impl WindowEffect for Close {
+@@ -250,6 +251,7 @@ impl WindowEffect for Close {
              from: EffectUniforms::rect(geo),
              to: EffectUniforms::rect(to),
              extra,
@@ -99,10 +99,10 @@ index 32c3c72..9050c72 100644
      }
  
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
-index 99973a6..18e6945 100644
+index f59d00a..29f3d9d 100644
 --- a/src/backend/render/effects/element.rs
 +++ b/src/backend/render/effects/element.rs
-@@ -56,7 +56,7 @@ pub struct EffectShader(pub GlesTexProgram);
+@@ -76,7 +76,7 @@ fn max_texture_size(renderer: &GlesRenderer) -> i32 {
  
  /// The uniforms `effect.frag` declares besides smithay's own, in the order
  /// [`shader_uniforms`] gives their values.
@@ -111,7 +111,7 @@ index 99973a6..18e6945 100644
      [
          UniformName::new("tex_geo", UniformType::_4f),
          UniformName::new("dst_geo", UniformType::_4f),
-@@ -68,6 +68,10 @@ pub fn shader_uniform_names() -> [UniformName<'static>; 10] {
+@@ -88,6 +88,10 @@ pub fn shader_uniform_names() -> [UniformName<'static>; 10] {
          UniformName::new("extra1", UniformType::_4f),
          UniformName::new("extra2", UniformType::_4f),
          UniformName::new("extra3", UniformType::_4f),
@@ -122,7 +122,7 @@ index 99973a6..18e6945 100644
      ]
  }
  
-@@ -86,6 +90,14 @@ pub fn shader_uniforms(
+@@ -106,6 +110,14 @@ pub fn shader_uniforms(
              u.extra[i * 4 + 3],
          ]
      };
@@ -137,7 +137,7 @@ index 99973a6..18e6945 100644
      vec![
          Uniform::new("tex_geo", tex_geo),
          Uniform::new("dst_geo", dst_geo),
-@@ -97,6 +109,10 @@ pub fn shader_uniforms(
+@@ -117,6 +129,10 @@ pub fn shader_uniforms(
          Uniform::new("extra1", extra(1)),
          Uniform::new("extra2", extra(2)),
          Uniform::new("extra3", extra(3)),
@@ -161,7 +161,7 @@ index 0c6bc4d..0350dd8 100644
      }
  
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
-index 0119688..825773f 100644
+index feec325..794af31 100644
 --- a/src/backend/render/effects/mod.rs
 +++ b/src/backend/render/effects/mod.rs
 @@ -34,6 +34,7 @@ pub mod close;
@@ -237,17 +237,17 @@ index 0119688..825773f 100644
      /// A rectangle as the shader takes it.
      pub fn rect(r: Rectangle<f64, Physical>) -> [f32; 4] {
          [
-@@ -262,6 +290,9 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
-         self.config = config.clone();
+@@ -267,6 +295,9 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+         let before = self.len();
          if !config.enabled {
              self.finish_all();
 +        } else if !config.wobbly {
 +            // Wobbly turned off: a wobbling window is drawn as usual now.
 +            self.by_window.retain(|_, running| !running.effect.follows_grab());
          }
+         self.len() != before
      }
- 
-@@ -276,6 +307,45 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+@@ -282,6 +313,45 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
          );
      }
  
@@ -293,7 +293,7 @@ index 0119688..825773f 100644
      /// The windows whose effect waits for the app's icon rectangle.
      pub fn waiting_for_icon(&self) -> Vec<K>
      where
-@@ -470,12 +540,26 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+@@ -478,12 +548,26 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
              .filter(|effect| !effect.done(now))
      }
  
@@ -323,7 +323,7 @@ index 0119688..825773f 100644
      }
  
      /// Ticks the running effects and drops the done ones and those of
-@@ -874,6 +958,7 @@ mod tests {
+@@ -889,6 +973,7 @@ mod tests {
                  from: rect(geo),
                  to: rect(geo),
                  extra: [0.0; 16],
@@ -331,7 +331,7 @@ index 0119688..825773f 100644
              }
          }
          fn bounds(&self, _p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
-@@ -934,6 +1019,7 @@ mod tests {
+@@ -960,6 +1045,7 @@ mod tests {
              from: [1.0, 2.0, 3.0, 4.0],
              to: [5.0, 6.0, 7.0, 8.0],
              extra: std::array::from_fn(|i| i as f32),
@@ -339,7 +339,7 @@ index 0119688..825773f 100644
          };
          let names: Vec<_> = element::shader_uniforms(&u, [0.0; 4], [0.0; 4])
              .iter()
-@@ -1560,4 +1646,478 @@ mod tests {
+@@ -1655,4 +1741,523 @@ mod tests {
          // A clock read before the entry was used is not stale.
          assert!(cached_image_fresh(true, t0 + Duration::from_millis(5), t0));
      }
@@ -662,6 +662,48 @@ index 0119688..825773f 100644
 +        assert!(idle.animating(t0));
 +    }
 +
++    /// Sparse pointer motion with a busy main loop: a motion event every
++    /// 13 ms (10 px right, 7 px down), and a tick every 0.03 to 3 ms in
++    /// between, each shorter than one integration step (as in a nested
++    /// session under software GL). The window must bend during the drag,
++    /// as it does with one tick per 60 Hz frame, not stay rigid and kick
++    /// after it stops.
++    #[test]
++    fn sparse_motion_with_busy_ticks_bends() {
++        let t0 = Instant::now();
++        let at = |i: u32| grab_at(100.0 + 10.0 * f64::from(i), 200.0 + 7.0 * f64::from(i), (5.0, 5.0));
++        // event i at 13 ms * i, for 25 events; then held still.
++        let path = move |t: f64| Some(at(((t / 0.013).floor() as u32).min(25)));
++        let max_disp = |w: &Wobbly| (0..NODES).map(|n| len(w.displacement(n))).fold(0.0, f32::max);
++        // Ticks alternating 0.03 ms and 2.6 ms apart, as logged.
++        let mut busy_times = Vec::new();
++        let mut t = 0.0;
++        while t < 0.5 {
++            busy_times.push(t);
++            t += if busy_times.len() % 2 == 0 { 0.000_03 } else { 0.002_6 };
++        }
++        let mut busy = Wobbly::new(0.5, at(0));
++        let mut last = None;
++        let during: Vec<f64> = busy_times.iter().copied().filter(|t| *t < 0.2).collect();
++        drive(&mut busy, &mut last, t0, during.into_iter(), &path);
++        assert!(max_disp(&busy) > 30.0, "rigid during a sparse drag: {}", max_disp(&busy));
++        assert!(busy.animating(t0), "it needs frames while it bends");
++        let mut frames = Wobbly::new(0.5, at(0));
++        drive(&mut frames, &mut None, t0, ticks(0, 12, 60.0), &path);
++        let (a, b) = (busy.displacement(15), frames.displacement(15));
++        assert!(len([a[0] - b[0], a[1] - b[1]]) < 0.25 * len(b), "{a:?} busy, {b:?} at 60 Hz");
++        // A tick right after a motion event, shorter than a step, keeps the
++        // motion: no tick may report rest while the move is not integrated.
++        let mut w = Wobbly::new(0.5, at(0));
++        let mut last = None;
++        drive(&mut w, &mut last, t0, [0.0, 0.0005, 0.0006].into_iter(), &|t| {
++            Some(at(if t > 0.0 { 3 } else { 0 }))
++        });
++        assert!(w.animating(t0), "a move waiting to be integrated is not rest");
++        drive(&mut w, &mut last, t0, [0.0026, 0.0052].into_iter(), &|_| Some(at(3)));
++        assert!(len(w.displacement(15)) > 10.0, "the move was lost: {:?}", w.displacement(15));
++    }
++
 +    #[test]
 +    fn small_window_never_folds() {
 +        let t0 = Instant::now();
@@ -775,7 +817,10 @@ index 0119688..825773f 100644
 +        let (a, b) = (Key::new(1), Key::new(2));
 +        effects.start(a.clone(), Box::new(Wobbly::new(0.5, drag(0.0).unwrap())));
 +        effects.start(b.clone(), Box::new(open(OpenEffect::Fade, t0, None)));
-+        effects.apply_config(&EffectsConfig { wobbly: false, ..on.clone() });
++        assert!(
++            effects.apply_config(&EffectsConfig { wobbly: false, ..on.clone() }),
++            "a bent window went: a frame is due"
++        );
 +        assert!(effects.running(&a, t0).is_none(), "wobbly off: drawn as usual now");
 +        assert!(effects.running(&b, t0).is_some(), "other effects stay");
 +
@@ -819,10 +864,10 @@ index 0119688..825773f 100644
 +    }
  }
 diff --git a/src/backend/render/effects/open.rs b/src/backend/render/effects/open.rs
-index 7a938f2..b95191c 100644
+index 144053f..a34275d 100644
 --- a/src/backend/render/effects/open.rs
 +++ b/src/backend/render/effects/open.rs
-@@ -175,6 +175,7 @@ impl WindowEffect for Open {
+@@ -178,6 +178,7 @@ impl WindowEffect for Open {
              from: EffectUniforms::rect(geo),
              to: EffectUniforms::rect(to),
              extra,
@@ -832,10 +877,10 @@ index 7a938f2..b95191c 100644
  
 diff --git a/src/backend/render/effects/wobbly.rs b/src/backend/render/effects/wobbly.rs
 new file mode 100644
-index 0000000..749ed73
+index 0000000..704bff4
 --- /dev/null
 +++ b/src/backend/render/effects/wobbly.rs
-@@ -0,0 +1,677 @@
+@@ -0,0 +1,685 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Wobbly windows: while a window is moved by the pointer it bends like
@@ -1009,7 +1054,8 @@ index 0000000..749ed73
 +    pending: f64,
 +    /// Whether a grab held the window at the last tick.
 +    held: bool,
-+    /// Whether every node was at rest at the last tick.
++    /// Whether every node was at rest at the last tick, with every move
++    /// of the window integrated.
 +    rest: bool,
 +    done: bool,
 +}
@@ -1497,8 +1543,15 @@ index 0000000..749ed73
 +        self.anchor = target;
 +
 +        let still = (target.x - from.x).abs() < 1e-9 && (target.y - from.y).abs() < 1e-9;
-+        self.rest = still && self.settled();
-+        if released && self.settled() {
++        // A move shorter than one step is not integrated yet (`sim_anchor`
++        // trails the window): that is no rest. Taken for rest, the next
++        // tick would drop it as a wake, and with a busy main loop (many
++        // ticks shorter than a step between sparse motion events) the
++        // window would stay rigid until one longer tick ran it all at once.
++        let caught_up = (self.sim_anchor.x - target.x).abs() < 1e-9
++            && (self.sim_anchor.y - target.y).abs() < 1e-9;
++        self.rest = still && caught_up && self.settled();
++        if released && caught_up && self.settled() {
 +            self.disp = [[0.0; 2]; NODES];
 +            self.vel = [[0.0; 2]; NODES];
 +            self.done = true;
@@ -1514,7 +1567,7 @@ index 0000000..749ed73
 +    }
 +}
 diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
-index 4b92f0e..14dda3e 100644
+index 4a7dfcf..e8fcf79 100644
 --- a/src/backend/render/shaders/effect.frag
 +++ b/src/backend/render/shaders/effect.frag
 @@ -40,6 +40,10 @@ uniform vec4 extra0;
@@ -1528,8 +1581,8 @@ index 4b92f0e..14dda3e 100644
  
  // The window image at point p (output pixels); transparent outside it.
  vec4 window_at(vec2 p) {
-@@ -147,6 +151,64 @@ vec4 burn(vec2 p) {
-     return win;
+@@ -167,6 +171,64 @@ vec4 burn(vec2 p) {
+     return burn_shade(win, d, extra0.y, max(extra0.z, 1e-6));
  }
  
 +// Wobbly: the window image is a cubic Bezier patch whose 4x4 control
@@ -1593,7 +1646,7 @@ index 4b92f0e..14dda3e 100644
  void main() {
      // This pixel, in the same space as the rectangles. v_coords spans the
      // element (dst_geo) whatever the output scale, zoom or crop.
-@@ -160,8 +222,7 @@ void main() {
+@@ -180,8 +242,7 @@ void main() {
      } else if (kind < 2.5) {
          color = burn(p);
      } else {
@@ -1644,7 +1697,7 @@ index 27add0c..457db83 100644
  
  struct NotSend<T>(pub T);
 diff --git a/src/shell/mod.rs b/src/shell/mod.rs
-index f21e10d..fe2eff1 100644
+index c5387cf..fd2d1ca 100644
 --- a/src/shell/mod.rs
 +++ b/src/shell/mod.rs
 @@ -84,6 +84,7 @@ use crate::{
@@ -1729,7 +1782,7 @@ index f21e10d..fe2eff1 100644
      }
  
      /// Isotope: what the close effect needs to capture the window of
-@@ -4423,6 +4468,7 @@ impl Shell {
+@@ -4425,6 +4470,7 @@ impl Shell {
  
          mapped.set_activate(true);
          mapped.configure();
@@ -1737,7 +1790,7 @@ index f21e10d..fe2eff1 100644
  
          let grab = MoveGrab::new(
              start_data,
-@@ -4437,6 +4483,21 @@ impl Shell {
+@@ -4439,6 +4485,21 @@ impl Shell {
              evlh.clone(),
          );
  

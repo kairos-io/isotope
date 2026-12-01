@@ -1,7 +1,7 @@
-From 60352d6868fa255d602d608d579054a6688de3fe Mon Sep 17 00:00:00 2001
+From c31a050258fd1bb38ad06d6fa7fd15b12a2e07c3 Mon Sep 17 00:00:00 2001
 From: Ettore Di Giacinto <mudler@kairos.io>
 Date: Mon, 30 Nov 2026 22:23:01 +0000
-Subject: [PATCH] Isotope: window effects, and an open effect
+Subject: [PATCH 2/6] Isotope: window effects, and an open effect
 
 What: adds src/backend/render/effects, a framework for window effects,
 and the first effect on it, the open effect.
@@ -54,14 +54,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
 ---
  src/backend/kms/surface/mod.rs              |  31 +-
- src/backend/render/effects/element.rs       | 393 ++++++++++
- src/backend/render/effects/mod.rs           | 789 ++++++++++++++++++++
+ src/backend/render/effects/element.rs       | 424 ++++++++++
+ src/backend/render/effects/mod.rs           | 813 ++++++++++++++++++++
  src/backend/render/effects/open.rs          | 205 +++++
  src/backend/render/mod.rs                   |  29 +-
- src/backend/render/shaders/effect.frag      |  85 +++
+ src/backend/render/shaders/effect.frag      |  85 ++
  src/backend/winit.rs                        |   8 +-
  src/backend/x11.rs                          |   8 +-
- src/config/mod.rs                           |   7 +
+ src/config/mod.rs                           |  15 +
  src/lib.rs                                  |  16 +
  src/shell/element/mod.rs                    |  38 +-
  src/shell/grabs/moving.rs                   |  39 +-
@@ -70,7 +70,7 @@ Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
  src/shell/mod.rs                            | 103 ++-
  src/shell/workspace.rs                      |   5 +-
  src/wayland/handlers/toplevel_management.rs |  31 +-
- 17 files changed, 1820 insertions(+), 37 deletions(-)
+ 17 files changed, 1883 insertions(+), 37 deletions(-)
  create mode 100644 src/backend/render/effects/element.rs
  create mode 100644 src/backend/render/effects/mod.rs
  create mode 100644 src/backend/render/effects/open.rs
@@ -154,10 +154,10 @@ index cbc8938..06cc22b 100644
                  let feedback = if !frame_result.is_empty && self.mirroring.is_none() {
 diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
 new file mode 100644
-index 0000000..1cddd0a
+index 0000000..b74f3f2
 --- /dev/null
 +++ b/src/backend/render/effects/element.rs
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,424 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! The drawing side of the window effects: a window's elements go to an
@@ -184,7 +184,7 @@ index 0000000..1cddd0a
 +            },
 +            gles::{
 +                GlesError, GlesFrame, GlesRenderer, GlesTexProgram, GlesTexture, Uniform,
-+                UniformName, UniformType,
++                UniformName, UniformType, ffi,
 +            },
 +            glow::{GlowFrame, GlowRenderer},
 +            utils::CommitCounter,
@@ -206,6 +206,26 @@ index 0000000..1cddd0a
 +
 +/// The compiled `effect.frag`, in the EGL context's user data.
 +pub struct EffectShader(pub GlesTexProgram);
++
++/// The GL context's `GL_MAX_TEXTURE_SIZE`, in the EGL context's user data
++/// next to [`EffectShader`]; 0 when it could not be read.
++struct MaxTextureSize(i32);
++
++/// Whether a window image of `size` fits in one texture of a context whose
++/// largest side is `max` (0: unknown, try). One that does not is drawn
++/// without its effect: creating its texture would fail at every frame.
++pub fn fits_texture(size: (i32, i32), max: i32) -> bool {
++    max <= 0 || (size.0 <= max && size.1 <= max)
++}
++
++/// The largest texture side of `renderer`'s context, 0 when unknown.
++fn max_texture_size(renderer: &GlesRenderer) -> i32 {
++    renderer
++        .egl_context()
++        .user_data()
++        .get::<MaxTextureSize>()
++        .map_or(0, |m| m.0)
++}
 +
 +/// The uniforms `effect.frag` declares besides smithay's own, in the order
 +/// [`shader_uniforms`] gives their values.
@@ -266,10 +286,17 @@ index 0000000..1cddd0a
 +    }
 +    match renderer.compile_custom_texture_shader(EFFECT_SHADER, &shader_uniform_names()) {
 +        Ok(program) => {
-+            renderer
-+                .egl_context()
-+                .user_data()
-+                .insert_if_missing(|| EffectShader(program));
++            let max = renderer
++                .with_context(|gl| {
++                    let mut max = 0;
++                    // SAFETY: one integer written to a live local.
++                    unsafe { gl.GetIntegerv(ffi::MAX_TEXTURE_SIZE, &mut max) };
++                    max
++                })
++                .unwrap_or(0);
++            let user_data = renderer.egl_context().user_data();
++            user_data.insert_if_missing(|| MaxTextureSize(max));
++            user_data.insert_if_missing(|| EffectShader(program));
 +        }
 +        Err(err) => warn!(?err, "failed to compile the window effect shader, effects are off"),
 +    }
@@ -411,6 +438,10 @@ index 0000000..1cddd0a
 +    else {
 +        return Ok(None);
 +    };
++    let max = max_texture_size(Borrow::<GlesRenderer>::borrow(renderer.glow_renderer()));
++    if !fits_texture((geo.size.w, geo.size.h), max) {
++        return Ok(None);
++    }
 +    let buffer_size = geo.size.to_logical(1).to_buffer(1, Transform::Normal);
 +
 +    // The shader and the cached image, if any.
@@ -553,10 +584,10 @@ index 0000000..1cddd0a
 +}
 diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
 new file mode 100644
-index 0000000..f37f55e
+index 0000000..a9cd95c
 --- /dev/null
 +++ b/src/backend/render/effects/mod.rs
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,813 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Isotope's window effects.
@@ -770,11 +801,17 @@ index 0000000..f37f55e
 +
 +    /// Takes new settings. Turning the effects off ends every running
 +    /// effect at once: windows are drawn as usual from the next frame.
-+    pub fn apply_config(&mut self, config: &EffectsConfig) {
++    /// Returns whether it ended any: the outputs then need a frame, or the
++    /// last effect frame (a closing image, a half-open window) stays on
++    /// screen until something else damages it.
++    #[must_use]
++    pub fn apply_config(&mut self, config: &EffectsConfig) -> bool {
 +        self.config = config.clone();
++        let before = self.len();
 +        if !config.enabled {
 +            self.finish_all();
 +        }
++        self.len() != before
 +    }
 +
 +    /// Starts `effect` on the window `key`, replacing the one it ran.
@@ -1109,8 +1146,15 @@ index 0000000..f37f55e
 +        }
 +        let mid = t0 + Duration::from_millis(100);
 +        assert!(effects.active(mid));
-+        effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() });
++        assert!(
++            effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() }),
++            "it ended effects: the outputs need a frame"
++        );
 +        assert!(!effects.config().enabled);
++        assert!(
++            !effects.apply_config(&EffectsConfig { enabled: false, ..Default::default() }),
++            "nothing left to end"
++        );
 +        effects.retain_running(mid);
 +        assert!(effects.is_empty());
 +        assert!(!effects.active(mid));
@@ -1118,7 +1162,7 @@ index 0000000..f37f55e
 +        // Other changes keep what runs.
 +        let mut effects = Effects::<Key>::new(EffectsConfig::default());
 +        effects.start(Key::new(1), Box::new(open(OpenEffect::Fade, t0, None)));
-+        effects.apply_config(&EffectsConfig { speed: 0.6, ..Default::default() });
++        assert!(!effects.apply_config(&EffectsConfig { speed: 0.6, ..Default::default() }));
 +        assert!(effects.running(&Key::new(1), mid).is_some());
 +    }
 +
@@ -1318,6 +1362,17 @@ index 0000000..f37f55e
 +    fn only_the_source_surface_drains_effect_states() {
 +        assert!(element::drains_effect_states(false));
 +        assert!(!element::drains_effect_states(true), "a mirror leaves them to the source");
++    }
++
++    /// A window image larger than the GL context's largest texture is
++    /// drawn without its effect, not failed (and logged) at every frame.
++    #[test]
++    fn oversized_image_skips_the_effect() {
++        assert!(element::fits_texture((8192, 4096), 8192));
++        assert!(!element::fits_texture((8193, 600), 8192));
++        assert!(!element::fits_texture((800, 16385), 16384));
++        // Unknown limit: try.
++        assert!(element::fits_texture((20000, 20000), 0));
 +    }
 +
 +    #[test]
@@ -1813,20 +1868,28 @@ index ed92e84..253667e 100644
                      .submit()
                      .with_context(|| "Failed to submit buffer for display")?;
 diff --git a/src/config/mod.rs b/src/config/mod.rs
-index ab5358c..3317592 100644
+index ab5358c..af7a3d9 100644
 --- a/src/config/mod.rs
 +++ b/src/config/mod.rs
-@@ -351,6 +351,13 @@ impl Config {
+@@ -351,6 +351,21 @@ impl Config {
                          if let Err(err) =
                              loop_handle.insert_source(source, |(config, _keys), (), state| {
                                  state.common.config.effects = EffectsConfig::load(&config);
-+                                // Turning the effects off ends the running ones.
-+                                state
++                                // Turning the effects off ends the running ones;
++                                // a frame then draws the windows without them.
++                                let ended = state
 +                                    .common
 +                                    .shell
 +                                    .write()
 +                                    .effects
 +                                    .apply_config(&state.common.config.effects);
++                                if ended {
++                                    let outputs =
++                                        state.common.shell.read().outputs().cloned().collect::<Vec<_>>();
++                                    for output in outputs {
++                                        state.backend.schedule_render(&output);
++                                    }
++                                }
                              })
                          {
                              warn!(?err, "Failed to watch {} config", effects::EFFECTS_CONFIG);
