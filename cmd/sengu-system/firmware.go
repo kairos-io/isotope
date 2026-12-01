@@ -328,7 +328,9 @@ func (p *updatesPage) runFirmware(up fwupd.Update) {
 			return
 		}
 		for _, d := range devs {
-			if d.ID == up.Device.ID && d.NeedsReboot() {
+			// The device fwupd just wrote: staged (its update state), or one
+			// whose updates take effect at the next restart.
+			if d.ID == up.Device.ID && (d.NeedsReboot() || d.RebootsToUpdate()) {
 				p.askFirmwareRestart(up.Device.Name)
 			}
 		}

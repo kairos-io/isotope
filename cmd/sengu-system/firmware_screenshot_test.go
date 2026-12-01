@@ -66,7 +66,7 @@ var firmwareShots = []struct {
 	{"firmware-not-admin", false, nil, nil},
 	{"firmware-installing", true, nil, func(in *firmwareInput) { in.Working, in.Line = "ssd", "Writing… 37%" }},
 	{"firmware-restart", true, func(f *fakeFirmware) {
-		f.devices[1].Flags |= fwupd.FlagNeedsReboot
+		f.devices[1].UpdateState = fwupd.StateNeedsReboot
 		f.updates = f.updates[1:]
 	}, nil},
 	{"firmware-missing", true, func(f *fakeFirmware) {

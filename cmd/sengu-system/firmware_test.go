@@ -57,7 +57,7 @@ func (f *fakeFirmware) Install(_ context.Context, up fwupd.Update, progress func
 	for i := range f.devices {
 		if f.devices[i].ID == up.Device.ID {
 			if f.reboot {
-				f.devices[i].Flags |= fwupd.FlagNeedsReboot
+				f.devices[i].UpdateState = fwupd.StateNeedsReboot
 			} else {
 				f.devices[i].Version = up.Release.Version
 			}
@@ -103,9 +103,15 @@ func TestFirmwareViewStates(t *testing.T) {
 	ups := fwFake().updates
 	devs := []fwupd.Device{fwSSD, fwBIOS, fwDock, fwCPU}
 	staged := fwBIOS
-	staged.Flags |= fwupd.FlagNeedsReboot
+	staged.UpdateState = fwupd.StateNeedsReboot
 	failed := fwDock
 	failed.UpdateState, failed.UpdateError = fwupd.StateFailed, "the device went away"
+	// fwupd sets the needs-reboot flag on the system firmware, disks and the
+	// TPM whether or not anything is staged; after a restart that applied an
+	// update their state is success. Nothing to restart for.
+	applied := fwBIOS
+	applied.Flags |= fwupd.FlagNeedsReboot
+	applied.UpdateState = fwupd.StateSuccess
 	for _, c := range []struct {
 		name    string
 		in      firmwareInput
@@ -124,6 +130,7 @@ func TestFirmwareViewStates(t *testing.T) {
 		{"not an admin", firmwareInput{Loaded: true, Devices: devs, Updates: ups}, 3, []string{"is available"}, "Only an administrator", false, 0},
 		{"one running", firmwareInput{Admin: true, Loaded: true, Devices: devs, Updates: ups, Working: "ssd", Line: "Writing… 10%"}, 3, []string{"Writing… 10%"}, "", false, 0},
 		{"staged", firmwareInput{Admin: true, Loaded: true, Devices: []fwupd.Device{staged}, Updates: ups[:1]}, 1, []string{"restart to finish it"}, "", true, 0},
+		{"needs-reboot flag, nothing staged", firmwareInput{Admin: true, Loaded: true, Devices: []fwupd.Device{applied}}, 1, []string{"LENOVO · Version 0.1.42, up to date."}, "", false, 0},
 		{"failed before", firmwareInput{Admin: true, Loaded: true, Devices: []fwupd.Device{failed}}, 1, []string{"The last update failed: the device went away"}, "", false, 0},
 	} {
 		v := firmwareViewOf(c.in)
@@ -270,7 +277,7 @@ func TestFirmwareConfirmWarnsAboutSecureBootForTheSystemFirmware(t *testing.T) {
 // the daemon.
 func TestRestartWaitsForAFirmwareWrite(t *testing.T) {
 	f := fwFake()
-	f.devices[1].Flags |= fwupd.FlagNeedsReboot
+	f.devices[1].UpdateState = fwupd.StateNeedsReboot
 	u, p, d := firmwareUI(t, true, f)
 	u.setStatus(Status{State: StateRebootPending, Pending: pendingInstalled, Installed: "v1.0.0", Staged: "v1.1.0"})
 	u.mu.Lock()
