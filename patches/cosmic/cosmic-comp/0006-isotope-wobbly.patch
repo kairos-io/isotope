@@ -1,0 +1,1353 @@
+From 5b3ccfbe4b8eaea36a5d6e77768db9e38ad69545 Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Tue, 1 Dec 2026 00:31:29 +0000
+Subject: [PATCH] Isotope: wobbly windows while moving
+
+What: with wobbly on (and the effects on), a window moved by the pointer
+(or by touch or a tablet tool: the same move grab) bends like jelly and
+settles when it is let go. It is a window effect (KIND_WOBBLY); the
+window's real position and its hit testing stay the move grab's, as
+upstream: the wobble is drawing only.
+
+- effects/wobbly.rs: a 4x4 grid of nodes over the window image. The node
+  nearest the grab point is pinned where the window really is; every
+  other node is a spring (unit mass) toward its rest position, which
+  moves with the window, with the spring constant k * 3 / d at grid
+  distance d from the pinned node (far nodes lag more) and the damping
+  16/s of the node's own motion. Every node is underdamped, so a swing
+  shrinks by exp(-8 t) whatever the stiffness. k is 100 at stiffness 0.0
+  (very soft), 400 at 0.5 and toward 16000 at 0.99, log-linear in two
+  parts; 1.0 is rigid (no bend at all). Semi-implicit Euler at a fixed
+  1/240 s step, the window's position interpolated between ticks, so the
+  motion does not depend on the frame rate; a skipped tick is caught up.
+- Drawing: the window image is a cubic Bezier patch whose control points
+  are the nodes (at rest, evenly spread: the identity). The quad is the
+  nodes' bounding box and 8 px. effect.frag's new wobbly branch inverts
+  the patch per pixel with Newton's method (at most 8 steps, stopping
+  within 0.01 px; a pixel no point of the image reaches within half a px
+  is transparent). wobbly_source is the same code in Rust, tested.
+- The live window is drawn each frame (no frozen image), so the client
+  keeps getting frame callbacks (the effect framework's EffectStates).
+- EffectUniforms gets a second array of 16 floats, `more` (GLSL
+  more0..more3): the 16 nodes take 32 floats. Every other effect leaves
+  it zero; their uniforms and drawing do not change.
+- Shell::move_request starts the wobble once the window is a floating
+  window being dragged (a maximized one was unmaximized first; a
+  fullscreen one was unfullscreened). A new grab while the window settles
+  goes on from where the grid is, with no jump. Shell::update_effects
+  hands each wobbling window, every main-loop iteration, where its move
+  grab holds it (MoveGrabState::grab_position), or the release. After
+  the release the layouts draw the window settling; once every node is
+  within 0.25 logical px of rest and slower than 5 px/s, the effect ends.
+  A wobbling window that is maximized (a drop on the maximize zone),
+  fullscreen, minimized, dropped into a stack or unmapped ends at once;
+  so does every wobble when wobbly or the effects are turned off.
+- Shell::effects_active_on counts a wobbling window being moved on each
+  output it overlaps, so the springs keep drawing while the pointer is
+  still.
+- Keyboard moves do not use the move grab and do not wobble.
+
+Why: Isotope's effects list wobbly windows while moving, a classic
+desktop effect that COSMIC has no setting for.
+
+Made against cosmic-comp epoch-1.11.0.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ src/backend/render/effects/close.rs    |   2 +
+ src/backend/render/effects/element.rs  |  18 +-
+ src/backend/render/effects/genie.rs    |   1 +
+ src/backend/render/effects/mod.rs      | 380 +++++++++++++++++++
+ src/backend/render/effects/open.rs     |   1 +
+ src/backend/render/effects/wobbly.rs   | 489 +++++++++++++++++++++++++
+ src/backend/render/shaders/effect.frag |  65 +++-
+ src/shell/grabs/moving.rs              |  22 +-
+ src/shell/mod.rs                       |  63 +++-
+ 9 files changed, 1034 insertions(+), 7 deletions(-)
+ create mode 100644 src/backend/render/effects/wobbly.rs
+
+diff --git a/src/backend/render/effects/close.rs b/src/backend/render/effects/close.rs
+index 32c3c72..9050c72 100644
+--- a/src/backend/render/effects/close.rs
++++ b/src/backend/render/effects/close.rs
+@@ -188,6 +188,7 @@ impl WindowEffect for Close {
+                 from: EffectUniforms::rect(geo),
+                 to: EffectUniforms::rect(geo),
+                 extra,
++                more: EffectUniforms::NO_MORE,
+             };
+         }
+         let (to, alpha) = self.rect_and_alpha(p, geo);
+@@ -198,6 +199,7 @@ impl WindowEffect for Close {
+             from: EffectUniforms::rect(geo),
+             to: EffectUniforms::rect(to),
+             extra,
++            more: EffectUniforms::NO_MORE,
+         }
+     }
+ 
+diff --git a/src/backend/render/effects/element.rs b/src/backend/render/effects/element.rs
+index 99973a6..18e6945 100644
+--- a/src/backend/render/effects/element.rs
++++ b/src/backend/render/effects/element.rs
+@@ -56,7 +56,7 @@ pub struct EffectShader(pub GlesTexProgram);
+ 
+ /// The uniforms `effect.frag` declares besides smithay's own, in the order
+ /// [`shader_uniforms`] gives their values.
+-pub fn shader_uniform_names() -> [UniformName<'static>; 10] {
++pub fn shader_uniform_names() -> [UniformName<'static>; 14] {
+     [
+         UniformName::new("tex_geo", UniformType::_4f),
+         UniformName::new("dst_geo", UniformType::_4f),
+@@ -68,6 +68,10 @@ pub fn shader_uniform_names() -> [UniformName<'static>; 10] {
+         UniformName::new("extra1", UniformType::_4f),
+         UniformName::new("extra2", UniformType::_4f),
+         UniformName::new("extra3", UniformType::_4f),
++        UniformName::new("more0", UniformType::_4f),
++        UniformName::new("more1", UniformType::_4f),
++        UniformName::new("more2", UniformType::_4f),
++        UniformName::new("more3", UniformType::_4f),
+     ]
+ }
+ 
+@@ -86,6 +90,14 @@ pub fn shader_uniforms(
+             u.extra[i * 4 + 3],
+         ]
+     };
++    let more = |i: usize| {
++        [
++            u.more[i * 4],
++            u.more[i * 4 + 1],
++            u.more[i * 4 + 2],
++            u.more[i * 4 + 3],
++        ]
++    };
+     vec![
+         Uniform::new("tex_geo", tex_geo),
+         Uniform::new("dst_geo", dst_geo),
+@@ -97,6 +109,10 @@ pub fn shader_uniforms(
+         Uniform::new("extra1", extra(1)),
+         Uniform::new("extra2", extra(2)),
+         Uniform::new("extra3", extra(3)),
++        Uniform::new("more0", more(0)),
++        Uniform::new("more1", more(1)),
++        Uniform::new("more2", more(2)),
++        Uniform::new("more3", more(3)),
+     ]
+ }
+ 
+diff --git a/src/backend/render/effects/genie.rs b/src/backend/render/effects/genie.rs
+index 0c6bc4d..0350dd8 100644
+--- a/src/backend/render/effects/genie.rs
++++ b/src/backend/render/effects/genie.rs
+@@ -317,6 +317,7 @@ impl WindowEffect for Genie {
+             from: EffectUniforms::rect(geo),
+             to: EffectUniforms::rect(self.icon),
+             extra: genie_extra(fold, geo, self.icon),
++            more: EffectUniforms::NO_MORE,
+         }
+     }
+ 
+diff --git a/src/backend/render/effects/mod.rs b/src/backend/render/effects/mod.rs
+index 0119688..64d9897 100644
+--- a/src/backend/render/effects/mod.rs
++++ b/src/backend/render/effects/mod.rs
+@@ -34,6 +34,7 @@ pub mod close;
+ mod element;
+ pub mod genie;
+ pub mod open;
++pub mod wobbly;
+ 
+ pub use element::{
+     ClosingImage, ClosingLayer, EFFECT_SHADER, EffectElement, EffectShader, EffectStates,
+@@ -41,6 +42,7 @@ pub use element::{
+     IMAGE_TTL, cached_image_fresh, has_frozen_image, prune_images, push_closing, push_effect,
+     reuse_frozen,
+ };
++pub use wobbly::GrabPosition;
+ 
+ /// The key an effect is registered under: the window's (or stack's)
+ /// [`CosmicMappedKey`]. Popups, layer-shell surfaces, X11 override-redirect
+@@ -112,6 +114,16 @@ pub trait WindowEffect: Send + Sync {
+     fn frozen_image(&self) -> Option<u64> {
+         None
+     }
++    /// Whether the effect follows an interactive move of its window (the
++    /// wobbly window). The shell then hands it, once per main-loop
++    /// iteration before the tick, where the move grab holds the window.
++    fn follows_grab(&self) -> bool {
++        false
++    }
++    /// Where the move grab holds the window now, or `None` when no grab
++    /// holds it (released). `&self`: a render thread's snapshot may hold
++    /// the effect, and this must not be lost; [`Self::tick`] reads it.
++    fn follow_grab(&self, _grab: Option<GrabPosition>) {}
+ }
+ 
+ /// The inputs of `effect.frag` that an effect sets. Rectangles are
+@@ -119,6 +131,11 @@ pub trait WindowEffect: Send + Sync {
+ ///
+ /// For [`KIND_ZOOM_FADE`]: the window image's rectangle `from` is drawn
+ /// into `to` (a scale and a move), with opacity `extra[0]`.
++///
++/// `extra` (GLSL `extra0..extra3`) and `more` (GLSL `more0..more3`) are 32
++/// floats whose meaning depends on `kind`. Only the wobbly window uses
++/// `more` (its 16 grid nodes take 32 floats); every other effect leaves
++/// it zero ([`EffectUniforms::NO_MORE`]).
+ #[derive(Debug, Clone, Copy, PartialEq)]
+ pub struct EffectUniforms {
+     pub kind: i32,
+@@ -126,9 +143,13 @@ pub struct EffectUniforms {
+     pub from: [f32; 4],
+     pub to: [f32; 4],
+     pub extra: [f32; 16],
++    pub more: [f32; 16],
+ }
+ 
+ impl EffectUniforms {
++    /// `more` for an effect that does not use it.
++    pub const NO_MORE: [f32; 16] = [0.0; 16];
++
+     /// A rectangle as the shader takes it.
+     pub fn rect(r: Rectangle<f64, Physical>) -> [f32; 4] {
+         [
+@@ -262,6 +283,9 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+         self.config = config.clone();
+         if !config.enabled {
+             self.finish_all();
++        } else if !config.wobbly {
++            // Wobbly turned off: a wobbling window is drawn as usual now.
++            self.by_window.retain(|_, running| !running.effect.follows_grab());
+         }
+     }
+ 
+@@ -276,6 +300,45 @@ impl<K: Eq + Hash + IsAlive, D> Effects<K, D> {
+         );
+     }
+ 
++    /// A move grab starts on the window `key`: an effect that follows
++    /// grabs (a wobbly window still settling) goes on from where it is, so
++    /// the window does not jump; otherwise `effect` replaces what runs.
++    pub fn start_following_grab(
++        &mut self,
++        key: K,
++        effect: impl FnOnce() -> Box<dyn WindowEffect>,
++    ) {
++        if self
++            .by_window
++            .get(&key)
++            .is_some_and(|running| running.effect.follows_grab())
++        {
++            return;
++        }
++        self.start(key, effect());
++    }
++
++    /// The windows whose effect follows the move grab.
++    pub fn grab_followers(&self) -> Vec<K>
++    where
++        K: Clone,
++    {
++        self.by_window
++            .iter()
++            .filter(|(_, running)| running.effect.follows_grab())
++            .map(|(key, _)| key.clone())
++            .collect()
++    }
++
++    /// Hands `key`'s effect where the move grab holds the window (`None`:
++    /// no grab holds it). Never lost, even while a snapshot holds the
++    /// effect.
++    pub fn follow_grab(&self, key: &K, grab: Option<GrabPosition>) {
++        if let Some(running) = self.by_window.get(key) {
++            running.effect.follow_grab(grab);
++        }
++    }
++
+     /// The windows whose effect waits for the app's icon rectangle.
+     pub fn waiting_for_icon(&self) -> Vec<K>
+     where
+@@ -874,6 +937,7 @@ mod tests {
+                 from: rect(geo),
+                 to: rect(geo),
+                 extra: [0.0; 16],
++                more: EffectUniforms::NO_MORE,
+             }
+         }
+         fn bounds(&self, _p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
+@@ -934,6 +998,7 @@ mod tests {
+             from: [1.0, 2.0, 3.0, 4.0],
+             to: [5.0, 6.0, 7.0, 8.0],
+             extra: std::array::from_fn(|i| i as f32),
++            more: std::array::from_fn(|i| 16.0 + i as f32),
+         };
+         let names: Vec<_> = element::shader_uniforms(&u, [0.0; 4], [0.0; 4])
+             .iter()
+@@ -1560,4 +1625,319 @@ mod tests {
+         // A clock read before the entry was used is not stale.
+         assert!(cached_image_fresh(true, t0 + Duration::from_millis(5), t0));
+     }
++
++    // Wobbly.
++
++    use super::wobbly::*;
++
++    /// A grab of an 800x600 window (the size of `geo()`) whose top left
++    /// corner is at `(x, y)`, held at `grab` from that corner.
++    fn grab_at(x: f64, y: f64, grab: (f64, f64)) -> GrabPosition {
++        GrabPosition {
++            location: (x, y).into(),
++            size: (800.0, 600.0).into(),
++            grab: grab.into(),
++        }
++    }
++
++    fn len(v: [f32; 2]) -> f32 {
++        v[0].hypot(v[1])
++    }
++
++    /// The tick times `i / hz` for `i` in `from..=to`.
++    fn ticks(from: u32, to: u32, hz: f64) -> impl Iterator<Item = f64> {
++        (from..=to).map(move |i| f64::from(i) / hz)
++    }
++
++    /// Ticks `w` at `times` (seconds after `t0`) as the registry does:
++    /// first where the grab holds the window (`path`, `None` = released),
++    /// then the tick with the time since the previous one.
++    fn drive(
++        w: &mut Wobbly,
++        last: &mut Option<Instant>,
++        t0: Instant,
++        times: impl Iterator<Item = f64>,
++        path: &dyn Fn(f64) -> Option<GrabPosition>,
++    ) {
++        for t in times {
++            let now = t0 + Duration::from_secs_f64(t);
++            w.follow_grab(path(t));
++            let dt = last.map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
++            *last = Some(now);
++            w.tick(dt, now);
++        }
++    }
++
++    /// A drag at 1200 px/s right and 400 px/s down for 250 ms, then still,
++    /// released at 500 ms; held at the window's center.
++    fn drag(t: f64) -> Option<GrabPosition> {
++        let m = t.min(0.25);
++        (t < 0.5).then(|| grab_at(100.0 + 1200.0 * m, 200.0 + 400.0 * m, (400.0, 300.0)))
++    }
++
++    #[test]
++    fn grid_at_rest_is_identity() {
++        let t0 = Instant::now();
++        let still = grab_at(100.0, 200.0, (400.0, 15.0));
++        for ticked in [false, true] {
++            let mut w = Wobbly::new(0.5, still);
++            if ticked {
++                drive(&mut w, &mut None, t0, ticks(0, 30, 60.0), &|_| Some(still));
++            }
++            let u = w.uniforms(0.0, geo());
++            assert_eq!(u.kind, KIND_WOBBLY);
++            assert_eq!(u.extra, [0.0; 16]);
++            assert_eq!(u.more, [0.0; 16]);
++            for p in samples(geo(), 17) {
++                let q = wobbly_source(&u.extra, &u.more, rect(geo()), p).expect("drawn");
++                assert!((q.0 - p.0).abs() < 1e-3 && (q.1 - p.1).abs() < 1e-3, "{p:?} -> {q:?}");
++            }
++            // Just outside the image: nothing.
++            for p in [(99.0, 500.0), (901.0, 500.0), (500.0, 199.0), (500.0, 801.0)] {
++                assert_eq!(wobbly_source(&u.extra, &u.more, rect(geo()), p), None, "{p:?}");
++            }
++            // The quad is the grid's bounding box and 8 px.
++            assert_eq!(
++                w.bounds(0.0, geo().to_i32_round()),
++                Rectangle::new((92, 192).into(), (816, 616).into())
++            );
++            assert!(!w.done(t0), "held: the effect goes on");
++        }
++    }
++
++    #[test]
++    fn grab_point_leads() {
++        let t0 = Instant::now();
++        let mut w = Wobbly::new(0.5, grab_at(100.0, 200.0, (5.0, 5.0)));
++        assert_eq!(w.pinned(), 0, "the top left node is nearest the grab point");
++        // A step: the window jumps 200 px right in one frame.
++        drive(&mut w, &mut None, t0, ticks(0, 1, 60.0), &|t| {
++            Some(grab_at(if t > 0.0 { 300.0 } else { 100.0 }, 200.0, (5.0, 5.0)))
++        });
++        assert_eq!(w.displacement(0), [0.0, 0.0], "the grabbed node is at the pointer");
++        let near = w.displacement(1);
++        let far = w.displacement(15);
++        assert!(far[0] < -150.0, "the far corner stays behind: {far:?}");
++        assert!(far[0] < near[0], "far nodes lag more: {far:?} vs {near:?}");
++        // Drawn: the top left corner (a corner node is on the patch) is
++        // where the window is; the bottom right corner is drawn far left
++        // of where the window is.
++        let g = Rectangle::<f64, Physical>::new((300.0, 200.0).into(), (800.0, 600.0).into());
++        let u = w.uniforms(0.0, g);
++        let q = wobbly_source(&u.extra, &u.more, rect(g), (300.0, 200.0)).expect("drawn");
++        assert!((q.0 - 300.0).abs() < 0.05 && (q.1 - 200.0).abs() < 0.05, "{q:?}");
++        let corner = (1100.0 + far[0] - 0.5, 800.0 + far[1] - 0.5);
++        let q = wobbly_source(&u.extra, &u.more, rect(g), corner).expect("drawn");
++        assert!((q.0 - 1099.5).abs() < 1.0 && (q.1 - 799.5).abs() < 1.0, "{corner:?} -> {q:?}");
++        assert_eq!(wobbly_source(&u.extra, &u.more, rect(g), (1099.5, 799.5)), None);
++        let b = w.bounds(0.0, g.to_i32_round());
++        // The quad follows the grid: it holds the pinned corner and the
++        // lagging far corner, 8 px around, and ends well short of where
++        // the window's right edge really is.
++        let right = f64::from(b.loc.x + b.size.w);
++        assert!(b.loc.x <= 300 - 8 && b.loc.y <= 200 - 8, "{b:?}");
++        assert!(right >= 1100.0 + f64::from(far[0]) + 8.0 && right < 1000.0, "{b:?}");
++    }
++
++    #[test]
++    fn settles_after_release() {
++        let t0 = Instant::now();
++        let mut w = Wobbly::new(0.5, drag(0.0).unwrap());
++        let mut last = None;
++        drive(&mut w, &mut last, t0, ticks(0, 15, 60.0), &drag);
++        assert!(
++            (0..NODES).any(|n| len(w.displacement(n)) > 10.0),
++            "it bends while dragged"
++        );
++        drive(&mut w, &mut last, t0, ticks(16, 30, 60.0), &drag);
++        assert!(!w.done(t0 + Duration::from_millis(500)), "released, still settling");
++        drive(&mut w, &mut last, t0, ticks(31, 90, 60.0), &drag);
++        for n in 0..NODES {
++            assert!(len(w.displacement(n)) <= 0.5, "node {n}: {:?}", w.displacement(n));
++        }
++        assert!(w.done(t0 + Duration::from_millis(1500)));
++        assert_eq!(w.progress(t0 + Duration::from_millis(1500)), 1.0);
++
++        // Through the registry: the effect ends within 1 s of the release.
++        let mut effects = Effects::<Key>::new(EffectsConfig::default());
++        let key = Key::new(1);
++        effects.start(key.clone(), Box::new(Wobbly::new(0.5, drag(0.0).unwrap())));
++        let mut ended_at = None;
++        for t in ticks(0, 120, 60.0) {
++            let now = t0 + Duration::from_secs_f64(t);
++            effects.follow_grab(&key, drag(t));
++            effects.retain_running(now);
++            if ended_at.is_none() && effects.is_empty() {
++                ended_at = Some(t);
++            }
++        }
++        let ended_at = ended_at.expect("the effect ended");
++        assert!(ended_at > 0.55 && ended_at <= 1.5, "ended at {ended_at}");
++    }
++
++    #[test]
++    fn stiffness_one_is_rigid() {
++        assert_eq!(wobbly_stiffness(1.0), None);
++        let k = |s| wobbly_stiffness(s).unwrap();
++        assert!(k(0.0) < k(0.5) && k(0.5) < k(0.9), "stiffer as it goes up");
++        let t0 = Instant::now();
++        let mut w = Wobbly::new(1.0, drag(0.0).unwrap());
++        let mut last = None;
++        for t in ticks(0, 30, 60.0) {
++            drive(&mut w, &mut last, t0, std::iter::once(t), &drag);
++            for n in 0..NODES {
++                assert_eq!(w.displacement(n), [0.0, 0.0], "node {n} at {t}");
++            }
++            let u = w.uniforms(0.0, geo());
++            assert_eq!((u.extra, u.more), ([0.0; 16], [0.0; 16]));
++        }
++        assert!(w.done(t0 + Duration::from_millis(500)), "released: done at once");
++    }
++
++    #[test]
++    fn frame_rate_independent() {
++        let t0 = Instant::now();
++        let mut slow = Wobbly::new(0.5, drag(0.0).unwrap());
++        let mut fast = Wobbly::new(0.5, drag(0.0).unwrap());
++        let (mut last_slow, mut last_fast) = (None, None);
++        // 1/3 s and 2/3 s are ticks at both 60 Hz and 144 Hz.
++        for (a, b) in [(0, 1), (1, 2)] {
++            drive(&mut slow, &mut last_slow, t0, ticks(a * 20 + a.min(1), b * 20, 60.0), &drag);
++            drive(&mut fast, &mut last_fast, t0, ticks(a * 48 + a.min(1), b * 48, 144.0), &drag);
++            let mut moved = 0.0f32;
++            for n in 0..NODES {
++                let (s, f) = (slow.displacement(n), fast.displacement(n));
++                moved = moved.max(len(s));
++                assert!(
++                    (s[0] - f[0]).abs() < 0.02 && (s[1] - f[1]).abs() < 0.02,
++                    "node {n} at {b}/3 s: {s:?} at 60 Hz, {f:?} at 144 Hz"
++                );
++            }
++            assert!(moved > 1.0, "the comparison is not of two grids at rest");
++        }
++    }
++
++    /// The patch, forward, in f64: where the image point `st` (0..1) is
++    /// drawn, for node displacements `d` (over the image size).
++    fn patch(d: &[[f64; 2]; 16], g: Rectangle<f64, Physical>, st: (f64, f64)) -> (f64, f64) {
++        let b = |s: f64| {
++            let r = 1.0 - s;
++            [r * r * r, 3.0 * s * r * r, 3.0 * s * s * r, s * s * s]
++        };
++        let (bs, bt) = (b(st.0), b(st.1));
++        let (mut x, mut y) = (st.0, st.1);
++        for j in 0..4 {
++            for i in 0..4 {
++                x += bs[i] * bt[j] * d[4 * j + i][0];
++                y += bs[i] * bt[j] * d[4 * j + i][1];
++            }
++        }
++        (g.loc.x + x * g.size.w, g.loc.y + y * g.size.h)
++    }
++
++    #[test]
++    fn inverse_map_matches_shader_math() {
++        let g = geo();
++        let d: [[f64; 2]; 16] = std::array::from_fn(|n| {
++            let n = n as f64;
++            [0.08 * (n * 1.3).sin(), 0.06 * (n * 0.7).cos()]
++        });
++        let mut extra = [0.0f32; 16];
++        let mut more = [0.0f32; 16];
++        for n in 0..16 {
++            let slots = if n < 8 { &mut extra } else { &mut more };
++            slots[2 * (n % 8)] = d[n][0] as f32;
++            slots[2 * (n % 8) + 1] = d[n][1] as f32;
++        }
++        let bounds = wobbly_bounds(&extra, &more, g);
++        for i in 0..=12 {
++            for j in 0..=12 {
++                let st = (0.01 + 0.98 * f64::from(i) / 12.0, 0.01 + 0.98 * f64::from(j) / 12.0);
++                let p = patch(&d, g, st);
++                assert!(bounds.contains(Point::from(p)), "{p:?} outside {bounds:?}");
++                let q = wobbly_source(&extra, &more, rect(g), (p.0 as f32, p.1 as f32))
++                    .unwrap_or_else(|| panic!("{st:?} drawn at {p:?} not found"));
++                let want = (g.loc.x + st.0 * g.size.w, g.loc.y + st.1 * g.size.h);
++                let off = (f64::from(q.0) - want.0, f64::from(q.1) - want.1);
++                assert!(
++                    off.0.abs() < 0.05 && off.1.abs() < 0.05,
++                    "{p:?} -> {q:?}, want {want:?}"
++                );
++            }
++        }
++        // Points of the patch just outside the image, and far away: nothing.
++        for st in [(-0.02, 0.5), (1.02, 0.5), (0.5, -0.02), (0.5, 1.02)] {
++            let p = patch(&d, g, st);
++            assert_eq!(wobbly_source(&extra, &more, rect(g), (p.0 as f32, p.1 as f32)), None);
++        }
++        assert_eq!(wobbly_source(&extra, &more, rect(g), (5000.0, -3000.0)), None);
++    }
++
++    #[test]
++    fn wobbly_policy() {
++        let on = EffectsConfig { wobbly: true, ..Default::default() };
++        assert!(wants_wobbly(&on));
++        assert!(!wants_wobbly(&EffectsConfig::default()), "off by default");
++        assert!(!wants_wobbly(&EffectsConfig { enabled: false, ..on.clone() }));
++        let g = grab_at(0.0, 0.0, (1.0, 1.0));
++        assert_eq!(follow_action(Some(g), None), FollowAction::Follow(g));
++        assert_eq!(follow_action(None, Some((false, false))), FollowAction::Release);
++        assert_eq!(follow_action(None, Some((true, false))), FollowAction::End, "maximized");
++        assert_eq!(follow_action(None, Some((false, true))), FollowAction::End, "fullscreen");
++        assert_eq!(follow_action(None, None), FollowAction::End, "minimized or gone");
++        // Pinned node: the nearest of the 4x4 grid.
++        assert_eq!(grab_at(0.0, 0.0, (790.0, 10.0)).pinned_node(), 3);
++        assert_eq!(grab_at(0.0, 0.0, (300.0, 590.0)).pinned_node(), 13);
++    }
++
++    #[test]
++    fn wobbly_off_or_regrab() {
++        let t0 = Instant::now();
++        let on = EffectsConfig { wobbly: true, ..Default::default() };
++        let mut effects = Effects::<Key>::new(on.clone());
++        let (a, b) = (Key::new(1), Key::new(2));
++        effects.start(a.clone(), Box::new(Wobbly::new(0.5, drag(0.0).unwrap())));
++        effects.start(b.clone(), Box::new(open(OpenEffect::Fade, t0, None)));
++        effects.apply_config(&EffectsConfig { wobbly: false, ..on.clone() });
++        assert!(effects.running(&a, t0).is_none(), "wobbly off: drawn as usual now");
++        assert!(effects.running(&b, t0).is_some(), "other effects stay");
++
++        // A new grab while settling goes on from the current state.
++        let mut effects = Effects::<Key>::new(on);
++        effects.start(a.clone(), Box::new(Wobbly::new(0.5, drag(0.0).unwrap())));
++        for t in ticks(0, 33, 60.0) {
++            effects.follow_grab(&a, drag(t));
++            effects.retain_running(t0 + Duration::from_secs_f64(t));
++        }
++        let before = effects.running(&a, t0).unwrap().uniforms(0.0, geo());
++        assert_ne!(before.extra, [0.0; 16], "still settling");
++        effects.start_following_grab(a.clone(), || panic!("must not restart"));
++        let after = effects.running(&a, t0).unwrap().uniforms(0.0, geo());
++        assert_eq!(before, after, "no jump");
++        // On a window with another effect, the wobbly replaces it.
++        effects.start_following_grab(b.clone(), || {
++            Box::new(Wobbly::new(0.5, drag(0.0).unwrap()))
++        });
++        assert!(effects.running(&b, t0).unwrap().follows_grab());
++    }
++
++    #[test]
++    fn regrab_elsewhere_does_not_kick() {
++        // Let go, then (the layout moved it meanwhile: a tiled drop) grabbed
++        // again 500 px away: the grid goes on from where it was, with no
++        // kick from the jump between the two grabs.
++        let t0 = Instant::now();
++        let mut w = Wobbly::new(0.5, drag(0.0).unwrap());
++        let mut last = None;
++        drive(&mut w, &mut last, t0, ticks(0, 33, 60.0), &drag);
++        let before: Vec<_> = (0..NODES).map(|n| w.displacement(n)).collect();
++        assert!(before.iter().any(|d| len(*d) > 1.0), "still settling");
++        let elsewhere = grab_at(900.0, 700.0, (400.0, 300.0));
++        drive(&mut w, &mut last, t0, ticks(34, 34, 60.0), &|_| Some(elsewhere));
++        for (n, d) in before.iter().enumerate() {
++            let now = w.displacement(n);
++            assert!(len([now[0] - d[0], now[1] - d[1]]) < 5.0, "node {n}: {d:?} -> {now:?}");
++        }
++        assert!(!w.done(t0), "held again");
++    }
+ }
+diff --git a/src/backend/render/effects/open.rs b/src/backend/render/effects/open.rs
+index 7a938f2..b95191c 100644
+--- a/src/backend/render/effects/open.rs
++++ b/src/backend/render/effects/open.rs
+@@ -175,6 +175,7 @@ impl WindowEffect for Open {
+             from: EffectUniforms::rect(geo),
+             to: EffectUniforms::rect(to),
+             extra,
++            more: EffectUniforms::NO_MORE,
+         }
+     }
+ 
+diff --git a/src/backend/render/effects/wobbly.rs b/src/backend/render/effects/wobbly.rs
+new file mode 100644
+index 0000000..56b9879
+--- /dev/null
++++ b/src/backend/render/effects/wobbly.rs
+@@ -0,0 +1,489 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Wobbly windows: while a window is moved by the pointer it bends like
++//! jelly, and it settles when it is let go.
++//!
++//! A 4x4 grid of nodes covers the window image. The node nearest the grab
++//! point is pinned: it stays where the window really is. Every other node
++//! is a spring (unit mass) toward its rest position, which moves with the
++//! window; the springs are stiffer near the pinned node, so far nodes lag
++//! more. The air damps the nodes' own motion. Integration is semi-implicit
++//! Euler at a fixed step ([`WOBBLY_STEP`]), the window's position
++//! interpolated between ticks, so the motion does not depend on the frame
++//! rate.
++//!
++//! Drawing only: the window's real position and its hit testing are the
++//! move grab's, as upstream. The window image is drawn as a cubic Bezier
++//! patch whose control points are the nodes (at rest, evenly spread: the
++//! identity). `effect.frag`'s `wobbly()` inverts it per pixel; it is the
++//! same code as [`wobbly_source`], on the same slots. Keep them in sync.
++
++use std::{
++    sync::Mutex,
++    time::{Duration, Instant},
++};
++
++use smithay::utils::{Logical, Physical, Point, Rectangle, Size};
++
++use super::{EffectUniforms, KIND_WOBBLY, WindowEffect};
++use crate::config::effects::EffectsConfig;
++
++/// Nodes per row and per column.
++pub const GRID: usize = 4;
++/// Nodes in all; node (i, j), column i along x and row j along y, is
++/// `GRID * j + i`.
++pub const NODES: usize = GRID * GRID;
++/// The fixed integration step, in seconds.
++pub const WOBBLY_STEP: f64 = 1.0 / 240.0;
++/// At most this many steps per tick; a longer gap (a stalled main loop) is
++/// run in this many steps.
++const MAX_STEPS: usize = 240;
++/// The damping of a node's motion, per second. Every node is
++/// underdamped (its spring constant is above `WOBBLY_DAMPING² / 4` = 64 at
++/// any stiffness), so its swing shrinks by `exp(-WOBBLY_DAMPING / 2 * t)`
++/// whatever the stiffness: by 3000x in 1 s.
++pub const WOBBLY_DAMPING: f32 = 16.0;
++/// How fast a node that becomes the pinned one (a new grab while the
++/// window settles) moves to the pointer: its offset shrinks by `e` every
++/// this many seconds, so the window does not jump.
++pub const PIN_RELAX: f32 = 0.05;
++/// The drawn quad is the grid's bounding box and this many physical px.
++pub const WOBBLY_MARGIN: f64 = 8.0;
++/// Settled: every node within this distance of its rest position
++/// (logical px; half a physical px up to scale 2)...
++pub const REST_DISTANCE: f32 = 0.25;
++/// ...and slower than this (logical px/s).
++pub const REST_SPEED: f32 = 5.0;
++
++/// Whether moving a window makes it wobble.
++pub fn wants_wobbly(config: &EffectsConfig) -> bool {
++    config.enabled && config.wobbly
++}
++
++/// The spring constant (per unit mass, 1/s²) of a node three grid steps
++/// from the pinned one, for the setting `stiffness` (0.0 to 1.0); `None`
++/// for 1.0, rigid: the window never bends. Log-linear in two parts: 100 at
++/// 0.0 (very soft: a 1000 px/s drag bends the far corner by about 230 px),
++/// 400 at 0.5 (medium: about 60 px), toward 16000 at 1.0 (about 1.5 px).
++pub fn wobbly_stiffness(stiffness: f32) -> Option<f32> {
++    let s = stiffness.clamp(0.0, 1.0);
++    if s >= 1.0 {
++        return None;
++    }
++    Some(if s <= 0.5 {
++        100.0 * 16f32.powf(s)
++    } else {
++        400.0 * 1600f32.powf(s - 0.5)
++    })
++}
++
++/// Where a move grab holds the window.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct GrabPosition {
++    /// The window's top left corner (global logical): where it really is.
++    pub location: Point<f64, Logical>,
++    /// The window's size (logical).
++    pub size: Size<f64, Logical>,
++    /// The grab point, from the window's top left corner (logical).
++    pub grab: Point<f64, Logical>,
++}
++
++impl GrabPosition {
++    /// The node nearest the grab point.
++    pub fn pinned_node(&self) -> usize {
++        let at = |grab: f64, len: f64| {
++            if len > 0.0 {
++                (grab / len * (GRID - 1) as f64)
++                    .round()
++                    .clamp(0.0, (GRID - 1) as f64) as usize
++            } else {
++                0
++            }
++        };
++        at(self.grab.y, self.size.h) * GRID + at(self.grab.x, self.size.w)
++    }
++}
++
++/// What the shell does with a wobbling window at a main-loop iteration.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum FollowAction {
++    /// A move grab holds it there.
++    Follow(GrabPosition),
++    /// No grab holds it: it settles where it was let go, then ends.
++    Release,
++    /// End the effect now: the window is drawn as usual (or by another
++    /// effect).
++    End,
++}
++
++/// The rule for [`FollowAction`]: `grab` is where a move grab holds the
++/// window, if one does; `window` is whether the window is (maximized,
++/// fullscreen) where the layouts have it, `None` when they have it nowhere
++/// (minimized, dropped into a stack, unmapped). Maximized and fullscreen
++/// windows do not wobble.
++pub fn follow_action(grab: Option<GrabPosition>, window: Option<(bool, bool)>) -> FollowAction {
++    match (grab, window) {
++        (Some(grab), _) => FollowAction::Follow(grab),
++        (None, Some((false, false))) => FollowAction::Release,
++        _ => FollowAction::End,
++    }
++}
++
++/// A wobbling window.
++pub struct Wobbly {
++    /// The spring constant three grid steps from the pinned node; `None`:
++    /// rigid.
++    stiffness: Option<f32>,
++    /// The latest grab position the shell handed over (`None`: released).
++    grab: Mutex<Option<GrabPosition>>,
++    /// Each node's offset from its rest position, logical px.
++    disp: [[f32; 2]; NODES],
++    /// Each node's velocity (not relative to the window), logical px/s.
++    vel: [[f32; 2]; NODES],
++    /// Each node's spring constant; 0 for the pinned node.
++    springs: [f32; NODES],
++    pinned: usize,
++    /// The window's size at the last grab position.
++    size: Size<f64, Logical>,
++    /// The window's location at the last tick.
++    anchor: Point<f64, Logical>,
++    /// The window's location at the end of the last integration step.
++    sim_anchor: Point<f64, Logical>,
++    /// The time between the last step and the last tick (under one step).
++    pending: f64,
++    /// Whether a grab held the window at the last tick.
++    held: bool,
++    done: bool,
++}
++
++impl Wobbly {
++    /// A grab starts: the window is at rest at `grab`.
++    pub fn new(stiffness: f32, grab: GrabPosition) -> Wobbly {
++        let mut wobbly = Wobbly {
++            stiffness: wobbly_stiffness(stiffness),
++            grab: Mutex::new(Some(grab)),
++            disp: [[0.0; 2]; NODES],
++            vel: [[0.0; 2]; NODES],
++            springs: [0.0; NODES],
++            pinned: 0,
++            size: grab.size,
++            anchor: grab.location,
++            sim_anchor: grab.location,
++            pending: 0.0,
++            held: true,
++            done: false,
++        };
++        wobbly.pin(grab.pinned_node());
++        wobbly
++    }
++
++    /// The pinned node.
++    pub fn pinned(&self) -> usize {
++        self.pinned
++    }
++
++    /// Node `n`'s offset from its rest position, logical px.
++    pub fn displacement(&self, n: usize) -> [f32; 2] {
++        self.disp[n]
++    }
++
++    /// Node `n`'s velocity, logical px/s.
++    pub fn velocity(&self, n: usize) -> [f32; 2] {
++        self.vel[n]
++    }
++
++    /// The shader's `extra` and `more`: each node's offset over the
++    /// window's size, x then y, nodes 0 to 7 in `extra` and 8 to 15 in
++    /// `more`. Over the size, so the offsets scale with the image: the
++    /// output's scale, and the shrunken window of a tiled grab.
++    pub fn extra(&self) -> ([f32; 16], [f32; 16]) {
++        let mut extra = [0.0; 16];
++        let mut more = [0.0; 16];
++        let w = self.size.w.max(1.0) as f32;
++        let h = self.size.h.max(1.0) as f32;
++        for (n, d) in self.disp.iter().enumerate() {
++            let slots = if n < NODES / 2 { &mut extra } else { &mut more };
++            let i = n % (NODES / 2);
++            slots[2 * i] = d[0] / w;
++            slots[2 * i + 1] = d[1] / h;
++        }
++        (extra, more)
++    }
++
++    /// Pins node `n`. Its offset relaxes to zero ([`PIN_RELAX`]).
++    fn pin(&mut self, n: usize) {
++        self.pinned = n;
++        let k = self.stiffness.unwrap_or(0.0);
++        let (pi, pj) = ((n % GRID) as f32, (n / GRID) as f32);
++        for m in 0..NODES {
++            let d = ((m % GRID) as f32 - pi).hypot((m / GRID) as f32 - pj);
++            self.springs[m] = if m == n { 0.0 } else { k * 3.0 / d };
++        }
++    }
++
++    /// One integration step, in which the window moved by `da`.
++    fn step(&mut self, da: [f32; 2]) {
++        let h = WOBBLY_STEP as f32;
++        let relax = (-h / PIN_RELAX).exp();
++        for n in 0..NODES {
++            if n == self.pinned {
++                for a in 0..2 {
++                    self.disp[n][a] *= relax;
++                    self.vel[n][a] = da[a] / h;
++                }
++                continue;
++            }
++            let k = self.springs[n];
++            for a in 0..2 {
++                self.vel[n][a] += h * (-k * self.disp[n][a] - WOBBLY_DAMPING * self.vel[n][a]);
++                // The rest position moved by `da`, the node by its velocity.
++                self.disp[n][a] += h * self.vel[n][a] - da[a];
++            }
++        }
++    }
++
++    fn settled(&self) -> bool {
++        self.disp.iter().all(|d| d[0].hypot(d[1]) < REST_DISTANCE)
++            && self.vel.iter().all(|v| v[0].hypot(v[1]) < REST_SPEED)
++    }
++}
++
++/// The cubic Bernstein weights at `s`.
++fn bernstein(s: f32) -> [f32; 4] {
++    let r = 1.0 - s;
++    [r * r * r, 3.0 * s * r * r, 3.0 * s * s * r, s * s * s]
++}
++
++/// Their derivatives.
++fn bernstein_d(s: f32) -> [f32; 4] {
++    let r = 1.0 - s;
++    [
++        -3.0 * r * r,
++        3.0 * r * r - 6.0 * s * r,
++        6.0 * s * r - 3.0 * s * s,
++        3.0 * s * s,
++    ]
++}
++
++/// Node `n`'s offset (over the image size) in the shader's slots.
++fn node(extra: &[f32; 16], more: &[f32; 16], n: usize) -> [f32; 2] {
++    let slots = if n < NODES / 2 { extra } else { more };
++    let i = n % (NODES / 2);
++    [slots[2 * i], slots[2 * i + 1]]
++}
++
++/// `wobbly_row` of effect.frag: one row of nodes weighted by `w`.
++fn row(extra: &[f32; 16], more: &[f32; 16], j: usize, w: [f32; 4]) -> [f32; 2] {
++    let mut sum = [0.0; 2];
++    for (i, w) in w.iter().enumerate() {
++        let d = node(extra, more, GRID * j + i);
++        sum[0] += w * d[0];
++        sum[1] += w * d[1];
++    }
++    sum
++}
++
++/// `wobbly_offset` of effect.frag: the patch's offset (over the image
++/// size) for the weights `bs` along x and `bt` along y.
++fn offset(extra: &[f32; 16], more: &[f32; 16], bs: [f32; 4], bt: [f32; 4]) -> [f32; 2] {
++    let mut sum = [0.0; 2];
++    for (j, w) in bt.iter().enumerate() {
++        let r = row(extra, more, j, bs);
++        sum[0] += w * r[0];
++        sum[1] += w * r[1];
++    }
++    sum
++}
++
++/// The inverse map, as `wobbly()` in effect.frag runs it (keep the two in
++/// sync): for the output pixel `p`, the point of the window image (at
++/// `tex_geo`, `[x, y, w, h]`) drawn there, or `None` (transparent). The
++/// patch maps the image point (s, t) (0..1) to `(s, t) + offset(s, t)`
++/// over the image; Newton steps from the pixel's own (s, t) (at most
++/// eight, stopping within 0.01 px) find the (s, t) that lands on `p`. A
++/// pixel that no point of the image reaches within half a px is
++/// transparent.
++pub fn wobbly_source(
++    extra: &[f32; 16],
++    more: &[f32; 16],
++    tex_geo: [f32; 4],
++    p: (f32, f32),
++) -> Option<(f32, f32)> {
++    let w = [(p.0 - tex_geo[0]) / tex_geo[2], (p.1 - tex_geo[1]) / tex_geo[3]];
++    let mut st = w;
++    for _ in 0..8 {
++        let bs = bernstein(st[0]);
++        let bt = bernstein(st[1]);
++        let o = offset(extra, more, bs, bt);
++        let r = [st[0] + o[0] - w[0], st[1] + o[1] - w[1]];
++        // Found to a hundredth of a px (at rest: at once).
++        let r_px = [r[0] * tex_geo[2], r[1] * tex_geo[3]];
++        if r_px[0] * r_px[0] + r_px[1] * r_px[1] < 1e-4 {
++            break;
++        }
++        let o_ds = offset(extra, more, bernstein_d(st[0]), bt);
++        let ds = [1.0 + o_ds[0], o_ds[1]];
++        let o_dt = offset(extra, more, bs, bernstein_d(st[1]));
++        let dt = [o_dt[0], 1.0 + o_dt[1]];
++        let det = ds[0] * dt[1] - dt[0] * ds[1];
++        if det.abs() < 1e-6 {
++            break;
++        }
++        st = [
++            (st[0] - (dt[1] * r[0] - dt[0] * r[1]) / det).clamp(-0.5, 1.5),
++            (st[1] - (ds[0] * r[1] - ds[1] * r[0]) / det).clamp(-0.5, 1.5),
++        ];
++    }
++    let o = offset(extra, more, bernstein(st[0]), bernstein(st[1]));
++    let miss = [
++        (st[0] + o[0] - w[0]) * tex_geo[2],
++        (st[1] + o[1] - w[1]) * tex_geo[3],
++    ];
++    if st[0] < 0.0
++        || st[1] < 0.0
++        || st[0] > 1.0
++        || st[1] > 1.0
++        || miss[0] * miss[0] + miss[1] * miss[1] > 0.25
++    {
++        return None;
++    }
++    Some((tex_geo[0] + st[0] * tex_geo[2], tex_geo[1] + st[1] * tex_geo[3]))
++}
++
++/// The drawn quad: the bounding box of the nodes (a Bezier patch stays
++/// inside its control points) for the image at `geo`, and
++/// [`WOBBLY_MARGIN`].
++pub fn wobbly_bounds(
++    extra: &[f32; 16],
++    more: &[f32; 16],
++    geo: Rectangle<f64, Physical>,
++) -> Rectangle<f64, Physical> {
++    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
++    for n in 0..NODES {
++        let d = node(extra, more, n);
++        let s = (n % GRID) as f64 / (GRID - 1) as f64 + f64::from(d[0]);
++        let t = (n / GRID) as f64 / (GRID - 1) as f64 + f64::from(d[1]);
++        let (x, y) = (geo.loc.x + s * geo.size.w, geo.loc.y + t * geo.size.h);
++        x0 = x0.min(x);
++        y0 = y0.min(y);
++        x1 = x1.max(x);
++        y1 = y1.max(y);
++    }
++    Rectangle::new(
++        (x0 - WOBBLY_MARGIN, y0 - WOBBLY_MARGIN).into(),
++        (x1 - x0 + 2.0 * WOBBLY_MARGIN, y1 - y0 + 2.0 * WOBBLY_MARGIN).into(),
++    )
++}
++
++impl WindowEffect for Wobbly {
++    /// 0.0 while it wobbles, 1.0 once done: wobbly has no timeline.
++    fn progress(&self, _now: Instant) -> f32 {
++        if self.done { 1.0 } else { 0.0 }
++    }
++
++    /// Never while a grab holds the window; after the release, once every
++    /// node is at rest.
++    fn done(&self, _now: Instant) -> bool {
++        self.done
++    }
++
++    /// [`KIND_WOBBLY`]: `extra` and `more` are the node offsets
++    /// ([`Wobbly::extra`]); `from` and `to` are the image.
++    fn uniforms(&self, p: f32, geo: Rectangle<f64, Physical>) -> EffectUniforms {
++        let (extra, more) = self.extra();
++        EffectUniforms {
++            kind: KIND_WOBBLY,
++            progress: p,
++            from: EffectUniforms::rect(geo),
++            to: EffectUniforms::rect(geo),
++            extra,
++            more,
++        }
++    }
++
++    fn bounds(&self, _p: f32, geo: Rectangle<i32, Physical>) -> Rectangle<i32, Physical> {
++        let (extra, more) = self.extra();
++        wobbly_bounds(&extra, &more, geo.to_f64()).to_i32_up()
++    }
++
++    fn tick(&mut self, dt: Duration, _now: Instant) {
++        if self.done {
++            return;
++        }
++        let grab = *self.grab.lock().unwrap();
++        let released = grab.is_none();
++        if let Some(grab) = grab {
++            self.size = grab.size;
++            let pinned = grab.pinned_node();
++            if pinned != self.pinned {
++                self.pin(pinned);
++            }
++            // Grabbed again after a release: the layout may have moved the
++            // window meanwhile (a tiled drop), which is no motion of the
++            // grab. Start from here.
++            if !self.held {
++                self.anchor = grab.location;
++                self.sim_anchor = grab.location;
++            }
++        }
++        self.held = !released;
++        let from = self.anchor;
++        let target = grab.map_or(from, |grab| grab.location);
++
++        if self.stiffness.is_none() {
++            self.anchor = target;
++            self.sim_anchor = target;
++            self.done = released;
++            return;
++        }
++
++        // Steps end at `k * WOBBLY_STEP - pending` after the last tick; the
++        // window moved in a straight line from `from` to `target` since.
++        let dt = dt.as_secs_f64();
++        let total = self.pending + dt;
++        let mut steps = (total / WOBBLY_STEP + 1e-6).floor() as usize;
++        let squeeze = steps > MAX_STEPS;
++        if squeeze {
++            steps = MAX_STEPS;
++        }
++        for k in 1..=steps {
++            let f = if squeeze {
++                k as f64 / steps as f64
++            } else if dt > 0.0 {
++                ((k as f64 * WOBBLY_STEP - self.pending) / dt).clamp(0.0, 1.0)
++            } else {
++                1.0
++            };
++            let a = Point::<f64, Logical>::from((
++                from.x + (target.x - from.x) * f,
++                from.y + (target.y - from.y) * f,
++            ));
++            let da = [
++                (a.x - self.sim_anchor.x) as f32,
++                (a.y - self.sim_anchor.y) as f32,
++            ];
++            self.sim_anchor = a;
++            self.step(da);
++        }
++        self.pending = if squeeze {
++            0.0
++        } else {
++            (total - steps as f64 * WOBBLY_STEP).max(0.0)
++        };
++        self.anchor = target;
++
++        if released && self.settled() {
++            self.disp = [[0.0; 2]; NODES];
++            self.vel = [[0.0; 2]; NODES];
++            self.done = true;
++        }
++    }
++
++    fn follows_grab(&self) -> bool {
++        true
++    }
++
++    fn follow_grab(&self, grab: Option<GrabPosition>) {
++        *self.grab.lock().unwrap() = grab;
++    }
++}
+diff --git a/src/backend/render/shaders/effect.frag b/src/backend/render/shaders/effect.frag
+index 4b92f0e..14dda3e 100644
+--- a/src/backend/render/shaders/effect.frag
++++ b/src/backend/render/shaders/effect.frag
+@@ -40,6 +40,10 @@ uniform vec4 extra0;
+ uniform vec4 extra1;
+ uniform vec4 extra2;
+ uniform vec4 extra3;
++uniform vec4 more0;
++uniform vec4 more1;
++uniform vec4 more2;
++uniform vec4 more3;
+ 
+ // The window image at point p (output pixels); transparent outside it.
+ vec4 window_at(vec2 p) {
+@@ -147,6 +151,64 @@ vec4 burn(vec2 p) {
+     return win;
+ }
+ 
++// Wobbly: the window image is a cubic Bezier patch whose 4x4 control
++// points are the grid nodes, at rest evenly spread over the image (the
++// identity). Node (i, j), column i along x and row j along y, is node
++// n = 4j + i; its displacement from rest, over the image's size, is in
++// extra0..extra3 for n = 0..7 (two nodes per vec4, rows 0 and 1) and in
++// more0..more3 for n = 8..15 (rows 2 and 3). An inverse map: Newton's
++// method finds the patch point (s, t) that lands on the pixel (at most 8
++// steps; it stops once within 0.01 px). The same
++// code as `wobbly_source` in effects/wobbly.rs; keep the two in sync.
++vec4 bernstein(float s) {
++    float r = 1.0 - s;
++    return vec4(r * r * r, 3.0 * s * r * r, 3.0 * s * s * r, s * s * s);
++}
++
++vec4 bernstein_d(float s) {
++    float r = 1.0 - s;
++    return vec4(-3.0 * r * r, 3.0 * r * r - 6.0 * s * r, 6.0 * s * r - 3.0 * s * s, 3.0 * s * s);
++}
++
++vec2 wobbly_row(vec4 a, vec4 b, vec4 w) {
++    return w.x * a.xy + w.y * a.zw + w.z * b.xy + w.w * b.zw;
++}
++
++// The patch's displacement (over the image size) for the weights bs
++// along x and bt along y.
++vec2 wobbly_offset(vec4 bs, vec4 bt) {
++    return bt.x * wobbly_row(extra0, extra1, bs) + bt.y * wobbly_row(extra2, extra3, bs)
++        + bt.z * wobbly_row(more0, more1, bs) + bt.w * wobbly_row(more2, more3, bs);
++}
++
++vec4 wobbly(vec2 p) {
++    vec2 w = (p - tex_geo.xy) / tex_geo.zw;
++    vec2 st = w;
++    for (int i = 0; i < 8; i++) {
++        vec4 bs = bernstein(st.x);
++        vec4 bt = bernstein(st.y);
++        vec2 r = st + wobbly_offset(bs, bt) - w;
++        // Found to a hundredth of a px (at rest: at once).
++        vec2 r_px = r * tex_geo.zw;
++        if (dot(r_px, r_px) < 1e-4) {
++            break;
++        }
++        vec2 ds = vec2(1.0, 0.0) + wobbly_offset(bernstein_d(st.x), bt);
++        vec2 dt = vec2(0.0, 1.0) + wobbly_offset(bs, bernstein_d(st.y));
++        float det = ds.x * dt.y - dt.x * ds.y;
++        if (abs(det) < 1e-6) {
++            break;
++        }
++        st -= vec2(dt.y * r.x - dt.x * r.y, ds.x * r.y - ds.y * r.x) / det;
++        st = clamp(st, -0.5, 1.5);
++    }
++    vec2 miss = (st + wobbly_offset(bernstein(st.x), bernstein(st.y)) - w) * tex_geo.zw;
++    if (st.x < 0.0 || st.y < 0.0 || st.x > 1.0 || st.y > 1.0 || dot(miss, miss) > 0.25) {
++        return vec4(0.0);
++    }
++    return window_at(tex_geo.xy + st * tex_geo.zw);
++}
++
+ void main() {
+     // This pixel, in the same space as the rectangles. v_coords spans the
+     // element (dst_geo) whatever the output scale, zoom or crop.
+@@ -160,8 +222,7 @@ void main() {
+     } else if (kind < 2.5) {
+         color = burn(p);
+     } else {
+-        // Wobbly comes with its effect; until then it draws as zoom/fade.
+-        color = zoom_fade(p);
++        color = wobbly(p);
+     }
+ 
+ #if defined(NO_ALPHA)
+diff --git a/src/shell/grabs/moving.rs b/src/shell/grabs/moving.rs
+index 27add0c..457db83 100644
+--- a/src/shell/grabs/moving.rs
++++ b/src/shell/grabs/moving.rs
+@@ -4,7 +4,7 @@ use crate::{
+     backend::render::{
+         BackdropShader, IndicatorShader, Key, Usage,
+         cursor::CursorState,
+-        effects::{EffectSnapshot, push_effect},
++        effects::{EffectSnapshot, GrabPosition, push_effect},
+         element::AsGlowRenderer,
+     },
+     shell::{
+@@ -313,6 +313,26 @@ impl MoveGrabState {
+     pub fn window(&self) -> CosmicSurface {
+         self.window.active_window()
+     }
++
++    /// Isotope: where this grab holds the window, for the wobbly effect.
++    pub fn grab_position(&self) -> GrabPosition {
++        GrabPosition {
++            location: self.location + self.window_offset.to_f64(),
++            size: self.window.geometry().size.to_f64(),
++            grab: Point::from((
++                -f64::from(self.window_offset.x),
++                -f64::from(self.window_offset.y),
++            )),
++        }
++    }
++
++    /// Isotope: the window's geometry where the grab draws it (global
++    /// logical), as [`Self::render`] computes it.
++    pub fn window_geometry(&self) -> Rectangle<i32, Logical> {
++        let mut window_geo = self.window.geometry();
++        window_geo.loc += self.location.to_i32_round() + self.window_offset;
++        window_geo
++    }
+ }
+ 
+ struct NotSend<T>(pub T);
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index f21e10d..95510e0 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -84,6 +84,7 @@ use crate::{
+             close::{CloseKind, MAX_CLOSING, burn_seed, close_effect, wants_close_effect},
+             genie::{GENIE_DURATION, Genie, MinimizeStyle, genie_icon, minimize_style},
+             open::{MapKind, open_effect, same_app_icon, wants_open_effect},
++            wobbly::{FollowAction, Wobbly, follow_action, wants_wobbly},
+         },
+     },
+     config::Config,
+@@ -2488,6 +2489,21 @@ impl Shell {
+             return true;
+         }
+         let running = |mapped: &CosmicMapped| self.effects.running(&mapped.key(), now).is_some();
++        // A window being moved (wobbly) is drawn by its move grab, on each
++        // output it overlaps, and is in no layout meanwhile.
++        let output_geo = output.geometry().as_logical();
++        let grabbed = self.seats.iter().any(|seat| {
++            seat.user_data()
++                .get::<SeatMoveGrabState>()
++                .is_some_and(|grab| {
++                    grab.lock().unwrap().as_ref().is_some_and(|grab| {
++                        running(&grab.element()) && grab.window_geometry().overlaps(output_geo)
++                    })
++                })
++        });
++        if grabbed {
++            return true;
++        }
+         // Minimizing windows are drawn from the minimized lists.
+         let minimizing =
+             |minimized: &[MinimizedWindow]| minimized.iter().filter_map(|m| m.mapped()).any(running);
+@@ -2519,9 +2535,34 @@ impl Shell {
+     }
+ 
+     /// Runs the window effects' main-loop step: hands the effects waiting
+-    /// for their app's icon the rectangle the dock now reports, then drops
+-    /// the finished ones. Returns whether it dropped any.
++    /// for their app's icon the rectangle the dock now reports, hands the
++    /// wobbly windows where their move grab holds them (or ends them), then
++    /// drops the finished ones. Returns whether it dropped or ended any.
+     pub fn update_effects(&mut self, now: Instant) -> bool {
++        // Wobbly windows: where the move grab holds each, or its release;
++        // one no longer drawn as a plain window (maximized, fullscreen,
++        // minimized, gone) ends now.
++        let mut ended = false;
++        for key in self.effects.grab_followers() {
++            let grab = self.seats.iter().find_map(|seat| {
++                let grab = seat.user_data().get::<SeatMoveGrabState>()?.lock().unwrap();
++                grab.as_ref()
++                    .filter(|grab| grab.element().key() == key)
++                    .map(|grab| grab.grab_position())
++            });
++            let window = if grab.is_some() {
++                None
++            } else {
++                self.effect_windows()
++                    .find(|(mapped, _)| mapped.key() == key)
++                    .map(|(mapped, _)| (mapped.is_maximized(true), mapped.is_fullscreen(true)))
++            };
++            match follow_action(grab, window) {
++                FollowAction::Follow(grab) => self.effects.follow_grab(&key, Some(grab)),
++                FollowAction::Release => self.effects.follow_grab(&key, None),
++                FollowAction::End => ended |= self.effects.cancel_running(&key),
++            }
++        }
+         for key in self.effects.waiting_for_icon() {
+             let icon = self
+                 .effect_windows()
+@@ -2529,7 +2570,7 @@ impl Shell {
+                 .and_then(|(mapped, output)| effect_icon(output, &mapped.active_window()));
+             self.effects.set_icon(&key, now, icon);
+         }
+-        self.effects.retain_running(now)
++        self.effects.retain_running(now) || ended
+     }
+ 
+     /// Isotope: what the close effect needs to capture the window of
+@@ -4423,6 +4464,7 @@ impl Shell {
+ 
+         mapped.set_activate(true);
+         mapped.configure();
++        let key = mapped.key();
+ 
+         let grab = MoveGrab::new(
+             start_data,
+@@ -4437,6 +4479,21 @@ impl Shell {
+             evlh.clone(),
+         );
+ 
++        // Isotope: the window wobbles while it is moved (a maximized one
++        // was unmaximized above), or goes on settling from where it is.
++        let config = self.effects.config().clone();
++        if wants_wobbly(&config) {
++            let position = seat
++                .user_data()
++                .get::<SeatMoveGrabState>()
++                .and_then(|grab| grab.lock().unwrap().as_ref().map(|grab| grab.grab_position()));
++            if let Some(position) = position {
++                self.effects.start_following_grab(key, || {
++                    Box::new(Wobbly::new(config.wobbly_stiffness, position))
++                });
++            }
++        }
++
+         if grab.is_tiling_grab() {
+             self.set_overview_mode(Some(trigger), evlh.clone());
+         }

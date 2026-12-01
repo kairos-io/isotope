@@ -37,7 +37,10 @@ dock icon through a funnel and pours back out when it is restored; it
 applies after 0003) and
 `cosmic-comp/0005-isotope-spring-maximize.patch` (a window maximizes,
 restores and snaps to an edge with a spring that overshoots slightly,
-instead of COSMIC's tween; it applies after 0004).
+instead of COSMIC's tween; it applies after 0004) and
+`cosmic-comp/0006-isotope-wobbly.patch` (a window moved by the pointer
+bends like jelly on a 4x4 spring grid and settles when it is let go; it
+applies after 0005).
 
 The cosmic-comp patches are made as commits with `git format-patch -1
 --no-signature`, so their header is the commit message (the `From`,
