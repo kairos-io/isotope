@@ -376,8 +376,6 @@ func TestExtractRefusesEscapingPaths(t *testing.T) {
 		{"dot-dot entry", aiTree{"AppRun": "#!/bin/sh\n", "Zq": "evil"}, aiOpts{raw: true, patch: map[string]string{"Zq": ".."}}, "unsafe name"},
 		{"slash in a name", aiTree{"AppRun": "#!/bin/sh\n", "eKtc": "evil"}, aiOpts{raw: true, patch: map[string]string{"eKtc": "e/tc"}}, "unsafe name"},
 		{"absolute name", aiTree{"AppRun": "#!/bin/sh\n", "Ktmpx": "evil"}, aiOpts{raw: true, patch: map[string]string{"Ktmpx": "/tmpx"}}, "unsafe name"},
-		{"absolute symlink", aiTree{"AppRun": "#!/bin/sh\n", "usr/lib/x": "->/etc/passwd"}, aiOpts{}, "points outside"},
-		{"escaping symlink", aiTree{"AppRun": "#!/bin/sh\n", "usr/x": "->../../outside"}, aiOpts{}, "points outside"},
 		{"device", aiTree{"AppRun": "#!/bin/sh\n"}, aiOpts{pseudo: []string{"null c 0666 0 0 1 3"}}, "device"},
 		// A symlink and a directory of the same name: the directory's file
 		// would be written through the symlink.
@@ -411,6 +409,49 @@ func TestExtractRefusesEscapingPaths(t *testing.T) {
 	}
 }
 
+// Links that point outside the AppDir are kept as links with the image's own
+// targets (AppImages link fontconfig files to the system's), and the
+// extraction writes nothing through them. The LocalAI launcher's AppImage
+// has etc/fonts/conf.d/10-hinting-slight.conf ->
+// /usr/share/fontconfig/conf.avail/10-hinting-slight.conf.
+func TestExtractKeepsOutsideSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(dir, "outside")
+	if err := os.Mkdir(outside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(dir, "home", "cache")
+	links := map[string]string{
+		"etc/fonts/conf.d/10-hinting-slight.conf": "/usr/share/fontconfig/conf.avail/10-hinting-slight.conf",
+		"usr/lib/passwd": "/etc/passwd",
+		"usr/x":          "../../outside/x",
+		"usr/y":          "s/../../outside/y",
+		"usr/s":          ".",
+	}
+	tree := aiTree{"AppRun": "->usr/bin/app", "usr/bin/app": envAppRun}
+	for rel, target := range links {
+		tree[rel] = "->" + target
+	}
+	path := buildAppImage(t, dir, tree, aiOpts{})
+	before := listTree(t, outside)
+	appDir, err := extractAppImage(path, cache)
+	if err != nil {
+		t.Fatalf("an AppImage with links to outside files did not extract: %v", err)
+	}
+	for rel, want := range links {
+		got, err := os.Readlink(filepath.Join(appDir, rel))
+		if err != nil || got != want {
+			t.Errorf("%s -> %q (%v), want the image's own target %q", rel, got, err, want)
+		}
+	}
+	if after := listTree(t, outside); strings.Join(after, "\n") != strings.Join(before, "\n") {
+		t.Errorf("wrote outside the cache: %v", after)
+	}
+	if need, err := needsGlibc(appDir); err != nil || need {
+		t.Errorf("needsGlibc = %v, %v; want a native AppRun", need, err)
+	}
+}
+
 // Links that stay inside are kept, and none resolves outside the AppDir,
 // even through another link (s -> . then s/../x).
 func TestExtractKeepsInnerSymlinks(t *testing.T) {
@@ -424,16 +465,8 @@ func TestExtractKeepsInnerSymlinks(t *testing.T) {
 		"usr/lib/s":      "->.",
 		"usr/lib/x":      "->s/../../x",
 		"usr/share/self": "->../share",
-		// Lexically "outside" in the AppDir; written as is, the kernel
-		// would follow s to the AppDir, then climb out of it.
-		"s":   "->.",
-		"esc": "->s/../outside",
 	}
 	path := buildAppImage(t, dir, tree, aiOpts{setuid: []string{"usr/bin/app"}})
-	// What esc would reach, so that EvalSymlinks resolves it.
-	if err := os.MkdirAll(filepath.Join(cache, "outside"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	appDir, err := extractAppImage(path, cache)
 	if err != nil {
 		t.Fatal(err)

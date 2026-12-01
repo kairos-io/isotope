@@ -805,6 +805,12 @@ func glibcCreate() error {
 			c.Stdout, c.Stderr = &tail, &tail
 		}
 		if err := c.Run(); err != nil {
+			// distrobox-init's own failure (the packages it installs at
+			// the first start) is only in the container's log; read it
+			// before the container goes.
+			if logs, lerr := glibcDocker("logs", "--tail", "40", glibcBox); lerr == nil {
+				tail.WriteString("\n" + logs)
+			}
 			_, _ = glibcDocker("rm", "--force", glibcBox)
 			return glibcCreateError(image, tail.String(), err)
 		}
@@ -824,6 +830,14 @@ func glibcCreateError(image, out string, err error) error {
 		"i/o timeout", "temporary failure in name resolution", "connection refused", "could not resolve"} {
 		if strings.Contains(lower, s) {
 			return fmt.Errorf("The glibc container could not be created: the first run downloads %s, which needs the network. Connect to the network, then try again.", image)
+		}
+	}
+	// distrobox-init installs packages with the image's package manager at
+	// the first start; its mirror being down is not a Sengu or Docker fault.
+	for _, s := range []string{"failed to fetch", "unable to connect to", "cannot initiate the connection",
+		"unable to locate package", "some index files failed to download"} {
+		if strings.Contains(lower, s) {
+			return fmt.Errorf("The glibc container could not be set up: its first start installs packages from the distribution's archive (for %s, archive.ubuntu.com), which could not be reached or did not have them. Try again later; `sengu glibc create` shows the whole output.", image)
 		}
 	}
 	detail := lastLines(out, 3)

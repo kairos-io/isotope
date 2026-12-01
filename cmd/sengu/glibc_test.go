@@ -76,6 +76,11 @@ enter)
 	shift
 	[ "$1" = -- ] && shift
 	[ $# -eq 0 ] && exit 0
+	if [ "$*" = true ] && [ -n "$GLIBC_FAKE_INIT_FAIL" ]; then
+		# distrobox-init failed and the container stopped
+		echo "Error response from daemon: openat dev/ptmx: no such device" >&2
+		exit 1
+	fi
 	if [ "$*" = true ] && [ -n "$GLIBC_FAKE_WARMUP_SLEEP" ]; then
 		# distrobox's first-start setup
 		sleep "$GLIBC_FAKE_WARMUP_SLEEP"
@@ -109,6 +114,7 @@ pull)
 	if [ -n "$GLIBC_FAKE_PULL_FAIL" ]; then echo "$GLIBC_FAKE_PULL_FAIL" >&2; exit 1; fi
 	touch "$GLIBC_FAKE_STATE.image"
 	;;
+logs) printf '%s\n' "$GLIBC_FAKE_INIT_FAIL" ;;
 rm) rm -f "$GLIBC_FAKE_STATE" ;;
 ps) echo "1.2GB (virtual 1.3GB)" ;;
 esac
@@ -498,6 +504,38 @@ func TestOfflineCreateSaysTheNetwork(t *testing.T) {
 	}
 	if msg := f.stderr.String(); !strings.Contains(msg, "needs the network") {
 		t.Fatalf("message %q", msg)
+	}
+}
+
+// distrobox-init's first start fails inside the container (here apt cannot
+// reach Ubuntu's archive), the container stops, and distrobox enter only
+// says something about /dev/ptmx. The message comes from the container's
+// log, read before the half-made box is removed.
+func TestFailedFirstStartReadsTheBoxLog(t *testing.T) {
+	f := newGlibcFake(t)
+	t.Setenv("GLIBC_FAKE_INIT_FAIL", "W: Failed to fetch http://archive.ubuntu.com/ubuntu/dists/resolute/InRelease  Unable to connect to archive.ubuntu.com:80:\nE: Unable to locate package tzdata\nError: An error occurred")
+	if code := glibcRun(runOpts{}, "/bin/true", nil); code == 0 {
+		t.Fatal("ran")
+	}
+	calls := f.calls(t)
+	logs, rm := -1, -1
+	for i, c := range calls {
+		switch {
+		case strings.HasPrefix(c, "docker logs") && strings.Contains(c, "sengu-glibc"):
+			logs = i
+		case c == "docker rm --force sengu-glibc":
+			rm = i
+		}
+	}
+	if logs < 0 || rm < 0 || logs > rm {
+		t.Fatalf("the box log was not read before the box was removed: %v", calls)
+	}
+	// In a terminal distrobox's own output is shown as it runs; Sengu's
+	// last line is the reason.
+	lines := strings.Split(strings.TrimSpace(f.stderr.String()), "\n")
+	last := lines[len(lines)-1]
+	if !strings.Contains(last, "archive.ubuntu.com") || strings.Contains(last, "ptmx") {
+		t.Fatalf("last line %q: want the archive, not the /dev/ptmx noise", last)
 	}
 }
 

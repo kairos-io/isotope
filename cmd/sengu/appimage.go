@@ -16,11 +16,16 @@ package main
 // fresh temporary directory next to the cache entry:
 //   - every entry is listed and checked before anything is written: a name
 //     that is empty, ".", "..", or has a "/" or NUL fails, and so does a
-//     name twice in one directory, a device, a FIFO or a socket, and a
-//     symlink whose target is absolute or climbs out of the AppDir;
-//   - a symlink is written as a symlink with its cleaned target and never
-//     followed: every directory on a path is one this process made with
-//     mkdir, and files are created with O_EXCL|O_NOFOLLOW;
+//     name twice in one directory, a device, a FIFO or a socket;
+//   - a symlink is written as a symlink and never followed: every directory
+//     on a path is one this process made with mkdir (a squashfs symlink has
+//     no children, and a name is unique in its directory), and files are
+//     created with O_EXCL|O_NOFOLLOW. Its target is kept as the image has
+//     it, also an absolute one or one that climbs out of the AppDir
+//     (AppImages link etc/fonts/conf.d/* to /usr/share/fontconfig, for
+//     example): only the program follows it when it runs, as it would
+//     through the mounted image, and AppRun itself must resolve inside the
+//     AppDir (needsGlibc);
 //   - setuid, setgid, sticky and group or other write bits are dropped;
 //   - the total is the sum of the sizes the squashfs declares, refused when
 //     it is far larger than the image or than the free space, and no file
@@ -420,28 +425,16 @@ func appimageList(sq *squashfs.FileSystem, dir string, depth int, out *[]aiEntry
 }
 
 // appimageLinkTarget checks the target of the symlink at rel and returns
-// it cleaned. Cleaning leaves ".." only at the front, so the link climbs
-// through real directories this extraction made, never through another
-// link, and the climb is checked against the link's depth.
+// it as the image has it. Only an empty target or one with a NUL is
+// refused: the extraction writes nothing through a link, so where a link
+// points matters only to the program that follows it when it runs, as
+// through the mounted image (an absolute link to the system's fontconfig,
+// a link that climbs out of the AppDir).
 func appimageLinkTarget(rel, target string) (string, error) {
 	if target == "" || strings.ContainsRune(target, 0) {
 		return "", fmt.Errorf("its image has a damaged symlink (%s)", rel)
 	}
-	if path.IsAbs(target) {
-		return "", fmt.Errorf("its image has a symlink that points outside the AppImage (%s -> %s)", rel, target)
-	}
-	clean := path.Clean(target)
-	up := 0
-	for _, p := range strings.Split(clean, "/") {
-		if p != ".." {
-			break
-		}
-		up++
-	}
-	if up > strings.Count(rel, "/") {
-		return "", fmt.Errorf("its image has a symlink that points outside the AppImage (%s -> %s)", rel, target)
-	}
-	return clean, nil
+	return target, nil
 }
 
 // removeTree removes dir, making read-only directories in it writable
