@@ -25,6 +25,30 @@ asked the slot stays a third full, and it fills once the disk is open. The
 mark is the brand amber and cream of `theme/palette.toml` (`brand`,
 `brand_glow`), which never follow the desktop theme.
 
+### The first boot after an update
+
+With `sengu.upgraded` on the kernel command line the splash tells the update
+instead. The old system comes up full in the first slot. It goes to the right,
+its amber drains, and it becomes the open slot: the system that is kept. The
+new system rises in the place it left, and from there the story is the
+ordinary one, so both end on the same mark. Under the version it says
+"UPDATED · THE PREVIOUS SYSTEM IS KEPT", because two squares that change
+places do not explain themselves.
+
+The splash believes the word only on a boot of the active system
+(`cos-img/filename=/cOS/active.img` on the command line): a rollback, the boot
+loader's fallback and the recovery system never look like an update.
+`make test` holds that to the command lines of real boots.
+
+**Nothing sets the word yet.** An ordinary boot must not show an update that
+did not happen, so the story needs a signal that is true for one boot only.
+The plan: `sengu-updated` sets `sengu_upgraded=1` in the GRUB environment when
+an install finishes (it writes `next_entry` there already), and
+`grubmenu.cfg` turns it into `sengu.upgraded` in `extra_active_cmdline`, which
+only the active entry gets, and clears it with `save_env`. That is a change to
+the boot path and needs an upgrade tested in a VM. `--upgrade` shows the story
+without it.
+
 `--render=FILE.ppm --at=SECONDS [--size=WxH]` draws one frame without a
 framebuffer; `make test` checks that a settled frame shows the mark.
 `--slot=0|1|2 --progress=0..1 --digest=... --version=...` preview the row of
@@ -45,7 +69,8 @@ the picture `tools/gen-grub-bg.py` writes for the boot menu. `--line=`,
 - **Text**: the same story in character cells, for a VT with no framebuffer:
   the mark in block and box-drawing characters (amber and cream are colours
   11 and 15 of the console palette), then the name, the credit and the
-  version.
+  version. It has the update story too: the old system's block of cells goes
+  to the right in the dim colour and the open slot is drawn where it stops.
 - **No terminal**: prints `SENGU <version>` and exits.
 
 The version comes from `/etc/kairos/branding/splash/version`, which the

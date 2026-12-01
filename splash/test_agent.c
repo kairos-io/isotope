@@ -246,7 +246,34 @@ static void test_agent_late_dir(void) {
     rmdir(base);
 }
 
+/* The update story plays only on a boot of the active system that has the
+   word. The lines are those of real boots (bootargs.cfg): the active and the
+   previous system by root=LABEL and cos-img/filename, the recovery system as
+   an image (its root label is COS_SYSTEM) or as a squashfs. */
+static void test_update_boot(void) {
+#define BASE "console=ttyS0 console=tty1 splash net.ifnames=1 rd.cos.oemlabel=COS_OEM rd.cos.oemtimeout=10 panic=5 rd.emergency=reboot rd.shell=0 systemd.crash_reboot=yes quiet "
+#define ACTIVE BASE "root=LABEL=COS_ACTIVE cos-img/filename=/cOS/active.img loglevel=3 udev.log_level=3"
+#define PASSIVE BASE "root=LABEL=COS_PASSIVE cos-img/filename=/cOS/passive.img loglevel=3 udev.log_level=3"
+#define RECOVERY BASE "root=LABEL=COS_SYSTEM cos-img/filename=/cOS/recovery.img loglevel=3 udev.log_level=3"
+#define SQUASH BASE "root=live:LABEL=COS_RECOVERY rd.live.dir=/ rd.live.squashimg=/cOS/recovery.squashfs loglevel=3"
+    CHECK(cmdline_update_boot(ACTIVE " sengu.upgraded") == 1);
+    CHECK(cmdline_update_boot(ACTIVE " sengu.upgraded\n") == 1);
+    CHECK(cmdline_update_boot("sengu.upgraded " ACTIVE) == 1);
+    CHECK(cmdline_update_boot(ACTIVE) == 0);
+    CHECK(cmdline_update_boot(PASSIVE " sengu.upgraded") == 0);
+    CHECK(cmdline_update_boot(RECOVERY " sengu.upgraded") == 0);
+    CHECK(cmdline_update_boot(RECOVERY " sengu.upgraded vga=795 nomodeset kairos.reset") == 0);
+    CHECK(cmdline_update_boot(SQUASH " sengu.upgraded") == 0);
+    CHECK(cmdline_update_boot(ACTIVE " sengu.upgraded=0") == 0);
+    CHECK(cmdline_update_boot(ACTIVE " xsengu.upgraded") == 0);
+    CHECK(cmdline_update_boot(BASE "root=LABEL=COS_ACTIVE cos-img/filename=/cOS/active.img.old sengu.upgraded") == 0);
+    CHECK(cmdline_update_boot("rd.immucore.uki sengu.upgraded") == 0);
+    CHECK(cmdline_update_boot("") == 0);
+    CHECK(cmdline_update_boot(NULL) == 0);
+}
+
 int main(void) {
+    test_update_boot();
     test_parse();
     test_expiry();
     test_title();

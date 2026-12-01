@@ -23,7 +23,12 @@ test: test_agent sengu-splash
 	@./sengu-splash --render=test-frame.ppm --at=3 && \
 		LC_ALL=C grep -qF "$$(printf '\331\243\133')" test-frame.ppm && \
 		echo "splash frame has the mark" || { echo "splash frame has no mark"; exit 1; }
-	@rm -f test-frame.ppm
+	@# The update story ends on the same mark as the ordinary one.
+	@./sengu-splash --render=test-frame.ppm --bare --at=6 && \
+		./sengu-splash --render=test-upgrade.ppm --bare --at=6 --upgrade && \
+		cmp -s test-frame.ppm test-upgrade.ppm && \
+		echo "the update story ends on the mark" || { echo "the update story does not end on the mark"; exit 1; }
+	@rm -f test-frame.ppm test-upgrade.ppm
 
 clean:
-	@rm -f sengu-splash test_agent test-frame.ppm *.o
+	@rm -f sengu-splash test_agent test-frame.ppm test-upgrade.ppm *.o

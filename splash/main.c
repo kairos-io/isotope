@@ -2,8 +2,11 @@
  * /usr/bin/kairos-splash so Kairos runs it in both halves of the boot.
  *
  * The scene is the Sengu mark, drawn as the boot goes: the line, the two
- * slots under it, and the amber that fills the first slot. The text renderer
- * further down draws the wordmark only.
+ * slots under it, and the amber that fills the first slot. On the first boot
+ * after an update (sengu.upgraded on the kernel command line) it tells the
+ * update instead: the old system steps aside into the open slot and the new
+ * one fills the first. The text renderer further down does the same in
+ * character cells.
  *
  * Two renderers:
  *   - graphics (gfx_run): pixels straight into /dev/fb0, the framebuffer every
@@ -141,6 +144,11 @@ static const char *ART[ART_ROWS] = {
 };
 static const char *NAME = "s e n g u";
 static const char *TAG = "built on Hadron, by Kairos";
+static const char *UPDATED = "Updated. The previous system is kept.";
+
+/* The update story (see "The story" in the graphics part): set by
+   sengu.upgraded on the kernel command line, or by --upgrade for a preview. */
+static int g_upgrade;
 
 /* paint_mark: the mark as far as the story has come. The line is drawn from
    the left (cols of it), the slots show from `slots` on, and the amber fills
@@ -152,12 +160,21 @@ static void paint_mark(grid_t *g, int top, int left, int cols, int slots, int le
         while (*p) {
             int a = utf8_next(p, gl); if (!a) break;
             int block = !strcmp(gl, "\xe2\x96\x88");   /* a full block: the filled slot */
-            int show = r == 0 ? c < cols : slots && (!block || r > ART_ROWS - 1 - level);
+            int show = r == 0 ? c < cols : (block || slots) && (!block || r > ART_ROWS - 1 - level);
             if (show && !(a == 1 && gl[0] == ' '))
                 g_set(g, top + r, left + c, gl, block ? A_AMBER : A_CREAM);
             p += a; c++;
         }
     }
+}
+
+/* The old system on its way to the open slot, in the update story: the first
+   slot's block of cells, `shift` columns to the right (0 to 10, where the
+   open slot is), in the dim colour, so it reads as the one that is leaving. */
+static void paint_old(grid_t *g, int top, int left, int shift) {
+    for (int r = 1; r < ART_ROWS; r++)
+        for (int c = 0; c < 8; c++)
+            g_set(g, top + r, left + shift + c, "\xe2\x96\x88", A_DIM);
 }
 
 static void paint_center(grid_t *g, int row, const char *s, uint8_t col) {
@@ -270,11 +287,24 @@ static int text_run(double duration) {
            amber rising to a third and then to the top, the name, the rest. */
         int line = (int)(ART_COLS * (t - 0.25) / 0.55 + 0.5);
         if (line < 0) line = 0;
-        int level = t < 0.70 ? 0 : t < 1.55 ? 1 : t < 1.75 ? 2 : t < 1.95 ? 3 : 4;
-        paint_mark(&cur, top, left, line, t >= 0.55, level);
+        if (g_upgrade) {
+            /* The update story: the old system full, then on its way to the
+               right (ten columns in half a second), then the open slot; the
+               new one rises behind it. */
+            int shift = t < 1.05 ? 0 : t < 1.55 ? (int)((t - 1.05) * 20) : 10;
+            int level = t < 1.30 ? 0 : t < 1.55 ? 1 : t < 1.75 ? 2 : t < 1.95 ? 3 : 4;
+            if (t >= 0.55 && t < 1.05) paint_mark(&cur, top, left, line, 0, 4);
+            else {
+                paint_mark(&cur, top, left, line, t >= 1.55, level);
+                if (t >= 1.05 && t < 1.55) paint_old(&cur, top, left, shift);
+            }
+        } else {
+            int level = t < 0.70 ? 0 : t < 1.55 ? 1 : t < 1.75 ? 2 : t < 1.95 ? 3 : 4;
+            paint_mark(&cur, top, left, line, t >= 0.55, level);
+        }
         if (t >= 1.00) paint_center(&cur, name_row, NAME, A_CREAM);
         if (t >= 1.95) {
-            paint_center(&cur, tag_row, TAG, A_DIM);
+            paint_center(&cur, tag_row, g_upgrade ? UPDATED : TAG, A_DIM);
             if (g_ver[0]) paint_center(&cur, ver_row, g_ver, A_DIM);
             if (g_hotkey && rows - 2 > fr_b) paint_center(&cur, rows - 2, HINT, A_DIM);
         }
@@ -835,6 +865,9 @@ typedef struct {
     double slots;    /* 0..1: the two slots as they come up */
     double fill;     /* 0..1: how far the amber has filled the first slot, from the bottom */
     double flash;    /* 0..1: the first slot as it becomes full */
+    /* The update story only (old < 0 otherwise). */
+    double old;      /* 0..1: the old system as it comes up, full, in the first slot */
+    double move;     /* 0..1: its way to the open slot, where it is the outline */
 } scene_t;
 
 static double clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -921,10 +954,28 @@ static void draw_mark(canvas_t *c, const layout_t *l, const scene_t *s, double f
     /* the open slot: four bars, th wide, centred on its edge */
     double ox0 = MX(54) - floor(th / 2), ox1 = MX(92) - floor(th / 2) + th;
     double oy0 = MY(30) - floor(th / 2), oy1 = MY(68) - floor(th / 2) + th;
-    fill_rect(c, ox0, oy0, ox1, oy0 + th, C_BGLOW, a);
-    fill_rect(c, ox0, oy1 - th, ox1, oy1, C_BGLOW, a);
-    fill_rect(c, ox0, oy0 + th, ox0 + th, oy1 - th, C_BGLOW, a);
-    fill_rect(c, ox1 - th, oy0 + th, ox1, oy1 - th, C_BGLOW, a);
+    if (s->old >= 0) {
+        /* The update story. The old system is one rectangle that goes from
+           the first slot's place to the open slot's: on the way its amber
+           drains and its edge turns into the outline. The open slot is the
+           larger of the two (its outline is centred on the slot's edge), so
+           the rectangle grows by half the outline on each side as it goes;
+           at the end it is the open slot to the pixel. */
+        double p = s->move, q = p * p * (3 - 2 * p), oa = s->old * fade;
+        double x0 = fx0 + (ox0 - fx0) * q, x1 = fx1 + (ox1 - fx1) * q;
+        double y0 = fy0 + (oy0 - fy0) * q, y1 = fy1 + (oy1 - fy1) * q;
+        double drain = clamp01(p * 1.6), edge = clamp01(p * 1.6 - .25);
+        fill_rect(c, x0, y0, x1, y1, C_BRAND, oa * (1 - drain));
+        fill_rect(c, x0, y0, x1, y0 + th, C_BGLOW, oa * edge);
+        fill_rect(c, x0, y1 - th, x1, y1, C_BGLOW, oa * edge);
+        fill_rect(c, x0, y0 + th, x0 + th, y1 - th, C_BGLOW, oa * edge);
+        fill_rect(c, x1 - th, y0 + th, x1, y1 - th, C_BGLOW, oa * edge);
+    } else {
+        fill_rect(c, ox0, oy0, ox1, oy0 + th, C_BGLOW, a);
+        fill_rect(c, ox0, oy1 - th, ox1, oy1, C_BGLOW, a);
+        fill_rect(c, ox0, oy0 + th, ox0 + th, oy1 - th, C_BGLOW, a);
+        fill_rect(c, ox1 - th, oy0 + th, ox1, oy1 - th, C_BGLOW, a);
+    }
 #undef MX
 #undef MY
 }
@@ -1143,18 +1194,33 @@ static layout_t layout(const canvas_t *c) {
 #define T_FILL   1.55
 #define T_INFO   1.95
 #define FILL_HELD 0.36
+#define T_UP_MOVE 1.00   /* the update story: the old system leaves the first slot */
 
 static scene_t scene_at(double t) {
     scene_t s; memset(&s, 0, sizeof s);
+    s.old = -1;
     s.line = ease_out(seg(t, T_LINE, .55));
     s.slots = sstep(0, 1, seg(t, T_SLOTS, .45));
     s.fill = FILL_HELD * ease_out(seg(t, T_SLOTS + .15, .70)) + (1 - FILL_HELD) * ease_out(seg(t, T_FILL, .60));
     s.flash = t > T_FILL + .45 ? exp(-(t - T_FILL - .45) * 6) * seg(t, T_FILL + .45, .12) : 0;
+    if (g_upgrade) {
+        /* The update story, on the same clock. The old system comes up full
+           in the first slot, where the running system always is. Then it
+           goes to the right and becomes the open slot, and the new system
+           starts to rise in the place it left. From T_FILL on it is the
+           ordinary story: the slot fills to the top, and a passphrase holds
+           it at a third. So both stories end on the same mark, and a boot
+           that is cut short has still shown which slot is which. */
+        s.old = sstep(0, 1, seg(t, T_SLOTS, .35));
+        s.move = seg(t, T_UP_MOVE, T_FILL - T_UP_MOVE);
+        s.slots = sstep(0, 1, seg(t, T_UP_MOVE, .25));
+        s.fill = FILL_HELD * ease_out(seg(t, T_UP_MOVE + .20, T_FILL - T_UP_MOVE - .20)) + (1 - FILL_HELD) * ease_out(seg(t, T_FILL, .60));
+    }
     return s;
 }
 
 static int g_have_scene;      /* --line= and friends were given */
-static scene_t g_scene_set = { -1, -1, -1, 0 };
+static scene_t g_scene_set = { -1, -1, -1, 0, -1, 0 };
 
 /* One frame at t seconds on the story's clock. fade is 1 for full brightness,
    falling to 0 as the splash hands the screen over. Returns 1 when the whole
@@ -1196,6 +1262,8 @@ static int gfx_frame(canvas_t *c, const layout_t *l, double t, double fade, int 
     double ia = sstep(0, 1, seg(t, T_INFO, .45)) * fade;
     if (g_slot >= 0) draw_slots(c, l, ia);
     draw_version(c, l, l->ver_y, ia);
+    /* The update story says in words what the mark just did. */
+    if (g_upgrade) draw_center(c, F_CAPS, "UPDATED  \xc2\xb7  THE PREVIOUS SYSTEM IS KEPT", l->ver_y + (int)(30 * l->u), l->trk, C_LABEL, ia);
     /* The foot line: a note when there is something to say, the key hint
        while D does something, else the family credit. */
     if (g_note[0]) draw_center(c, F_SANS, g_note, l->foot_y, 0, C_WARN, ia);
@@ -1360,6 +1428,8 @@ int main(int argc, char **argv) {
         else if (!strncmp(a, "--note=", 7)) snprintf(g_note, sizeof g_note, "%s", a + 7);
         /* The mark on its ground, without the name and the text. */
         else if (!strcmp(a, "--bare")) g_bare = 1;
+        /* The update story, for --render previews and for a test boot. */
+        else if (!strcmp(a, "--upgrade")) g_upgrade = 1;
         /* The GRUB background tools/gen-grub-bg.py writes: the whole mark at
            the left of the screen, where the menu leaves room for it. */
         else if (!strcmp(a, "--grub")) {
@@ -1381,6 +1451,18 @@ int main(int argc, char **argv) {
            over that. */
     }
     load_version();
+    /* sengu.upgraded: this is the first boot after an update. Only a boot of
+       the active system can be that: on the previous system (a rollback or
+       the boot loader's fallback) or the recovery system the word is not
+       believed, so those never look like an update (agent.c). */
+    {
+        char buf[4096]; FILE *f = fopen("/proc/cmdline", "r");
+        if (f) {
+            size_t n = fread(buf, 1, sizeof buf - 1, f); fclose(f);
+            buf[n] = 0;
+            if (cmdline_update_boot(buf)) g_upgrade = 1;
+        }
+    }
     if (render) return render_ppm(render, rw, rh, at, prompt, hint);
     /* bootvine has the screen (started in the initramfs, it is still
        following the boot): draw nothing over it. */
