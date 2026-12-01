@@ -68,7 +68,8 @@ repo_mode() {
     check "an unknown command still exits 127" sh -c \
         "HOME=$t TERM=xterm bash --norc -i -c '. $PWD/$rc; nosuchcommand-sengu; [ \$? = 127 ]' 2>/dev/null"
     check "the skel ~/.bashrc sources /etc/bash.bashrc" grep -qx '\[ -r /etc/bash.bashrc \] && . /etc/bash.bashrc' rootfs/common/etc/skel/.bashrc
-    check "the user tmpfiles line copies it only when missing" grep -qx 'C %h/.bashrc - - - - /etc/skel/.bashrc' rootfs/common/usr/share/user-tmpfiles.d/sengu-bash.conf
+    check "the user tmpfiles line writes it only when missing, as the user" sh -c \
+        "grep -q '^f %h/.bashrc 0644 - - - .*\\\\n\\[ -r /etc/bash.bashrc \\] && \\. /etc/bash.bashrc\\\\n\$' rootfs/common/usr/share/user-tmpfiles.d/sengu-bash.conf && ! grep -q '^C ' rootfs/common/usr/share/user-tmpfiles.d/sengu-bash.conf"
     check "inputrc does not bind Ctrl+H (Backspace in some terminals)" sh -c "! grep -q 'C-h' rootfs/common/etc/inputrc"
     check "both image stages copy bash-completion" sh -c "[ \$(grep -c '^COPY --from=bash-completion /bash-completion /' Dockerfile) = 2 ]"
     check "server-config copies the bash files" sh -c "
@@ -90,11 +91,13 @@ image_mode() {
         mkdir -p -m 0700 /run/user/1000 && chown fixture: /run/user/1000
         rm -f /home/fixture/.bashrc
         su fixture -c "HOME=/home/fixture XDG_RUNTIME_DIR=/run/user/1000 systemd-tmpfiles --user --create"
-        cmp /etc/skel/.bashrc /home/fixture/.bashrc
+        test "$(stat -c %U /home/fixture/.bashrc)" = fixture
+        grep -qx "\[ -r /etc/bash.bashrc \] && . /etc/bash.bashrc" /home/fixture/.bashrc
         echo "# mine" > /home/fixture/.bashrc
         su fixture -c "HOME=/home/fixture XDG_RUNTIME_DIR=/run/user/1000 systemd-tmpfiles --user --create"
         test "$(cat /home/fixture/.bashrc)" = "# mine"
-        cp /etc/skel/.bashrc /home/fixture/.bashrc
+        rm /home/fixture/.bashrc
+        su fixture -c "HOME=/home/fixture XDG_RUNTIME_DIR=/run/user/1000 systemd-tmpfiles --user --create"
         su fixture -c "cd /home/fixture && env -i HOME=/home/fixture TERM=xterm-256color PATH=/usr/bin:/bin bash -i -c \"[ \\\"\\\$_SENGU_BASH\\\" = 1 ] && type -t _sengu_prompt && complete -p -D | grep -q _comp_complete_load && test -f /usr/share/bash-completion/completions-core/ssh.bash && [ \\\$HISTSIZE = 50000 ]\"" 2>&1
     ' 2>&1); then
         pass "a new user gets ~/.bashrc (kept when theirs), and a terminal loads the defaults and completion"
