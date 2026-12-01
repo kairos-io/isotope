@@ -315,6 +315,12 @@ jobs:
       - name: Automatic update files
         run: test/update/check-autoupdate.sh --repo
 
+      # The hidden boot menu: grubmenu.cfg's block, its names and paths held
+      # equal to sengu-updated's; the images are checked in
+      # desktop-images.yml and release.yml.
+      - name: Boot menu files
+        run: test/boot/check-boot-menu.sh --repo
+
       # The cursor theme (Bibata Modern Classic) on every desktop: the pin,
       # the stage copies and each session's setting; check-look.sh checks
       # the images.

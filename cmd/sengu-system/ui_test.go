@@ -59,6 +59,8 @@ type fakeDaemon struct {
 	fwBroken bool
 	// auto is what AutoUpdateStatus answers; SetAutoUpdate edits it.
 	auto AutoStatus
+	// bootMenu is BootMenuStatus.
+	bootMenu BootMenu
 	// creds are the credentials of the backup calls, by call, for the
 	// tests to check (the call strings never hold one).
 	creds []Credentials
@@ -315,6 +317,15 @@ func (f *fakeDaemon) AutoUpdateStatus() (AutoStatus, error) {
 }
 func (f *fakeDaemon) SetAutoUpdate(on bool) error {
 	return f.change("SetAutoUpdate", false, func() error { f.auto.Enabled, f.auto.Broken = on, ""; return nil }, fmt.Sprint(on))
+}
+func (f *fakeDaemon) BootMenuStatus() (BootMenu, error) {
+	err := f.do("BootMenuStatus")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.bootMenu, err
+}
+func (f *fakeDaemon) SetBootMenu(show bool) error {
+	return f.change("SetBootMenu", false, func() error { f.bootMenu.Show = show; return nil }, fmt.Sprint(show))
 }
 func (f *fakeDaemon) SetFirewall(on bool) error {
 	return f.change("SetFirewall", false, func() error { f.fw.On = on; return nil }, fmt.Sprint(on))

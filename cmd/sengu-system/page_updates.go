@@ -13,7 +13,7 @@ import (
 func init() {
 	pageMakers[PageUpdates] = func(u *UI) pageView {
 		p := &updatesPage{u: u}
-		u.onJobEnd(func(string, Status) { p.loadHistory(); p.loadAuto() })
+		u.onJobEnd(func(string, Status) { p.loadHistory(); p.loadAuto(); p.loadBootMenu() })
 		return p
 	}
 }
@@ -42,6 +42,12 @@ type updatesPage struct {
 	others                                              []widget.Clickable
 	image                                               *guikit.Field
 
+	// boot is BootMenuStatus, under u.mu; bootWorking while it changes
+	// (page_updates_bootmenu.go).
+	boot        bootMenuInput
+	bootWorking bool
+	bootToggle  widget.Clickable
+
 	// firm is the FIRMWARE section (firmware.go), under u.mu.
 	firm firmwareState
 	// appsLink opens the Apps page's Updates tab.
@@ -55,6 +61,7 @@ func (p *updatesPage) Shown() {
 	p.refresh(false)
 	p.loadHistory()
 	p.loadAuto()
+	p.loadBootMenu()
 	p.loadFirmware()
 	p.loadAppUpdates()
 }
@@ -235,6 +242,7 @@ func (p *updatesPage) Update(gtx layout.Context) {
 		u.reboot()
 	}
 	p.updateFirmwareClicks(gtx)
+	p.updateBootMenuClicks(gtx)
 	if p.rollback.Clicked(gtx) {
 		if u.writingFirmware() {
 			u.tell(i18n.T("Cannot restart"), i18n.T(firmwareWritingText))
@@ -419,6 +427,10 @@ func (p *updatesPage) Body(gtx layout.Context) layout.Dimensions {
 			c.gap(10)
 			c.add(u.group(u.actionRow("rollback", i18n.T("Restart into the previous system"), i18n.T("For the next boot only: the system you had before the last update."), nil,
 				guikit.Action{Click: &p.rollback, Kind: guikit.ButtonSecondary, Label: i18n.T("Restart…"), Disabled: !u.sys.Admin || u.writingFirmware()})))
+		}
+		if w := p.bootMenuSection(); w != nil {
+			c.gap(28)
+			c.add(w)
 		}
 		// Sengu's own releases stay here; the apps update on their page.
 		if l := appUpdatesLine(appsN); l != "" && u.hooks.Apps != nil {

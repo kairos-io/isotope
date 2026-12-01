@@ -209,6 +209,10 @@ type Daemon interface {
 	ResetFirewall() error
 	AutoUpdateStatus() (AutoStatus, error)
 	SetAutoUpdate(on bool) error
+	// BootMenuStatus and SetBootMenu: whether GRUB shows its menu at every
+	// start (hidden by default), behind polkit's settings action.
+	BootMenuStatus() (BootMenu, error)
+	SetBootMenu(show bool) error
 	// AddPrinter, RemovePrinter and SetDefaultPrinter change the CUPS
 	// queues through lpadmin, behind polkit's printers action.
 	AddPrinter(name, uri, info, location string) error
@@ -572,6 +576,23 @@ func autoFromDict(m map[string]dbus.Variant) AutoStatus {
 }
 
 func (d *busDaemon) SetAutoUpdate(on bool) error { return d.call(0, "SetAutoUpdate", nil, on) }
+
+// BootMenu is the daemon's BootMenuStatus: whether the boot menu shows at
+// every start, and why this boot cannot change it (Available false).
+type BootMenu struct {
+	Show, Available bool
+	Reason          string
+}
+
+func (d *busDaemon) BootMenuStatus() (BootMenu, error) {
+	var m map[string]dbus.Variant
+	if err := d.call(0, "BootMenuStatus", []any{&m}); err != nil {
+		return BootMenu{}, err
+	}
+	return BootMenu{Show: boolean(m, "show"), Available: boolean(m, "available"), Reason: str(m, "reason")}, nil
+}
+
+func (d *busDaemon) SetBootMenu(show bool) error { return d.call(0, "SetBootMenu", nil, show) }
 
 // printerTimeout covers AddPrinter, which waits while lpadmin asks the
 // printer what it can do (the daemon gives up after 90 s).

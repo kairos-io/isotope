@@ -52,6 +52,22 @@ Under **Other releases**, the page lists the other releases for your desktop. Cl
 
 Under **History**, the page lists the updates and the restarts into the previous system.
 
+## The boot menu
+
+The boot menu lets you start the previous system or the recovery system. It is hidden: the computer starts the system at once, straight to the Sengu logo.
+
+- To open the menu once, hold [[Shift]] or press [[Esc]] while the computer starts.
+- After an update that does not start, the menu shows by itself, and the computer starts the previous system.
+
+To show the menu at every start:
+
+1. Open **Sengu System**, then **Updates**.
+2. In **Boot menu**, next to **Show the boot menu at start**, click **Show**.
+
+To hide it again, click **Hide**. Only an administrator can change it. In a terminal, use `sengu boot-menu show` or `sengu boot-menu hide`.
+
+On the Trusted Boot edition the computer starts with systemd-boot, which this setting does not change.
+
 ## Firmware updates
 
 Sengu also updates the firmware of the computer and of its devices: for example the disks, USB devices, Thunderbolt docks and the system firmware. The firmware comes from the Linux Vendor Firmware Service (LVFS).

@@ -4315,6 +4315,39 @@ msgstr ""
 msgid "Install updates automatically"
 msgstr ""
 
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Shown. The boot menu shows at every start, for a few seconds, before the system starts."
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Hide"
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Hidden. The computer starts the system at once. To see the menu once, hold Shift or press Esc while the computer starts. After an update that does not start, the menu shows by itself."
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Show"
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Only an administrator can change the boot menu."
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+#, go-format
+msgid "Could not read the boot menu setting: %s"
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Boot menu"
+msgstr ""
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Show the boot menu at start"
+msgstr ""
+
 #: cmd/sengu-system/page_users.go
 msgid "Only an administrator can add, remove or change other users."
 msgstr ""

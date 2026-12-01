@@ -168,6 +168,8 @@ const busIntrospection = introspect.IntrospectDeclarationString + `<node>
     </method>
     <method name="AutoUpdateStatus"><arg name="status" type="a{sv}" direction="out"/></method>
     <method name="SetAutoUpdate"><arg name="on" type="b" direction="in"/></method>
+    <method name="BootMenuStatus"><arg name="status" type="a{sv}" direction="out"/></method>
+    <method name="SetBootMenu"><arg name="show" type="b" direction="in"/></method>
     <method name="RunAutoUpdate">
       <arg name="result" type="s" direction="out"/>
       <arg name="version" type="s" direction="out"/>

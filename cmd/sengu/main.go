@@ -57,6 +57,9 @@ Commands:
   reboot            restart the system into an installed update
   rollback          restart into the previous system, for the next boot only
       --yes              do not ask for confirmation
+  boot-menu [status|show|hide]
+                    show the boot menu at every start, or hide it (the
+                    default); see "sengu boot-menu help"
   ext [command]     system extensions: list, browse, info, install, enable,
                     disable, remove; see "sengu ext help"
   recovery [command]
@@ -169,6 +172,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdUsers(args, stdin, stdout, stderr)
 	case "firewall":
 		return cmdFirewall(args, stdout, stderr)
+	case "boot-menu":
+		return cmdBootMenu(args, stdout, stderr)
 	case "recovery":
 		return cmdRecovery(args, stdout, stderr)
 	case "backup":

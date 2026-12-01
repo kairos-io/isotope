@@ -463,6 +463,10 @@ jobs:
         shell: bash
         run: test/update/check-autoupdate.sh "${DESKTOP}-desktop:dev"
 
+      - name: Check the boot menu
+        shell: bash
+        run: test/boot/check-boot-menu.sh "${DESKTOP}-desktop:dev"
+
       - name: Check the time zone persistence
         shell: bash
         run: test/timezone/check-timezone.sh "${DESKTOP}-desktop:dev"

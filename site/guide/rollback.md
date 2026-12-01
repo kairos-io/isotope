@@ -40,6 +40,8 @@ When automatic updates are on, Sengu does not install the version that you left 
 
 The boot menu also has the previous system. Its entry ends in **(fallback)**. Use it when the desktop does not start and you cannot open Sengu System.
 
+The boot menu is hidden: the computer starts the system at once. To open it, hold [[Shift]] or press [[Esc]] while the computer starts, before the Sengu logo. After an update that does not start, the menu shows by itself. To show it at every start, see [The boot menu](updates.md#the-boot-menu).
+
 ## Tell us what went wrong
 
 If an update broke something, [report the problem](help.md#report-a-problem). Write the version that works and the version that does not. The **About** page of Sengu System shows the version.

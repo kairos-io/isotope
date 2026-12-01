@@ -4326,6 +4326,39 @@ msgstr "Sus aplicaciones de Flathub: "
 msgid "Install updates automatically"
 msgstr "Instalar las actualizaciones automáticamente"
 
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Shown. The boot menu shows at every start, for a few seconds, before the system starts."
+msgstr "Visible. El menú de arranque aparece en cada inicio, durante unos segundos, antes de que se inicie el sistema."
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Hide"
+msgstr "Ocultar"
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Hidden. The computer starts the system at once. To see the menu once, hold Shift or press Esc while the computer starts. After an update that does not start, the menu shows by itself."
+msgstr "Oculto. El equipo inicia el sistema de inmediato. Para ver el menú una vez, mantenga pulsada la tecla Mayús o pulse Esc mientras el equipo se inicia. Tras una actualización que no arranca, el menú aparece solo."
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Show"
+msgstr "Mostrar"
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Only an administrator can change the boot menu."
+msgstr "Solo un administrador puede cambiar el menú de arranque."
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+#, go-format
+msgid "Could not read the boot menu setting: %s"
+msgstr "No se pudo leer el ajuste del menú de arranque: %s"
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Boot menu"
+msgstr "Menú de arranque"
+
+#: cmd/sengu-system/page_updates_bootmenu.go
+msgid "Show the boot menu at start"
+msgstr "Mostrar el menú de arranque al iniciar"
+
 #: cmd/sengu-system/page_users.go
 msgid "Only an administrator can add, remove or change other users."
 msgstr "Solo un administrador puede añadir, quitar o cambiar otros usuarios."
