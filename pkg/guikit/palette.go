@@ -58,9 +58,9 @@ func Over(bg, c color.NRGBA, a float32) color.NRGBA {
 }
 
 // Palette is the colours and corner radii a window draws with. The
-// installer and Isotope Welcome draw with InstallerPalette, the night
-// colours above; Isotope System draws with its desktop's: CosmicPalette on
-// COSMIC, IsotopePalette elsewhere. Every widget of Theme takes its colours
+// installer and Sengu Welcome draw with InstallerPalette, the night
+// colours above; Sengu System draws with its desktop's: CosmicPalette on
+// COSMIC, SenguPalette elsewhere. Every widget of Theme takes its colours
 // from Theme.Colors.
 type Palette struct {
 	// Dark is true for light text on dark surfaces.
@@ -138,14 +138,14 @@ var InstallerPalette = Palette{
 	RadiusS: 8, RadiusM: 14,
 }
 
-// IsotopePalette is Isotope's theme (theme/palette.toml) as a palette: the
+// SenguPalette is Sengu's theme (theme/palette.toml) as a palette: the
 // night roles when dark, else the day ones. It is laid out as COSMIC lays
 // out a theme built from the same palette: the window and sidebar on base,
 // groups on surface.
-func IsotopePalette(dark bool) Palette {
-	r := isotopeNight
+func SenguPalette(dark bool) Palette {
+	r := senguNight
 	if !dark {
-		r = isotopeDay
+		r = senguDay
 	}
 	base, surface := RGB(r.base), RGB(r.surface)
 	text := RGB(r.text)

@@ -15,7 +15,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // ButtonKind is the look of a button.
@@ -90,7 +90,7 @@ type Field struct {
 	// field's border turns red too.
 	Err string
 	// SelectOnFocus selects the text when the field gets the focus, so
-	// typing replaces a prefilled value ("UTC", "isotope") instead of
+	// typing replaces a prefilled value ("UTC", "sengu") instead of
 	// appending to it.
 	SelectOnFocus bool
 	hadFocus      bool

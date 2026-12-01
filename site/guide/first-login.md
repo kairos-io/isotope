@@ -1,17 +1,17 @@
-# First login and Isotope Welcome
+# First login and Sengu Welcome
 
-After the installation, the computer starts Isotope. If you encrypted the disk, type the disk passphrase first. Then log in with the user name and password that you chose in the installer.
+After the installation, the computer starts Sengu. If you encrypted the disk, type the disk passphrase first. Then log in with the user name and password that you chose in the installer.
 
-## Isotope Welcome
+## Sengu Welcome
 
-At your first login, the **Isotope Welcome** window opens. It helps you set up the computer in a few steps. You can skip each step.
+At your first login, the **Sengu Welcome** window opens. It helps you set up the computer in a few steps. You can skip each step.
 
-![Isotope Welcome: Set up as new, Restore from a backup, or Skip setup.](../../cmd/isotope-welcome/testdata/1-welcome-1440x900.png)
+![Sengu Welcome: Set up as new, Restore from a backup, or Skip setup.](../../cmd/sengu-welcome/testdata/1-welcome-1440x900.png)
 
 On the first page, choose one of these:
 
 - **Set up as new**: go through the steps below.
-- **Restore from a backup**: bring back a computer from its Isotope backup. See [Restore on a new computer](backup.md#restore-on-a-new-computer). Only an administrator sees this choice, and only on a new computer.
+- **Restore from a backup**: bring back a computer from its Sengu backup. See [Restore on a new computer](backup.md#restore-on-a-new-computer). Only an administrator sees this choice, and only on a new computer.
 - **Skip setup**: close the window. You can open it again later.
 
 Click **Continue** to go to the next step. Click **Skip** to leave a step as it is. Click **Go back** to go to the previous step.
@@ -27,17 +27,17 @@ Click **Continue** to go to the next step. Click **Skip** to leave a step as it 
 | **Accessibility** | Make the screen easier to read: a larger display scale, or larger text. |
 | **Apps** | Choose a browser and other apps to install from Flathub. This step needs a network. |
 | **Shortcuts** | The most important keys. Click **Show all shortcuts** for the full list. |
-| **Ready** | What Isotope set up. If you changed the language, click **Log out** to use it. |
+| **Ready** | What Sengu set up. If you changed the language, click **Log out** to use it. |
 
-If you skip the **Apps** step because there is no network, Isotope reminds you at your next login.
+If you skip the **Apps** step because there is no network, Sengu reminds you at your next login.
 
 ## Languages
 
-Isotope System, Isotope Welcome, the installer and the update icon are translated into Italian and Spanish. They use the language of the system, which you choose in the **Language** step. The new language starts at your next login. In every other language they show English.
+Sengu System, Sengu Welcome, the installer and the update icon are translated into Italian and Spanish. They use the language of the system, which you choose in the **Language** step. The new language starts at your next login. In every other language they show English.
 
-![Isotope System in Italian: the Updates page.](../../cmd/isotope-system/testdata/i18n-it-updates-1100x720.png)
+![Sengu System in Italian: the Updates page.](../../cmd/sengu-system/testdata/i18n-it-updates-1100x720.png)
 
-To translate Isotope into your language:
+To translate Sengu into your language:
 
 1. Add the language code, for example `fr`, to [`pkg/i18n/po/LINGUAS`](../../pkg/i18n/po/LINGUAS).
 2. In the repository, run `go run ./tools/i18n update`. This makes the file `fr.po` in each folder under `pkg/i18n/po/`.
@@ -47,17 +47,17 @@ To translate Isotope into your language:
 
 When you change a text in the code, run `go run ./tools/i18n update` again and translate the new texts.
 
-## Open Isotope Welcome again
+## Open Sengu Welcome again
 
-Isotope Welcome opens only at the first login of each user. To open it again:
+Sengu Welcome opens only at the first login of each user. To open it again:
 
-1. Press [[Super+Escape]] to open the Isotope menu.
+1. Press [[Super+Escape]] to open the Sengu menu.
 2. Choose **Welcome**.
 
-You can also open one step from a terminal, for example `isotope welcome apps`. The steps are `apps`, `language`, `network`, `appearance`, `accessibility` and `shortcuts`.
+You can also open one step from a terminal, for example `sengu welcome apps`. The steps are `apps`, `language`, `network`, `appearance`, `accessibility` and `shortcuts`.
 
 ## Next steps
 
-- Learn the keys of your desktop: [Desktops, the Isotope menu and keys](desktops.md).
+- Learn the keys of your desktop: [Desktops, the Sengu menu and keys](desktops.md).
 - Install more apps: [Apps](apps.md).
 - Set up backups: [Backup and restore](backup.md).

@@ -1,7 +1,7 @@
 # guikit
 
-The shared look of Isotope's graphical tools: today the graphical installer
-(`cmd/isotope-install-gui/`), and the tools that must look like it, such as a first-login
+The shared look of Sengu's graphical tools: today the graphical installer
+(`cmd/sengu-install-gui/`), and the tools that must look like it, such as a first-login
 setup window. It is a Go package of its own, on Gio. It does not open a
 window itself, so `go test ./...` here needs no cgo and no GPU.
 
@@ -13,7 +13,7 @@ window itself, so `go test ./...` here needs no cgo and no GPU.
   licences in `fonts/`) and the shared text styles.
 - Widgets that know nothing about an app: buttons, text fields, labelled
   fields, radio and checkbox, cards, panels, warnings, links, headings, a
-  scrolled page, a pick list, the Isotope mark and the small icons.
+  scrolled page, a pick list, the Sengu mark and the small icons.
 - The window frame: the desktop background, the floating window, the sidebar
   with the step list (or, for an app whose pages are not a flow, the
   navigation list of `NavSidebar`), the page slide, the footer with its
@@ -26,5 +26,5 @@ window itself, so `go test ./...` here needs no cgo and no GPU.
   in the app.
 - The words of an app. A widget takes its text as arguments.
 - A change of look for one app only. A change here changes every tool:
-  check it with the installer's screenshot tests (`cmd/isotope-install-gui/testdata/`),
+  check it with the installer's screenshot tests (`cmd/sengu-install-gui/testdata/`),
   which are the reference for the look.

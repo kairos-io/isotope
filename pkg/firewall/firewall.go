@@ -1,5 +1,5 @@
-// Package firewall is what the isotope command (cmd/isotope/, which keeps
-// the rules in isotope-updated) and Isotope System (cmd/isotope-system/, which
+// Package firewall is what the sengu command (cmd/sengu/, which keeps
+// the rules in sengu-updated) and Sengu System (cmd/sengu-system/, which
 // asks for them) share about an allowed port: its shape and its checks, so
 // the window refuses what the daemon would refuse.
 package firewall
@@ -27,17 +27,17 @@ func (r Rule) String() string { return fmt.Sprintf("%d/%s", r.Port, r.Proto) }
 // an installed system that is reached over SSH (every server, and desktops
 // managed that way) keeps working when the firewall comes on. It is a rule
 // like any other: an administrator can remove it. The image ships the same
-// rules as /usr/share/isotope/firewall-default.nft, which the loader uses
+// rules as /usr/share/sengu/firewall-default.nft, which the loader uses
 // until there are saved settings.
 var Defaults = []Rule{{Port: 22, Proto: "tcp", Note: "SSH"}}
 
-// Status is the firewall as isotope-updated reports it: the saved setting
+// Status is the firewall as sengu-updated reports it: the saved setting
 // and what is loaded now, which differ when the unit failed or does not run
 // on this boot.
 type Status struct {
 	// On is the saved setting.
 	On bool
-	// Active says table inet isotope is loaded now.
+	// Active says table inet sengu is loaded now.
 	Active bool
 	// Skipped says this boot never runs the firewall: a live or install
 	// boot of an ISO. Changes are refused then.

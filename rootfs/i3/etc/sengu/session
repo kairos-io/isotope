@@ -1,0 +1,7 @@
+# The session name sengu-live-boot gives ly (the .desktop file name).
+SESSION=i3
+DESKTOP_NAME=i3
+DISPLAY_NAME=XLibre
+# The terminal sengu-update tray opens its dialogs in; split on spaces,
+# the command and its arguments follow.
+TERMINAL_EXEC="st -c SenguFloat -e"

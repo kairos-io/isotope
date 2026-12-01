@@ -1,17 +1,17 @@
-# Firmware updates (kairos-community/isotope#136, batch 3)
+# Firmware updates (kairos-io/sengu#136, batch 3)
 
 ## Intent
 
-Isotope updates the firmware of the machine and its devices with fwupd and
+Sengu updates the firmware of the machine and its devices with fwupd and
 the LVFS (Linux Vendor Firmware Service), as the big distributions do:
 
 - fwupd and its CLI `fwupdmgr` on the four desktops and the server;
-- a FIRMWARE section on Isotope System's Updates page: the devices fwupd can
+- a FIRMWARE section on Sengu System's Updates page: the devices fwupd can
   update, the update each one has, and an Update button with progress;
 - the tray says when a device has a firmware update;
 - the LVFS metadata is refreshed once a day on an installed system.
 
-The CLI is fwupd's own `fwupdmgr`. Isotope does not wrap it.
+The CLI is fwupd's own `fwupdmgr`. Sengu does not wrap it.
 
 ## Research
 
@@ -38,9 +38,9 @@ immucore, agent and sdk directories):
 
 | | Standard edition (GRUB) | Trusted Boot edition (systemd-boot, UKI) |
 |---|---|---|
-| ESP | `COS_GRUB`, vfat, 64 MiB (`sdk/constants: EfiSize`) | `COS_GRUB`, vfat, 4 GiB (Isotope's installer) or 15 GiB (agent default) |
+| ESP | `COS_GRUB`, vfat, 64 MiB (`sdk/constants: EfiSize`) | `COS_GRUB`, vfat, 4 GiB (Sengu's installer) or 15 GiB (agent default) |
 | Mounted at run time | no. Only `/run/cos/efi`, during an install or an upgrade (`EfiDirTransient`) | yes, at `/efi`, **read-only** (`immucore/pkg/state/steps_uki.go` `UKIMountESPPartition`, options `ro`). Kairos' own writers remount it read-write around one call (`kairos-init` `08_efi_assessment.yaml`, `09_systemd_services.yaml`) |
-| Secure Boot | off. Hadron builds shim from source and nobody signs it, so the firmware refuses it while Secure Boot is on | on, always: user mode with Isotope's PK, KEK and db (Microsoft's certificates kept in KEK and db) |
+| Secure Boot | off. Hadron builds shim from source and nobody signs it, so the firmware refuses it while Secure Boot is on | on, always: user mode with Sengu's PK, KEK and db (Microsoft's certificates kept in KEK and db) |
 | TPM unlock | not used for the boot chain | the disk key is sealed to a signed policy on PCR 11 only (`sdk/kcrypt/lock.go`: `publicKeyPcrs` default 11, no plain PCRs), so a firmware update does not stop the disk from unlocking |
 
 What fwupd does under Secure Boot (`plugins/uefi-capsule/fu-uefi-common.c`
@@ -56,21 +56,21 @@ db.
 - **Standard edition: capsules work.** Secure Boot is necessarily off, so the
   unsigned `fwupdx64.efi` starts. The ESP is not mounted at run time, so
   fwupd mounts it read-write through udisks2 (as root, which udisks2 always
-  allows), writes `\EFI\isotope\fwupdx64.efi` and the capsule, sets
+  allows), writes `\EFI\sengu\fwupdx64.efi` and the capsule, sets
   `BootNext`, and unmounts. After the restart the firmware applies the
-  capsule and boots `BootOrder`, whose first entry is Isotope's own
-  (`11_isotope_efi_boot_entry.yaml`). fwupd then reads the result from the
+  capsule and boots `BootOrder`, whose first entry is Sengu's own
+  (`11_sengu_efi_boot_entry.yaml`). fwupd then reads the result from the
   ESRT and its history (`/var/lib/fwupd/pending.db`, kept across reboots,
   see Persistent state) and removes the files from the ESP
   (`RebootCleanup=true`, the default). A capsule is usually 8 to 32 MiB;
   the 64 MiB ESP holds shim, GRUB and its config in a few MiB. fwupd checks
   the free space before it writes, so a capsule that does not fit fails
   before the restart, not at it. udisks2 marks the Kairos partitions
-  `UDISKS_IGNORE` and `UDISKS_SYSTEM` (`90-isotope-udisks-ignore.rules`); fwupd
+  `UDISKS_IGNORE` and `UDISKS_SYSTEM` (`90-sengu-udisks-ignore.rules`); fwupd
   reads neither hint as "skip" (it reads `HintSystem` only to call the ESP
   internal), so the rule stays as it is.
 - **Trusted Boot edition: capsules are off; every other device updates.**
-  `fwupdx64.efi` is not signed with Isotope's db key, and Secure Boot cannot
+  `fwupdx64.efi` is not signed with Sengu's db key, and Secure Boot cannot
   be off there, so the firmware would refuse it: fwupd stops before it
   writes anything ("cannot be found"), and the page would offer an update
   that always fails. Capsule-on-Disk needs no helper, but the ESP is mounted
@@ -106,7 +106,7 @@ The way to turn capsules on later, written here so it is not lost:
   `/efi` read-write around fwupd's write (Kairos' `ExecStartPre=mount -o
   remount,rw /efi` pattern). PCR 11 does not change with the firmware, so the
   disk still unlocks. A firmware update that resets the Secure Boot keys to
-  the factory set would stop Isotope's UKIs from booting until the keys are
+  the factory set would stop Sengu's UKIs from booting until the keys are
   enrolled again; that is the risk to test on real hardware first.
 - Server: udisks2 on the server, D-Bus activated only.
 
@@ -118,7 +118,7 @@ The way to turn capsules on later, written here so it is not lost:
    - `libusb` (1.0.30): fwupd needs `libusb_init_context` (>= 1.0.27).
    - `gnu-efi` (4.0.4), build time only, for `fwupd-efi`.
    - `fwupd-efi` (1.9): `fwupdx64.efi` in `/usr/lib/fwupd/efi`, with
-     Isotope's SBAT entry. Both fwupd stages use `--libexecdir=lib`, as
+     Sengu's SBAT entry. Both fwupd stages use `--libexecdir=lib`, as
      flatpak and polkit do: `/usr/libexec` is a persistent path on Kairos.
    - `fwupd` (2.1.10): the daemon, `fwupdmgr`, `fwupdtool`, the units, the
      D-Bus policy, the polkit actions and rule, the LVFS remote. It builds
@@ -144,7 +144,7 @@ The way to turn capsules on later, written here so it is not lost:
 3. **Persistent state.** fwupd keeps the LVFS metadata, the history and the
    pending updates in `/var/lib/fwupd`, and a cache it can rebuild in
    `/var/cache/fwupd`. Kairos rebuilds `/var` at every boot.
-   `/var/lib/fwupd` joins the paths of `94_isotope_state.yaml`
+   `/var/lib/fwupd` joins the paths of `94_sengu_state.yaml`
    (`CUSTOM_BIND_MOUNTS`, so `/usr/local/.state/var-lib-fwupd.bind`, as the
    saved networks and Bluetooth pairings), on the desktops and the server.
    Without it a capsule's result would be lost at the restart that applies
@@ -152,14 +152,14 @@ The way to turn capsules on later, written here so it is not lost:
 4. **Metadata refresh.** fwupd's own `fwupd-refresh.timer` and
    `fwupd-refresh.service` (`fwupdmgr refresh` as the `fwupd-refresh` user,
    added to the image's `/etc/passwd` in the `kairos` stage as `tss` is),
-   enabled in the image. Isotope's drop-ins make the timer daily
+   enabled in the image. Sengu's drop-ins make the timer daily
    (`OnCalendar=daily`, `RandomizedDelaySec=1h`, `Persistent=true`; fwupd's
    own is hourly) and give the timer and the service the firewall's
    `ConditionPathExists=!` lines for `/run/cos/live_mode`,
    `/run/cos/install_mode`, `/run/cos/uki_install_mode` and
-   `/run/isotope/live-desktop`: never on the live ISO, the installer or the
+   `/run/sengu/live-desktop`: never on the live ISO, the installer or the
    Trusted Boot install medium.
-   The service also has `ExecCondition=/usr/bin/isotope unmetered`: the
+   The service also has `ExecCondition=/usr/bin/sengu unmetered`: the
    refresh skips a metered connection with the same NetworkManager check as
    automatic updates (`Metered` yes or guess-yes skips, no NetworkManager
    runs, an unreadable answer skips; exit 1 is a skipped condition to
@@ -168,8 +168,8 @@ The way to turn capsules on later, written here so it is not lost:
 5. **Polkit.** fwupd's own actions let any active local user install a
    signed LVFS update to an internal or a plugged-in device without a
    password (`update-internal-trusted`, `update-hotplug-trusted`:
-   `allow_active` yes). Isotope's rule is that only `admin` changes the
-   machine. `50-isotope-fwupd.rules` (sorted before fwupd's own
+   `allow_active` yes). Sengu's rule is that only `admin` changes the
+   machine. `50-sengu-fwupd.rules` (sorted before fwupd's own
    `org.freedesktop.fwupd.rules`) answers every `org.freedesktop.fwupd.*`
    action:
    - YES for the `fwupd-refresh` user on `get-remotes` and
@@ -192,16 +192,16 @@ The way to turn capsules on later, written here so it is not lost:
    terminal on every desktop and over SSH. COSMIC has a graphical agent
    (cosmic-osd). sway, i3 and niri run none, so a graphical program there
    that asks for one of those actions gets "not authorized". That is the
-   chosen behaviour: Isotope System's FIRMWARE section only installs signed
+   chosen behaviour: Sengu System's FIRMWARE section only installs signed
    upgrades, which need no password, and when fwupd refuses anyway it says
    why ("needs the administrator password … run fwupdmgr in a terminal (for
    example: fwupdmgr downgrade)"). This is the opposite of the restore rule
-   (YES with no password, because Isotope System must do the restore
+   (YES with no password, because Sengu System must do the restore
    itself); here the rare actions have a terminal path.
 
-   **Flatpak callers.** isotope-updated refuses a caller whose
+   **Flatpak callers.** sengu-updated refuses a caller whose
    `/proc/PID/root` has `.flatpak-info`, before polkit is asked. fwupd is
-   not Isotope's daemon, and a polkit rule cannot do that check: polkit
+   not Sengu's daemon, and a polkit rule cannot do that check: polkit
    126 gives a rule the subject's user, groups, session, seat, `local`,
    `active` and its *system* unit (`system_unit`, `no_new_privileges`),
    and a Flatpak app and the rest of the session share one system unit,
@@ -215,9 +215,9 @@ The way to turn capsules on later, written here so it is not lost:
    Reading the devices and their updates (`GetDevices`, `GetUpgrades`)
    needs no polkit, so the tray works for every user.
    `test/polkit/check-polkit-rules.sh` runs 43 fwupd cases.
-6. **Isotope System.** The Updates page gets a FIRMWARE section, after
+6. **Sengu System.** The Updates page gets a FIRMWARE section, after
    automatic updates, through `pkg/fwupd` (pure Go, also used by the tray):
-   fwupd's D-Bus API on the system bus, as the user, no daemon of Isotope's
+   fwupd's D-Bus API on the system bus, as the user, no daemon of Sengu's
    in between.
    - Each updatable device: its name, vendor and version. A device with an
      update says "Version X is available" with the release's summary and
@@ -230,34 +230,34 @@ The way to turn capsules on later, written here so it is not lost:
    - A device that needs a restart (`NeedsReboot`: the capsule is staged)
      says "Restart to finish the firmware update" with "Restart…", which asks
      first and then goes through the page's existing restart
-     (`isotope-updated`'s `Reboot`), so the A/B logic and its checks stay in
+     (`sengu-updated`'s `Reboot`), so the A/B logic and its checks stay in
      one place.
    - fwupd not on the bus (the agent, a broken install): "Firmware updates are
      not available on this system." Not on the live system: the Updates
      page already says to install first.
-7. **The tray.** `watchFirmware` in `cmd/isotope`: five minutes after the
+7. **The tray.** `watchFirmware` in `cmd/sengu`: five minutes after the
    session starts and every six hours, the devices with an upgrade. One
-   notification per device and version, with an "Open Isotope System" button
-   (`isotope system updates`); the record is
-   `$XDG_STATE_HOME/isotope-update/firmware-notified` (one `device version`
+   notification per device and version, with an "Open Sengu System" button
+   (`sengu system updates`); the record is
+   `$XDG_STATE_HOME/sengu-update/firmware-notified` (one `device version`
    line each). Not with `--no-icon`, not on the live desktop (the tray does
-   not run there) and only when Isotope System is installed. A failure is
+   not run there) and only when Sengu System is installed. A failure is
    logged, never a notification.
 8. **CLI.** `fwupdmgr`, unchanged.
 9. **No restart during a firmware write.** fwupd's logind plugin holds a
    `block` inhibitor on `shutdown` while it writes (who `fwupd`, why
-   "Firmware Update in Progress"). isotope-updated restarts as root with
+   "Firmware Update in Progress"). sengu-updated restarts as root with
    `systemctl reboot`, which skips inhibitors (root has
    `reboot-ignore-inhibit`). So `Reboot` and `RebootPrevious` first call
    logind's `ListInhibitors` and refuse while a `block` inhibitor covers
    `shutdown` (`Refused`, the sentence: "A firmware update is being
    written. Restarting now could damage the device. Try again when it is
-   done."; another program's block names it). isotope-updated's own
+   done."; another program's block names it). sengu-updated's own
    inhibitor is skipped: its jobs are refused by state. An unreadable list
    does not block. logind, not fwupd's `Status` property: reading `Status`
    would D-Bus-activate fwupd (which enumerates the hardware first) on every
    restart, a stopped fwupd has nothing to say, and logind also covers a
-   write by `fwupdtool`, which is not the daemon. Isotope System turns off
+   write by `fwupdtool`, which is not the daemon. Sengu System turns off
    "Restart now", "Restart into the previous system" and the firmware
    "Restart…" while it has fwupd write, and a restart asked anyway (from a
    dialog) says the same sentence without calling the daemon; the tray's
@@ -266,9 +266,9 @@ The way to turn capsules on later, written here so it is not lost:
 10. **Secure Boot after a capsule.** Many vendor capsules reset the
    firmware settings to their defaults, which turn Secure Boot on; the
    standard edition's shim is not signed, so the computer then does not
-   start Isotope until Secure Boot is off again. The confirmation of a
+   start Sengu until Secure Boot is off again. The confirmation of a
    `uefi_capsule` device's update says: "Some firmware updates turn Secure
-   Boot back on. If the computer then does not start Isotope, turn Secure
+   Boot back on. If the computer then does not start Sengu, turn Secure
    Boot off in the firmware setup."
 11. **Licences.** The `libusb`, `fwupd-efi` and `fwupd` stages install
    their `COPYING` (LGPL-2.1+) in `/usr/share/licenses/<name>/`, and
@@ -294,7 +294,7 @@ The `fwupd-efi` and `fwupd-runtime` stages were built on this branch (not a
 whole image): fwupd 2.1.10 configures and links on the Hadron musl toolchain,
 `fwupdtool --version` and `get-plugins` run (with `uefi_capsule`, `nvme`,
 `thunderbolt`, `redfish`), the LVFS remote asks for `firmware.xml.zst`
-(libxmlb has zstd), `fwupdx64.efi` is a PE32+ with the `fwupd-efi.isotope`
+(libxmlb has zstd), `fwupdx64.efi` is a PE32+ with the `fwupd-efi.sengu`
 SBAT line, and `fwupd-runtime` is 11 MiB.
 
 ## Tests
@@ -303,11 +303,11 @@ SBAT line, and `fwupd-runtime` is 11 MiB.
   `Install` with the descriptor, the progress properties, fwupd's
   `NothingToDo` error), and the download against an `httptest` TLS server
   (checksum, size cap, HTTPS only).
-- `cmd/isotope-system`: the section's states with a fake firmware hook, the
+- `cmd/sengu-system`: the section's states with a fake firmware hook, the
   update flow, the restart question, a non-admin's click; the golden
   screenshots `testdata/firmware-*.png` (`firmware_screenshot_test.go`, its
   helpers prefixed `firmware`).
-- `cmd/isotope`: the tray's notifications, once per device and version.
+- `cmd/sengu`: the tray's notifications, once per device and version.
 - `test/polkit/check-polkit-rules.sh`: the fwupd rule's cases.
 - `test/firmware/check-firmware.sh --repo` (CI) and `IMAGE`: the files,
   the timer, the persistence, the polkit rule, `DisabledPlugins` on the
@@ -316,7 +316,7 @@ SBAT line, and `fwupd-runtime` is 11 MiB.
 ## Manual (needs real hardware)
 
 - A BIOS capsule that turns Secure Boot back on: the machine does not
-  start Isotope until Secure Boot is turned off in the firmware setup;
+  start Sengu until Secure Boot is turned off in the firmware setup;
   check the confirmation's warning matches what happens.
 - A restart asked while a dock or SSD update is being written: refused
   with the firmware sentence.

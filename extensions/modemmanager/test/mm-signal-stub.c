@@ -11,7 +11,7 @@ static gboolean ping(gpointer data)
 {
     (void)data;
     g_dbus_connection_emit_signal(bus, NULL, "/org/freedesktop/ModemManager1",
-                                  "org.freedesktop.ModemManager1.IsotopeTest", "Ping", NULL, NULL);
+                                  "org.freedesktop.ModemManager1.SenguTest", "Ping", NULL, NULL);
     g_dbus_connection_flush_sync(bus, NULL, NULL);
     return G_SOURCE_CONTINUE;
 }

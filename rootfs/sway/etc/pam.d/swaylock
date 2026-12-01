@@ -11,6 +11,6 @@
 # Both modules come only with the extension, and a line that starts with "-"
 # is skipped when its module is missing: without the extension this file is
 # `auth include login` alone.
--auth      [success=done default=ignore]  pam_isotope_unix.so  nullok
+-auth      [success=done default=ignore]  pam_sengu_unix.so  nullok
 -auth      sufficient   pam_fprintd.so  timeout=10
 auth       include      login

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // ExecResult is the outcome of one exec-mode run.

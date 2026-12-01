@@ -1,7 +1,7 @@
-Welcome to Isotope Server, the headless edition of Isotope, built from source on Kairos.
+Welcome to Sengu Server, the headless edition of Sengu, built from source on Kairos.
 
   Network    : nmcli device status   ·   sudo nmcli connection modify …
-  Updates    : isotope   ·   isotope upgrade
-  Extensions : isotope ext list   ·   isotope ext browse
-  Backups    : isotope backup init <dir>   ·   isotope backup
+  Updates    : sengu   ·   sengu upgrade
+  Extensions : sengu ext list   ·   sengu ext browse
+  Backups    : sengu backup init <dir>   ·   sengu backup
   Containers : docker ps   ·   docker run --rm hello-world

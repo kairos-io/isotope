@@ -2,7 +2,7 @@
 # The checks are strings that the inner sh expands, on purpose.
 # shellcheck disable=SC2016
 # COSMIC window effects: the defaults in the cosmic-config context
-# io.kairos.Isotope.Effects (version dir v1, one file per key, one RON value
+# io.kairos.Sengu.Effects (version dir v1, one file per key, one RON value
 # and a newline in each), and the two programs that read them.
 #
 #   test/cosmic/check-effects.sh --repo   the tree: each default file has
@@ -24,7 +24,7 @@ finish() {
     exit "$fail"
 }
 
-ctx=io.kairos.Isotope.Effects
+ctx=io.kairos.Sengu.Effects
 rel=usr/share/cosmic/$ctx/v1
 # key=value, one per line.
 defaults='enabled=true
@@ -63,7 +63,7 @@ repo_mode() {
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor k v
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }

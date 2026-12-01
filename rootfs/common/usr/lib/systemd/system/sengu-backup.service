@@ -1,0 +1,14 @@
+[Unit]
+Description=Sengu scheduled backup
+Documentation=https://github.com/kairos-io/sengu
+# Started by sengu-backup.timer. `sengu backup --scheduled` does nothing
+# unless `sengu backup schedule daily|weekly` turned it on, and skips a USB
+# disk that is not plugged in.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sengu backup --scheduled
+Nice=10
+IOSchedulingClass=idle

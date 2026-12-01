@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a built Isotope site (the Pages artifact).
+"""Check a built Sengu site (the Pages artifact).
 
     python3 site/check.py DIR [--catalog] [--external]
 
@@ -28,9 +28,9 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/isotope")
+REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/sengu")
 DOWNLOAD = re.compile(
-    rf"^https://github\.com/{re.escape(REPO)}/(releases/latest|releases/download/v[^/]+/isotope-[a-z0-9]+(-vm|-uki)?-v[^/]+-amd64\.iso(\.sha256)?)$"
+    rf"^https://github\.com/{re.escape(REPO)}/(releases/latest|releases/download/v[^/]+/sengu-[a-z0-9]+(-vm|-uki)?-v[^/]+-amd64\.iso(\.sha256)?)$"
 )
 
 
@@ -166,7 +166,7 @@ def check_guide(root, pages):
 
 def reachable(url):
     for method in ("HEAD", "GET"):
-        req = urllib.request.Request(url, method=method, headers={"User-Agent": "isotope-site-check"})
+        req = urllib.request.Request(url, method=method, headers={"User-Agent": "sengu-site-check"})
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
                 if r.status < 400:

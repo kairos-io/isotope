@@ -7,7 +7,7 @@
 #   scripts/uki-release-keys.sh upload <dir>     the CI keys from <dir> as secrets
 #
 # Env:
-#   REPO          repository for the secrets (default kairos-io/isotope)
+#   REPO          repository for the secrets (default kairos-io/sengu)
 #   DAYS          certificate lifetime for generate (default 3650)
 #   AURORA_IMAGE  AuroraBoot image (default: the Makefile pin)
 #   DRY_RUN=1     upload: print what would be set, set nothing
@@ -20,7 +20,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="${REPO:-kairos-io/isotope}"
+REPO="${REPO:-kairos-io/sengu}"
 DAYS="${DAYS:-3650}"
 AURORA_IMAGE="${AURORA_IMAGE:-$(make -s print-aurora-image)}"
 
@@ -55,7 +55,7 @@ generate)
   # option ROMs (graphics cards, some NICs) are signed by Microsoft, and a
   # machine that cannot load them may not show a screen.
   docker run --rm -u "$(id -u):$(id -g)" -v "$(cd "$dir" && pwd)":/keys "$AURORA_IMAGE" \
-    genkey -e "$DAYS" --output /keys "Isotope"
+    genkey -e "$DAYS" --output /keys "Sengu"
   check_keys "$dir"
   echo
   echo "Keys are in $dir. Next:"

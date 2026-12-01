@@ -1,11 +1,11 @@
 # Translations: gettext catalogs, Italian and Spanish
 
-Issue: kairos-community/isotope#136, item "Translations". The maintainer asked
+Issue: kairos-io/sengu#136, item "Translations". The maintainer asked
 for Italian and Spanish first.
 
 ## Intent
 
-Isotope System, Isotope Welcome, the installer (graphical and text) and the
+Sengu System, Sengu Welcome, the installer (graphical and text) and the
 tray speak the user's language. The catalogs are ordinary gettext PO files,
 so a translator can use any PO editor, and adding a language is a file and
 two commands. Nothing needs cgo or the host's gettext tools.
@@ -25,7 +25,7 @@ two commands. Nothing needs cgo or the host's gettext tools.
    `leonelquinteros/gotext` has no writer for a msgmerge.
 2. **Off until a program turns it on.** Every call returns English until
    `i18n.Init()` (or `SetLanguage`) runs. The GUIs call `Init` in `main`;
-   in `cmd/isotope` only the `tray` subcommand does, so the CLI, its
+   in `cmd/sengu` only the `tray` subcommand does, so the CLI, its
    `--help` and its errors stay English, even where they share a function
    with the tray. Tests that do not call it see the source strings, so no
    existing test or golden changed.
@@ -36,9 +36,9 @@ two commands. Nothing needs cgo or the host's gettext tools.
    (`i18n.Candidates`). English (`en*`) or no catalog is English.
 4. **Catalogs embedded with `go:embed`**, in `pkg/i18n/po/<domain>/<lang>.po`
    next to each domain's template `<domain>.pot`. Five domains, one per
-   surface plus the shared widgets: `isotope-system`, `isotope-welcome`,
-   `isotope-installer` (`cmd/isotope-install-gui`, `cmd/isotope-install-ui`,
-   `pkg/installer`), `isotope-tray` (`cmd/isotope`) and `guikit`. At run
+   surface plus the shared widgets: `sengu-system`, `sengu-welcome`,
+   `sengu-installer` (`cmd/sengu-install-gui`, `cmd/sengu-install-ui`,
+   `pkg/installer`), `sengu-tray` (`cmd/sengu`) and `guikit`. At run
    time the domains of a language are merged into one table: a msgid means
    one thing everywhere, and the check fails when two domains translate it
    differently. Every binary carries every domain (about 200 KB per
@@ -68,12 +68,12 @@ two commands. Nothing needs cgo or the host's gettext tools.
    use indexed verbs (`%[1]s`); a plural whose singular drops the count
    formats only the arguments it uses (`Nf` drops the extras, so English
    "One update" works too).
-7. **What is not translated.** Log lines, the `isotope` CLI and its
+7. **What is not translated.** Log lines, the `sengu` CLI and its
    `--help`, identifiers, D-Bus and JSON keys, paths, commands, product
    names, and data: keyboard layout descriptions (xkeyboard-config's),
    time zone names, a locale's own name on the Language page, app names and
    summaries from Flathub, the daemon's own error and detail texts (the
-   root `isotope-updated` has no session language; its sentences show as it
+   root `sengu-updated` has no session language; its sentences show as it
    sends them), and the text of `pkg/*` packages other than `guikit` and
    `installer` (pkg/shares' notifications, pkg/flatpak's errors). The
    shortcut sheet is generated from the configs and stays English.
@@ -85,11 +85,11 @@ two commands. Nothing needs cgo or the host's gettext tools.
 9. **The language reaches the next session through `LANG`, which already
    existed.** The Welcome page's Language step (`SetLocale`) and the
    installer (`Choice.Locale`, the live session's language) write
-   `/etc/locale.conf`; `/etc/profile.d/isotope-locale.sh` exports `LANG`
+   `/etc/locale.conf`; `/etc/profile.d/sengu-locale.sh` exports `LANG`
    from it for the login shell; sway's and i3's `start-desktop` source it
    and push `LANG` to the user manager and D-Bus activation; niri and
    COSMIC import the login environment. So the tray (started by the
-   session), Isotope Welcome (`--login`), Isotope System (from the menu, the
+   session), Sengu Welcome (`--login`), Sengu System (from the menu, the
    tray, the launcher) start with it, and `Init` picks the catalog. The
    live installer window also takes the `lang` of the live welcome's
    `live-choices.json` (`SetLanguage`), since `sudo` may not carry `LANG`.
@@ -98,7 +98,7 @@ two commands. Nothing needs cgo or the host's gettext tools.
    welcome does, since it applies the live session's language at once
    (its `SessionLocale` hook also calls `SetLanguage`).
 10. **Layout.** Italian and Spanish run 20-30% longer. Goldens in `it`
-    (and `es` for Isotope System) hold the longer text in the widgets; see
+    (and `es` for Sengu System) hold the longer text in the widgets; see
     "Tests". Most widgets already wrap. One did not: the installer's summary
     rows cut their value to one line and gave the name column a fixed
     height, so "Attiva, passphrase a ogni avvio · chiave di ripristino
@@ -139,15 +139,15 @@ two commands. Nothing needs cgo or the host's gettext tools.
 | Remote desktop | Desktop remoto | Escritorio remoto |
 | fingerprint | impronta digitale | huella digital |
 
-Never translated: Isotope, Isotope System, Isotope Welcome, Kairos, Hadron,
+Never translated: Sengu, Sengu System, Sengu Welcome, Kairos, Hadron,
 Flathub, Flatpak, COSMIC, sway, i3, niri, Noctalia, NetworkManager,
 WireGuard, Wi-Fi, Bluetooth, USB, TPM, LUKS, Secure Boot, Trusted Boot,
 key names.
 
 ## Non-goals
 
-- Translating the `isotope` CLI, the shell menus (`isotope-menu`,
-  `isotope-pick` lists), the shortcut sheet, COSMIC's own apps, the
+- Translating the `sengu` CLI, the shell menus (`sengu-menu`,
+  `sengu-pick` lists), the shortcut sheet, COSMIC's own apps, the
   login screens, the boot splash and the text that the root daemon
   composes. Each is its own catalog later, if wanted.
 - Right-to-left layout and scripts the interface font (Inter) does not
@@ -169,13 +169,13 @@ key names.
   translator notes, merge keeping translations, stale template, missing
   translations, wrong verbs, conflicting translations across domains, a
   stray import, non-literal arguments).
-- `cmd/isotope-install-gui`: the live window takes the language of the
+- `cmd/sengu-install-gui`: the live window takes the language of the
   live session's choices.
 - Screenshot goldens (`TestI18nScreenshots` in each package; Ubuntu 24.04's
   Mesa, as the other goldens; `-update` rewrites them):
-  `cmd/isotope-system/testdata/i18n-{it,es}-updates-1100x720.png`,
-  `cmd/isotope-welcome/testdata/i18n-it-{1-welcome,ready-language-changed}-*.png`,
-  `cmd/isotope-install-gui/testdata/i18n-it-{1-welcome,3-account,5-encryption,7-summary}-*.png`,
+  `cmd/sengu-system/testdata/i18n-{it,es}-updates-1100x720.png`,
+  `cmd/sengu-welcome/testdata/i18n-it-{1-welcome,ready-language-changed}-*.png`,
+  `cmd/sengu-install-gui/testdata/i18n-it-{1-welcome,3-account,5-encryption,7-summary}-*.png`,
   at 1440x900 and 1024x768. The English goldens are unchanged.
 - `test/i18n/check-i18n.sh --repo` (CI): `tools/i18n check`, every program's
   `Init`, the LANG chain (the profile script run against a temporary
@@ -186,7 +186,7 @@ key names.
 ## Manual checks on a booted desktop
 
 - Choose Italiano on the Welcome page's Language step, log out and in:
-  the tray menu, Isotope System and `isotope welcome` are in Italian on
+  the tray menu, Sengu System and `sengu welcome` are in Italian on
   sway, i3, niri and COSMIC. Same for Español.
 - On the live desktop, choose Italiano in the live welcome and install:
   the installer window is in Italian, and the installed system's first

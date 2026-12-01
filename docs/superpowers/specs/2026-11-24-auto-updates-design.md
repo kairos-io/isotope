@@ -1,4 +1,4 @@
-# Automatic updates (kairos-community/isotope#136, batch 2)
+# Automatic updates (kairos-io/sengu#136, batch 2)
 
 ## Intent
 
@@ -8,33 +8,33 @@ slot by itself, in the background, and says "Restart to finish". Nothing
 restarts by itself. The setting is off by default.
 
 #136's wording: an "Automatic updates" setting on the Updates page: off, or
-download and install at the next restart. `isotope-updated` stages the
+download and install at the next restart. `sengu-updated` stages the
 upgrade, and the tray says "Restart to finish".
 
 ## Decisions
 
 1. **Where the setting lives.**
-   - `isotope-updated` method `SetAutoUpdate(b on)`, behind the existing
-     polkit action `io.kairos.isotope-update.settings` (admin only, no
+   - `sengu-updated` method `SetAutoUpdate(b on)`, behind the existing
+     polkit action `io.kairos.sengu-update.settings` (admin only, no
      Flatpak callers). The action is "machine settings an administrator
      changes" (today the system language); an on/off switch is that. A new
      action would add a policy entry and nothing the admin rule does not
-     already decide, since `50-isotope-update.rules` answers every
-     `io.kairos.isotope-update.*` action the same way.
-   - It persists in `/oem/96_isotope_autoupdate.yaml` (96 is free: the /oem
+     already decide, since `50-sengu-update.rules` answers every
+     `io.kairos.sengu-update.*` action the same way.
+   - It persists in `/oem/96_sengu_autoupdate.yaml` (96 is free: the /oem
      files are 90-95 and 99). The file is a cloud-config with only a `name`
-     and the `isotope_autoupdate: {enabled: BOOL}` key, which yip ignores.
+     and the `sengu_autoupdate: {enabled: BOOL}` key, which yip ignores.
      Unlike the firewall nothing is written under /etc at boot: only the
      daemon and the CLI read the setting, and they read /oem.
    - No file, or a file that does not parse, is off.
    - `AutoUpdateStatus` (open to all, like `FirewallStatus`) returns the
      setting, the last run and the staged version.
-   - CLI: `isotope update auto [status|on|off]`. Isotope System: an
+   - CLI: `sengu update auto [status|on|off]`. Sengu System: an
      "Automatic updates" section on the Updates page with a Turn on/Turn off
      button (the Firewall section's pattern; guikit has no switch widget).
-2. **Who runs it.** The root daemon, from `isotope-autoupdate.timer`
+2. **Who runs it.** The root daemon, from `sengu-autoupdate.timer`
    (daily, `RandomizedDelaySec=1h`, `Persistent=true`), which starts
-   `isotope-autoupdate.service`: `isotope update --auto` as root.
+   `sengu-autoupdate.service`: `sengu update --auto` as root.
    - The CLI reads the setting first and exits when it is off, so an off
      machine never even activates the daemon.
    - Otherwise it calls `RunAutoUpdate` on the daemon, which accepts only
@@ -44,7 +44,7 @@ upgrade, and the tray says "Restart to finish".
      job slot, the reboot marker and the signals the tray follows.
    - The unit has the firewall's `ConditionPathExists=!` lines for
      `/run/cos/live_mode`, `/run/cos/install_mode`,
-     `/run/cos/uki_install_mode`, and also `/run/isotope/live-desktop`.
+     `/run/cos/uki_install_mode`, and also `/run/sengu/live-desktop`.
 3. **When it skips.** In this order; each skip is recorded as the last run:
    - the setting is off (not recorded: "it does nothing");
    - the system is unmanaged (no release file);
@@ -64,11 +64,11 @@ upgrade, and the tray says "Restart to finish".
      (`/run/cos/passive_mode`: a rollback, or the boot loader's fallback
      after the new system did not boot): "booted into the previous version
      (rollback)". The unit has both as `ConditionPathExists=!` too.
-   - (review) a held release: `isotope rollback` holds the release it
+   - (review) a held release: `sengu rollback` holds the release it
      leaves, and a passive boot holds the newest installed release in the
      history. The run never installs the held release (or an older one)
      again; a newer one installs, and installing the held one by hand lifts
-     the hold. The hold is `/usr/local/isotope-update/autoupdate-hold`.
+     the hold. The hold is `/usr/local/sengu-update/autoupdate-hold`.
 4. **What it installs.** The newest published release, through the same
    steps as "Install the latest": `Check`, `ReleaseRef` for the running
    flavor and line, then `evaluate` (Resolve, `Classify` against the
@@ -78,19 +78,19 @@ upgrade, and the tray says "Restart to finish".
    line, never a downgrade. The digest it resolved is passed to the same
    `Apply` job, which resolves and classifies again before kairos-agent.
 5. **What the user sees.**
-   - Every install that ends well writes `/run/isotope-update/staged`
+   - Every install that ends well writes `/run/sengu-update/staged`
      (`<version> <auto|manual>`). `Status` gets `staged` and `staged_auto`
      while the state is reboot-pending after a finished install.
-   - Tray: the status line is "Isotope vX is installed: restart to finish";
+   - Tray: the status line is "Sengu vX is installed: restart to finish";
      after an automatic install a notification "Restart to finish" with a
      Restart action, once per staged version (`$XDG_STATE_HOME/
-     isotope-update/staged-notified`). The action is the menu's Restart.
+     sengu-update/staged-notified`). The action is the menu's Restart.
    - Updates page: the headline "Version vX is installed and starts at the
      next restart" when a version is staged; the section shows the last
      run.
    - A failure is logged by the daemon and kept as the last run. It is not
      a notification, so a retry each day does not notify each day.
-6. **The server.** The same timer, unit and setting; no tray. `isotope
+6. **The server.** The same timer, unit and setting; no tray. `sengu
    update auto status` prints the setting, the last run and a staged
    version.
 7. **The agent image** removes the timer, the unit and the timer link, as it
@@ -98,25 +98,25 @@ upgrade, and the tray says "Restart to finish".
 
 ## State
 
-- Setting: `/oem/96_isotope_autoupdate.yaml`.
-- Last run: `/usr/local/isotope-update/autoupdate` (next to the install
+- Setting: `/oem/96_sengu_autoupdate.yaml`.
+- Last run: `/usr/local/sengu-update/autoupdate` (next to the install
   history, because Kairos rebuilds /var): one line, tab-separated: unix
   time, result (`installed`, `up-to-date`, `skipped`, `failed`), version,
   detail. An automatic install writes `installed` (or `failed`) when the job
   ends; the start of the job is not a result.
-- Staged version: `/run/isotope-update/staged`, a tmpfs file, so the reboot
+- Staged version: `/run/sengu-update/staged`, a tmpfs file, so the reboot
   clears it with the reboot marker.
 
 ## Tests
 
-- Go, `cmd/isotope`: the setting file round trip and off by default; every
+- Go, `cmd/sengu`: the setting file round trip and off by default; every
   skip with fakes for NetworkManager, UPower and the clock, and the fake
   backend (the upgrade runner); the install path through the fake registry
   and GitHub (same flavor and line, newest, digest); never a downgrade,
   never another flavor, never with a pin; the result of a failed job; the
   uid-0 gate and the settings action on the bus; the CLI `auto` and
   `--auto`; the tray's status line and the one notification per version.
-- Go, `cmd/isotope-system`: the section's view per state, the Turn on/off
+- Go, `cmd/sengu-system`: the section's view per state, the Turn on/off
   click, the staged headline; screenshot goldens for the new Updates states
   (new files only).
 - `test/polkit/check-polkit-rules.sh` (unchanged action set, run anyway).

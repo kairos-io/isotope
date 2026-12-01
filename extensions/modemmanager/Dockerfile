@@ -1,4 +1,4 @@
-# ModemManager, the mobile broadband (cellular modem) service, as an Isotope
+# ModemManager, the mobile broadband (cellular modem) service, as a Sengu
 # system extension. See extensions/README.md for how an extension is built and
 # published, and docs/superpowers/specs/2026-11-24-modemmanager-design.md.
 #
@@ -11,9 +11,9 @@
 #
 # Its own libraries (libmm-glib, libqmi-glib, libmbim-glib, libqrtr-glib,
 # libgudev, ModemManager's plugins) and the two proxies live in
-# /usr/lib/isotope-ext/modemmanager, found through a RUNPATH: the image has
+# /usr/lib/sengu-ext/modemmanager, found through a RUNPATH: the image has
 # its own libmm-glib.so.0 in /usr/lib and the desktops libgudev-1.0.so.0, and
-# a second copy there is what `isotope ext` refuses. /usr/libexec is not used:
+# a second copy there is what `sengu ext` refuses. /usr/libexec is not used:
 # Kairos merges only /usr/bin, /usr/sbin, /usr/lib, /usr/share, /usr/include
 # and /usr/src (SYSTEMD_SYSEXT_HIERARCHIES). GLib, libsystemd and libudev come
 # from the image; the build stage fails if an ELF file needs anything else.
@@ -23,7 +23,7 @@
 ARG HADRON_VERSION
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS build
-ENV PKG_CONFIG_PATH=/usr/lib/isotope-ext/modemmanager/pkgconfig
+ENV PKG_CONFIG_PATH=/usr/lib/sengu-ext/modemmanager/pkgconfig
 RUN pip3 install meson ninja packaging
 WORKDIR /build
 
@@ -72,8 +72,8 @@ RUN mkdir -p /glib-runtime/usr/lib /glib-runtime/usr/bin && \
 # The extension's libraries: built shared into the private directory, with
 # its RUNPATH, and installed twice: into / for the next builds and into
 # /output for the extension. MESON_PRIVATE is the options they share.
-ENV LDFLAGS="-Wl,-rpath,/usr/lib/isotope-ext/modemmanager"
-ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/isotope-ext/modemmanager --libexecdir=lib/isotope-ext/modemmanager --bindir=bin --sbindir=bin --buildtype=minsize -Dstrip=true"
+ENV LDFLAGS="-Wl,-rpath,/usr/lib/sengu-ext/modemmanager"
+ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/sengu-ext/modemmanager --libexecdir=lib/sengu-ext/modemmanager --bindir=bin --sbindir=bin --buildtype=minsize -Dstrip=true"
 
 # renovate: datasource=gitlab-tags depName=GNOME/libgudev registryUrl=https://gitlab.gnome.org extractVersion=^(?<version>\d+(\.\d+)*)$
 ARG LIBGUDEV_VERSION=238
@@ -132,7 +132,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://download.gnome
     install -Dm644 serviceproviders.2.dtd /output/usr/share/mobile-broadband-provider-info/serviceproviders.2.dtd && \
     install -Dm644 COPYING /output/usr/share/licenses/modemmanager-extension/mobile-broadband-provider-info/COPYING
 
-# Isotope's D-Bus policy and the unit's drop-in replace and extend upstream's.
+# Sengu's D-Bus policy and the unit's drop-in replace and extend upstream's.
 COPY files/ /output/
 
 # Licences (in a directory of the extension's own: the image has
@@ -155,7 +155,7 @@ RUN set -eux; \
     ln -sf ModemManager.service $u/dbus-org.freedesktop.ModemManager1.service; \
     rm -rf /output/etc /output/usr/include /output/usr/share/man /output/usr/share/doc \
       /output/usr/share/gtk-doc /output/usr/share/locale /output/usr/share/bash-completion \
-      /output/usr/share/dbus-1/interfaces /output/usr/lib/isotope-ext/modemmanager/pkgconfig; \
+      /output/usr/share/dbus-1/interfaces /output/usr/lib/sengu-ext/modemmanager/pkgconfig; \
     find /output -name '*.la' -delete -o -name '*.a' -delete
 # Every ELF file needs only the C library, GLib, libsystemd, libudev and
 # libraries of the extension itself, and carries the RUNPATH that finds them.
@@ -166,16 +166,16 @@ RUN set -eu; \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue; n=$((n+1)); \
       for lib in $(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do \
         case "$allowed" in *" $lib "*) continue ;; esac; \
-        [ -e "/output/usr/lib/isotope-ext/modemmanager/$lib" ] && continue; \
+        [ -e "/output/usr/lib/sengu-ext/modemmanager/$lib" ] && continue; \
         bad="$bad $f:$lib"; \
       done; \
     done; \
     echo "$n ELF files"; [ "$n" -gt 5 ]; \
     if [ -n "$bad" ]; then echo "libraries the image does not have:$bad" >&2; exit 1; fi; \
-    readelf -d /output/usr/bin/ModemManager | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/modemmanager; \
-    readelf -d /output/usr/bin/mmcli | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/modemmanager; \
-    test -x /output/usr/lib/isotope-ext/modemmanager/qmi-proxy; \
-    test -x /output/usr/lib/isotope-ext/modemmanager/mbim-proxy
+    readelf -d /output/usr/bin/ModemManager | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/modemmanager; \
+    readelf -d /output/usr/bin/mmcli | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/modemmanager; \
+    test -x /output/usr/lib/sengu-ext/modemmanager/qmi-proxy; \
+    test -x /output/usr/lib/sengu-ext/modemmanager/mbim-proxy
 
 # What the extension contains: everything under /usr of this stage.
 FROM scratch AS default
@@ -197,7 +197,7 @@ RUN set -eu; \
 RUN cd /extension && find . -type f | while read -r f; do \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] && echo "/${f#./}"; done >/tmp/elf; \
     test -s /tmp/elf
-# The image's GLib, which every Isotope image has, without replacing a file.
+# The image's GLib, which every Sengu image has, without replacing a file.
 COPY --from=build /glib-runtime/ /glib-runtime/
 COPY --from=build /mm-signal-stub /usr/local/bin/mm-signal-stub
 RUN cp -an /glib-runtime/. / && rm -rf /glib-runtime
@@ -209,7 +209,7 @@ RUN set -eux; ModemManager --version; mmcli --version; qmicli --version; mbimcli
 # found" and exits 1; those lines are left out, a missing library is not.
 RUN set -eu; while read -r f; do \
       case "$f" in \
-        /usr/lib/isotope-ext/modemmanager/ModemManager/libmm-plugin-*.so|/usr/lib/isotope-ext/modemmanager/ModemManager/libmm-shared-*.so) \
+        /usr/lib/sengu-ext/modemmanager/ModemManager/libmm-plugin-*.so|/usr/lib/sengu-ext/modemmanager/ModemManager/libmm-shared-*.so) \
           ldd "$f" 2>&1 | grep -v '^Error relocating .*: symbol not found$' >/tmp/ldd || true ;; \
         *) ldd "$f" >/tmp/ldd 2>&1 || { echo "ldd $f failed" >&2; cat /tmp/ldd >&2; exit 1; } ;; \
       esac; \
@@ -222,7 +222,7 @@ RUN set -eux; \
     test -f $u/multi-user.target.wants/ModemManager.service; \
     [ "$(readlink $u/dbus-org.freedesktop.ModemManager1.service)" = ModemManager.service ]; \
     grep -qx 'SystemdService=dbus-org.freedesktop.ModemManager1.service' /usr/share/dbus-1/system-services/org.freedesktop.ModemManager1.service; \
-    grep -q 'udevadm trigger' $u/ModemManager.service.d/10-isotope.conf; \
+    grep -q 'udevadm trigger' $u/ModemManager.service.d/10-sengu.conf; \
     ls /usr/lib/udev/rules.d/80-mm-candidate.rules /usr/lib/udev/rules.d/77-mm-*.rules >/dev/null; \
     test -s /usr/share/mobile-broadband-provider-info/serviceproviders.xml; \
     grep -q '<serviceproviders' /usr/share/mobile-broadband-provider-info/serviceproviders.xml
@@ -256,6 +256,6 @@ RUN set -u; \
     su tester -s /bin/sh -c 'timeout 3 gdbus monitor --system --dest org.freedesktop.ModemManager1' >/tmp/tester.sig 2>&1; \
     su nobody -s /bin/sh -c 'timeout 3 gdbus monitor --system --dest org.freedesktop.ModemManager1' >/tmp/nobody.sig 2>&1; \
     kill "$stub"; \
-    grep -q IsotopeTest /tmp/tester.sig || { cat /tmp/tester.sig; fail "a member of admin did not receive ModemManager's signals"; }; \
-    if grep -q IsotopeTest /tmp/nobody.sig; then cat /tmp/nobody.sig; fail "nobody received ModemManager's signals"; fi; \
+    grep -q SenguTest /tmp/tester.sig || { cat /tmp/tester.sig; fail "a member of admin did not receive ModemManager's signals"; }; \
+    if grep -q SenguTest /tmp/nobody.sig; then cat /tmp/nobody.sig; fail "nobody received ModemManager's signals"; fi; \
     echo "policy: root and admin call and receive; nobody does neither"

@@ -3,7 +3,7 @@
 ## Intent
 
 The desktop ISOs (sway, i3, cosmic, niri) start a graphical installer: a
-window over the Isotope wallpaper, a step list on the left and one step on the
+window over the Sengu wallpaper, a step list on the left and one step on the
 right, in the spirit of the macOS installer. It asks the same questions as the
 text installer, in the same order, and installs the same system. The server
 ISO keeps the text installer.
@@ -29,10 +29,10 @@ The look is set by the mocks:
   saved nowhere, and confirmed by typing one group back.
 - **How the installer is started.** `90_desktop_installer.yaml` still points
   `kairos-interactive.service` (and `kairos-installer.service`) at
-  `/usr/bin/isotope-install-ui`. That program decides between text and
+  `/usr/bin/sengu-install-ui`. That program decides between text and
   graphics; see "Starting".
 - **Unattended installs.** A seeded config in `/oem`,
-  `ISOTOPE_INSTALL_NONINTERACTIVE=1` and `--progress-only` (the agent appliance)
+  `SENGU_INSTALL_NONINTERACTIVE=1` and `--progress-only` (the agent appliance)
   skip the wizard as they do today. In phase 1 they keep the text progress
   screen.
 - **Trusted Boot media.** `/run/cos/uki_install_mode` changes the encryption
@@ -111,8 +111,8 @@ splash and GRUB:
 - **Type.** Space Grotesk for page titles (28 px, 600), Inter for the rest (14 px
   body, 13 px labels), JetBrains Mono for device paths, layout codes and the
   recovery key. Inter and JetBrains Mono are already in the image
-  (`isotope-fonts` stage); Space Grotesk (SIL OFL) is added there.
-- **Mark.** The six-triangle Isotope mark, geometry from
+  (`sengu-fonts` stage); Space Grotesk (SIL OFL) is added there.
+- **Mark.** The six-triangle Sengu mark, geometry from
   `tools/gen-wallpaper.py`, in the sidebar (30 px), on the welcome and done
   pages (about 140 px), and on the installing page with the pushed-out
   triangle lit, as the splash does at the flash.
@@ -206,33 +206,33 @@ The agent image removes cage and the GUI: it installs unattended with
 
 ## Starting
 
-`isotope-install-ui` keeps its role as the program the Kairos services run.
+`sengu-install-ui` keeps its role as the program the Kairos services run.
 Before it draws anything it decides:
 
-1. Unattended (seeded config, `ISOTOPE_INSTALL_NONINTERACTIVE`,
+1. Unattended (seeded config, `SENGU_INSTALL_NONINTERACTIVE`,
    `--progress-only`): the text progress screen, as today.
-2. `/usr/bin/cage` and `/usr/bin/isotope-install-gui` both present, and
-   `isotope.installer=text` not on the kernel command line: exec
-   `cage -s -- /usr/bin/isotope-install-gui`.
+2. `/usr/bin/cage` and `/usr/bin/sengu-install-gui` both present, and
+   `sengu.installer=text` not on the kernel command line: exec
+   `cage -s -- /usr/bin/sengu-install-gui`.
 3. Otherwise: the text installer. This is the server, whose image has neither
    binary.
 
 If cage exits before the GUI has written its "started" file to `/run` (no DRM
-device, no seat, a driver hang), `isotope-install-ui` starts the text
+device, no seat, a driver hang), `sengu-install-ui` starts the text
 installer on tty1 instead. The fallback happens before any question is
 answered, so nothing is lost. A crash after that point shows the text
 installer from the start with a line saying the graphical installer stopped;
 an install already running is never started twice (the GUI writes
-`/run/isotope-install/install-running` while its install runs, and
-`isotope-install-ui` then stops with an error instead of starting the text
+`/run/sengu-install/install-running` while its install runs, and
+`sengu-install-ui` then stops with an error instead of starting the text
 installer).
 
-The GUI talks to `isotope-install-ui` with its exit status: 75 asks for a new
+The GUI talks to `sengu-install-ui` with its exit status: 75 asks for a new
 cage with another keyboard layout (see "Keyboard"), 76 for the text
 installer's rescue shell on tty1 (see "Errors").
 
-The GRUB menu of the desktop ISOs gets one more entry, "isotope (text
-installer)", which adds `isotope.installer=text`. Safe graphics keeps the
+The GRUB menu of the desktop ISOs gets one more entry, "sengu (text
+installer)", which adds `sengu.installer=text`. Safe graphics keeps the
 graphical installer, on simpledrm.
 
 ## Keyboard
@@ -251,9 +251,9 @@ it anyway would mean a fork of Gio.
 
 So the GUI restarts cage with the new layout. Picking a layout other than the
 one cage was started with (a click on it, Enter in the search field, or
-Continue) saves the answers to `/run/isotope-install/state.json` (0600; never
+Continue) saves the answers to `/run/sengu-install/state.json` (0600; never
 a password, a passphrase or a recovery key) and exits with status 75.
-`isotope-install-ui` checks the layout with `core.ValidateKeyboard` and starts
+`sengu-install-ui` checks the layout with `core.ValidateKeyboard` and starts
 cage again with `XKB_DEFAULT_LAYOUT` and `XKB_DEFAULT_VARIANT`. The GUI opens
 where it was: on the keyboard page with the focus in "Try it", or on the
 account page with the password fields empty. That costs a short flash.
@@ -270,14 +270,14 @@ as today, so the boot passphrase prompt gets the same layout.
 - **GitHub lookup.** "3 keys found", "no keys for that name" (a warning, not
   an error: the install can go on without keys), or "could not reach GitHub"
   (the same).
-- **Install failure.** Page 8 turns into "Isotope could not be installed": the
+- **Install failure.** Page 8 turns into "Sengu could not be installed": the
   stage it stopped at, the last 200 lines of the log (selectable), and three
   buttons: "Save the log" (to a USB stick if one is mounted, else
-  `/run/isotope-install/install.log`, where the GUI writes the whole log as
+  `/run/sengu-install/install.log`, where the GUI writes the whole log as
   it runs), "Open a terminal", and "Restart". "Open a terminal" starts foot
   as a second window in cage where the image has it (sway and niri); on i3
   and cosmic, whose terminals do not run in cage, the GUI exits with status
-  76 and `isotope-install-ui` gives tty1 to `/bin/sh`, the text installer's
+  76 and `sengu-install-ui` gives tty1 to `/bin/sh`, the text installer's
   rescue shell.
 
 ## Accessibility
@@ -289,7 +289,7 @@ as today, so the boot passphrase prompt gets the same layout.
 - The red warnings carry an icon and words, not colour alone.
 - Ctrl+Plus and Ctrl+Minus scale the whole window by 25% steps, up to 200%.
 - A screen reader is out of scope for phase 1. Gio has no AT-SPI bridge
-  today; that is a known gap, and `isotope.installer=text` plus the console
+  today; that is a known gap, and `sengu.installer=text` plus the console
   remains the accessible path.
 
 ## Testing
@@ -301,7 +301,7 @@ as today, so the boot passphrase prompt gets the same layout.
   rewrites them; a PR that changes a page shows the new PNGs.
 - **Boot test:** a QEMU run of a desktop ISO (`test/boot-ux/`), driven with
   QMP: type through every page, install to a blank disk with
-  `ISOTOPE_INSTALL_CMD` faked, and assert from screendumps that each page
+  `SENGU_INSTALL_CMD` faked, and assert from screendumps that each page
   appeared and that the cloud-config written matches the text installer's
   for the same answers. One run with `nomodeset`.
 - **Fallback test:** the same ISO with cage removed from `/usr/bin` at boot

@@ -5,7 +5,7 @@ ARG HADRON_VERSION=v0.7.0
 FROM ${BASE_IMAGE} AS xlibre-desktop
 FROM rust:1.97.0-alpine3.22 AS rust-toolchain
 
-# isotope-agent: the single static MCP service binary (cmd/isotope-agent, with
+# sengu-agent: the single static MCP service binary (cmd/sengu-agent, with
 # its packages under internal/agent). The root go.mod/go.sum are copied and
 # downloaded before the source so an unrelated source edit does not invalidate
 # the module cache layer; only the agent's two trees are copied after them.
@@ -15,14 +15,14 @@ ARG CUA_COMMIT=3cadb5f82e7d2ed071a2082764276ec872a52135
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY cmd/isotope-agent/ cmd/isotope-agent/
+COPY cmd/sengu-agent/ cmd/sengu-agent/
 COPY internal/agent/ internal/agent/
 # The version banner is read from internal/agent/buildinfo (main reads
 # buildinfo.Version/buildinfo.CuaRevision), not from package main.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath \
-    -ldflags="-s -w -X github.com/kairos-io/isotope/internal/agent/buildinfo.Version=${VERSION} -X github.com/kairos-io/isotope/internal/agent/buildinfo.CuaRevision=${CUA_COMMIT}" \
-    -o /out/isotope-agent ./cmd/isotope-agent
+    -ldflags="-s -w -X github.com/kairos-io/sengu/internal/agent/buildinfo.Version=${VERSION} -X github.com/kairos-io/sengu/internal/agent/buildinfo.CuaRevision=${CUA_COMMIT}" \
+    -o /out/sengu-agent ./cmd/sengu-agent
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS agent-native
 # The desktop root has the canonical /usr/lib/firmware symlink while the
@@ -161,17 +161,17 @@ ENV CUA_DRIVER_RS_TELEMETRY_ENABLED=false \
 COPY rootfs/agent/ /
 COPY --from=agent-runtime-build /agent-runtime/ /
 COPY --from=cua-build /cua/ /
-COPY --from=agent-gobuild /out/isotope-agent /usr/bin/isotope-agent
-# Identities for the opt-in appliance overlay only. isotope-agent-gateway is a
+COPY --from=agent-gobuild /out/sengu-agent /usr/bin/sengu-agent
+# Identities for the opt-in appliance overlay only. sengu-agent-gateway is a
 # locked, no-login system account that serves the public HTTPS MCP gateway;
-# isotope-agent-control is a bare group used to gate the local control socket.
+# sengu-agent-control is a bare group used to gate the local control socket.
 # The human `agent` account is intentionally NOT created here — it is created
 # by the OEM/install paths (Task 5) on the live/installed system.
-RUN groupadd -r isotope-agent-control && \
-    groupadd -r isotope-agent-gateway && \
-    useradd -r -M -N -g isotope-agent-gateway -s /usr/sbin/nologin \
-      -c "Isotope agent gateway" isotope-agent-gateway && \
-    chmod +x /usr/bin/isotope-agent && \
+RUN groupadd -r sengu-agent-control && \
+    groupadd -r sengu-agent-gateway && \
+    useradd -r -M -N -g sengu-agent-gateway -s /usr/sbin/nologin \
+      -c "Sengu agent gateway" sengu-agent-gateway && \
+    chmod +x /usr/bin/sengu-agent && \
     glib-compile-schemas /usr/share/glib-2.0/schemas && \
     ldconfig && \
     ldd /usr/bin/cua-driver | tee /tmp/cua-ldd.txt && \
@@ -179,36 +179,36 @@ RUN groupadd -r isotope-agent-control && \
     rm /tmp/cua-ldd.txt && \
     ! getent passwd agent
 # The appliance upgrades along its own image line, not the i3 one it is built on.
-RUN sed -i 's/^FLAVOR=.*/FLAVOR=agent/' /etc/isotope/release && \
-    grep -qx 'FLAVOR=agent' /etc/isotope/release
+RUN sed -i 's/^FLAVOR=.*/FLAVOR=agent/' /etc/sengu/release && \
+    grep -qx 'FLAVOR=agent' /etc/sengu/release
 # The label follows the file: inherited from the i3 base it would say `i3`.
-LABEL io.kairos.isotope.flavor="agent"
-# No update service: isotope-update upgrade keeps its direct sudo path on the
+LABEL io.kairos.sengu.flavor="agent"
+# No update service: sengu-update upgrade keeps its direct sudo path on the
 # appliance, so the root daemon, its D-Bus policy and activation, its polkit
 # action and rule, and the automatic update timer and unit from the i3 image
 # go. The update icon that talks to it is shadowed by
 # rootfs/agent/etc/i3/config.d/30-update-tray.conf.
-RUN rm -f /usr/share/dbus-1/system.d/io.kairos.IsotopeUpdate1.conf \
-      /usr/share/dbus-1/system-services/io.kairos.IsotopeUpdate1.service \
-      /usr/lib/systemd/system/isotope-updated.service \
-      /usr/share/polkit-1/actions/io.kairos.isotope-update.policy \
-      /usr/share/polkit-1/rules.d/50-isotope-update.rules \
-      /usr/lib/systemd/system/isotope-autoupdate.service \
-      /usr/lib/systemd/system/isotope-autoupdate.timer \
-      /etc/systemd/system/timers.target.wants/isotope-autoupdate.timer && \
-    ! test -e /usr/lib/systemd/system/isotope-autoupdate.timer && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'isotope-update'
+RUN rm -f /usr/share/dbus-1/system.d/io.kairos.SenguUpdate1.conf \
+      /usr/share/dbus-1/system-services/io.kairos.SenguUpdate1.service \
+      /usr/lib/systemd/system/sengu-updated.service \
+      /usr/share/polkit-1/actions/io.kairos.sengu-update.policy \
+      /usr/share/polkit-1/rules.d/50-sengu-update.rules \
+      /usr/lib/systemd/system/sengu-autoupdate.service \
+      /usr/lib/systemd/system/sengu-autoupdate.timer \
+      /etc/systemd/system/timers.target.wants/sengu-autoupdate.timer && \
+    ! test -e /usr/lib/systemd/system/sengu-autoupdate.timer && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'sengu-update'
 # No firewall. The appliance is reached on its MCP gateway, whose port the
 # provisioning config may change (endpoint.listen, 7443 by default), and it
 # has no update service to change the firewall with. A fixed rule for 7443
 # would cut off a gateway moved to another port, so the unit, its link, the
 # loader and the ruleset of the i3 image go: inbound stays as on Hadron.
-RUN rm -f /etc/systemd/system/sysinit.target.wants/isotope-firewall.service \
-      /usr/lib/systemd/system/isotope-firewall.service \
-      /usr/libexec/isotope-firewall /usr/share/isotope/firewall.nft \
-      /usr/share/isotope/firewall-default.nft && \
-    ! find /etc/systemd /usr/lib/systemd /usr/libexec /usr/share/isotope \
-      -name 'isotope-firewall*' -o -name 'firewall*.nft' | grep -q .
+RUN rm -f /etc/systemd/system/sysinit.target.wants/sengu-firewall.service \
+      /usr/lib/systemd/system/sengu-firewall.service \
+      /usr/libexec/sengu-firewall /usr/share/sengu/firewall.nft \
+      /usr/share/sengu/firewall-default.nft && \
+    ! find /etc/systemd /usr/lib/systemd /usr/libexec /usr/share/sengu \
+      -name 'sengu-firewall*' -o -name 'firewall*.nft' | grep -q .
 # No keyring: the appliance logs in automatically, so no password ever
 # unlocks it, and there is no dialog that could. Without the Secret Service,
 # apps use their own plain store, as before.
@@ -228,119 +228,119 @@ RUN rm -f /etc/systemd/user/sockets.target.wants/gnome-keyring-daemon.socket \
 # were installed) go, and no PAM file names pam_fprintd or the extension's
 # pam_unix alias afterwards.
 RUN for f in /etc/pam.d/* /usr/lib/pam.d/*; do \
-      [ -f "$f" ] && sed -i -e '/pam_fprintd\.so/d' -e '/pam_isotope_unix\.so/d' "$f"; \
+      [ -f "$f" ] && sed -i -e '/pam_fprintd\.so/d' -e '/pam_sengu_unix\.so/d' "$f"; \
     done; \
-    ! grep -rqs -e pam_fprintd -e pam_isotope_unix /etc/pam.d /usr/lib/pam.d && \
+    ! grep -rqs -e pam_fprintd -e pam_sengu_unix /etc/pam.d /usr/lib/pam.d && \
     grep -q '^auth' /etc/pam.d/sudo
-# No Isotope Welcome: the appliance is driven by an agent, not a person
+# No Sengu Welcome: the appliance is driven by an agent, not a person
 # setting it up at first login. Remove the app, its app list, the old picker's
-# name and the i3 lines that start and float it; isotope-menu hides its
-# "Install apps" and "Welcome" entries when isotope-welcome is missing.
-RUN rm -f /usr/bin/isotope-welcome /usr/bin/isotope-first-run-apps \
-      /usr/share/isotope/first-run-apps.list && \
-    sed -i -e '/isotope-welcome/d' -e '/isotope-first-run-apps/d' /etc/i3/config && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q -e 'isotope-welcome' -e 'isotope-first-run-apps'
-# No Isotope System: the appliance has no update service (the agent keeps
-# `isotope upgrade` through sudo) and no admin person. isotope-menu and the
+# name and the i3 lines that start and float it; sengu-menu hides its
+# "Install apps" and "Welcome" entries when sengu-welcome is missing.
+RUN rm -f /usr/bin/sengu-welcome /usr/bin/sengu-first-run-apps \
+      /usr/share/sengu/first-run-apps.list && \
+    sed -i -e '/sengu-welcome/d' -e '/sengu-first-run-apps/d' /etc/i3/config && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q -e 'sengu-welcome' -e 'sengu-first-run-apps'
+# No Sengu System: the appliance has no update service (the agent keeps
+# `sengu upgrade` through sudo) and no admin person. sengu-menu and the
 # tray fall back to the terminal when the app is missing.
-RUN rm -f /usr/bin/isotope-system /usr/share/applications/isotope-system.desktop && \
-    sed -i -e '/isotope-system/d' /etc/i3/config && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 | grep -q 'isotope-system'
-# No automatic app updates: the Apps page went with Isotope System, and an
+RUN rm -f /usr/bin/sengu-system /usr/share/applications/sengu-system.desktop && \
+    sed -i -e '/sengu-system/d' /etc/i3/config && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 | grep -q 'sengu-system'
+# No automatic app updates: the Apps page went with Sengu System, and an
 # appliance's apps change only when its operator changes them. The user
 # timer, its service and the link that enables it for every user go.
-RUN rm -f /usr/lib/systemd/user/isotope-app-updates.timer \
-      /usr/lib/systemd/user/isotope-app-updates.service \
-      /usr/lib/systemd/user/timers.target.wants/isotope-app-updates.timer && \
-    ! find /usr/lib/systemd/user /etc/systemd/user -name 'isotope-app-updates*' 2>/dev/null | grep -q .
+RUN rm -f /usr/lib/systemd/user/sengu-app-updates.timer \
+      /usr/lib/systemd/user/sengu-app-updates.service \
+      /usr/lib/systemd/user/timers.target.wants/sengu-app-updates.timer && \
+    ! find /usr/lib/systemd/user /etc/systemd/user -name 'sengu-app-updates*' 2>/dev/null | grep -q .
 # No remote desktop: the appliance is driven through its MCP gateway, never
-# shown to a VNC viewer (`isotope remote-desktop` also refuses on the agent
+# shown to a VNC viewer (`sengu remote-desktop` also refuses on the agent
 # flavor). The user unit that would run wayvnc goes.
-RUN rm -f /usr/lib/systemd/user/isotope-remote-desktop.service && \
-    ! find /usr/lib/systemd/user /etc/systemd/user -name 'isotope-remote-desktop*' 2>/dev/null | grep -q .
+RUN rm -f /usr/lib/systemd/user/sengu-remote-desktop.service && \
+    ! find /usr/lib/systemd/user /etc/systemd/user -name 'sengu-remote-desktop*' 2>/dev/null | grep -q .
 # No glibc programs: an agent that starts a downloaded glibc binary or an
 # AppImage must not get an Ubuntu container pulled from the network and set up
 # behind its back. The stand-in loader, the AppImage binfmt rule and its
 # handler, the container's image setting and the help page go; such a program
 # fails as it does on Hadron. The rule file is gone before the first boot, so
 # systemd-binfmt registers nothing.
-RUN rm -f /usr/lib/ld-linux-x86-64.so.2 /usr/lib/binfmt.d/isotope-appimage.conf \
-      /usr/libexec/isotope-appimage /usr/share/isotope/glibc.conf \
-      /usr/share/doc/isotope/glibc-programs.md && \
+RUN rm -f /usr/lib/ld-linux-x86-64.so.2 /usr/lib/binfmt.d/sengu-appimage.conf \
+      /usr/libexec/sengu-appimage /usr/share/sengu/glibc.conf \
+      /usr/share/doc/sengu/glibc-programs.md && \
     ! test -e /usr/lib/ld-linux-x86-64.so.2 && ! test -e /lib64/ld-linux-x86-64.so.2 && \
-    ! test -e /usr/lib/binfmt.d/isotope-appimage.conf && \
-    ! test -e /usr/libexec/isotope-appimage && \
-    ! test -e /usr/share/isotope/glibc.conf && \
-    ! test -e /usr/share/doc/isotope/glibc-programs.md
+    ! test -e /usr/lib/binfmt.d/sengu-appimage.conf && \
+    ! test -e /usr/libexec/sengu-appimage && \
+    ! test -e /usr/share/sengu/glibc.conf && \
+    ! test -e /usr/share/doc/sengu/glibc-programs.md
 # No clipboard history. An AI agent drives the appliance: a history would keep
 # every token, password or key that the agent or a person copies, and give it
 # back to anything that can run a command or read the screen, the agent
 # itself included in a later, unrelated task. The i3 image's
 # config.d/40-clipboard.conf (the recorder and Super+Ctrl+V) is shadowed by
-# rootfs/agent's empty file; isotope-menu and isotope-help hide the entry when
-# isotope-clipboard is gone.
-RUN rm -f /usr/bin/isotope-clipboard /usr/bin/clipnotify && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'isotope-clipboard'
+# rootfs/agent's empty file; sengu-menu and sengu-help hide the entry when
+# sengu-clipboard is gone.
+RUN rm -f /usr/bin/sengu-clipboard /usr/bin/clipnotify && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'sengu-clipboard'
 # No screen reader switch: nobody listens to an appliance, it is i3 (where
 # the screen reader does not work), and it takes no system extensions, so
-# Orca cannot be installed. isotope-menu shows the entry only on COSMIC and
+# Orca cannot be installed. sengu-menu shows the entry only on COSMIC and
 # niri with the script there.
-RUN rm -f /usr/bin/isotope-screen-reader && ! test -e /usr/bin/isotope-screen-reader && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'isotope-screen-reader'
+RUN rm -f /usr/bin/sengu-screen-reader && ! test -e /usr/bin/sengu-screen-reader && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'sengu-screen-reader'
 # No software-rendering notice: the appliance is a VM, where drawing in
 # software is normal, and no person reads it. The probe and the session's
-# fallback (/usr/libexec/isotope-gpu-env, through ly's login shell) stay, so
+# fallback (/usr/libexec/sengu-gpu-env, through ly's login shell) stay, so
 # GL apps still get llvmpipe when Mesa has no driver for the GPU.
-RUN rm -f /usr/bin/isotope-gpu-notice && \
-    sed -i '/isotope-gpu-notice/d' /etc/i3/config && \
-    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'isotope-gpu-notice' && \
-    test -x /usr/bin/isotope-gpu-probe
+RUN rm -f /usr/bin/sengu-gpu-notice && \
+    sed -i '/sengu-gpu-notice/d' /etc/i3/config && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'sengu-gpu-notice' && \
+    test -x /usr/bin/sengu-gpu-probe
 # No system extensions. An appliance must not take root code from a menu: the
-# isotope-ext command goes (isotope-menu and isotope-help hide it then), and so
+# sengu-ext command goes (sengu-menu and sengu-help hide it then), and so
 # do its catalog list and the setting that merges unsigned extensions. Their
-# polkit action went with the policy file above, and `isotope ext`
+# polkit action went with the policy file above, and `sengu ext`
 # refuses on the agent flavor.
-RUN rm -f /usr/bin/isotope-ext /etc/isotope/extensions.conf /etc/kairos/90_isotope_extensions.yaml /system/oem/93_isotope_extensions.yaml && \
-    ! test -e /usr/bin/isotope-ext
+RUN rm -f /usr/bin/sengu-ext /etc/sengu/extensions.conf /etc/kairos/90_sengu_extensions.yaml /system/oem/93_sengu_extensions.yaml && \
+    ! test -e /usr/bin/sengu-ext
 # No input methods. Their software is the fcitx5 system extension, which the
-# appliance cannot install (no isotope-ext, above), so the i3 session line
+# appliance cannot install (no sengu-ext, above), so the i3 session line
 # that starts it and the variables that point apps at it go too. i3's
 # start-desktop sources the variables only when the file exists.
-RUN rm -f /etc/i3/config.d/50-input-method.conf /etc/profile.d/isotope-input-method.sh && \
+RUN rm -f /etc/i3/config.d/50-input-method.conf /etc/profile.d/sengu-input-method.sh && \
     ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart /etc/profile.d | grep -q 'input-method'
 # No recovery key manager either: it talks to the update service, which the
-# agent does not have, and isotope-menu hides its entry without the command.
-RUN rm -f /usr/bin/isotope-recovery && ! test -e /usr/bin/isotope-recovery
+# agent does not have, and sengu-menu hides its entry without the command.
+RUN rm -f /usr/bin/sengu-recovery && ! test -e /usr/bin/sengu-recovery
 # No graphical installer: the appliance installs unattended
-# (isotope-install-ui --progress-only), which never starts it, and without
+# (sengu-install-ui --progress-only), which never starts it, and without
 # cage the installer keeps to the text screen whatever the boot asks.
-RUN rm -f /usr/bin/cage /usr/bin/isotope-install-gui /usr/bin/isotope-install-gui-x11 && \
-    ! test -e /usr/bin/cage && ! test -e /usr/bin/isotope-install-gui && \
-    ! test -e /usr/bin/isotope-install-gui-x11
-# ...and no live "Install Isotope" launcher either: it starts that installer
+RUN rm -f /usr/bin/cage /usr/bin/sengu-install-gui /usr/bin/sengu-install-gui-x11 && \
+    ! test -e /usr/bin/cage && ! test -e /usr/bin/sengu-install-gui && \
+    ! test -e /usr/bin/sengu-install-gui-x11
+# ...and no live "Install Sengu" launcher either: it starts that installer
 # window, and the appliance has no live desktop to start it on. The desktop
 # file (hidden in the image anyway), the user-side script and the root helper
-# go with it, and isotope-menu shows no entry without the script.
-RUN rm -f /usr/bin/isotope-live-install /usr/libexec/isotope-live-install-run \
-      /usr/share/applications/isotope-install.desktop && \
-    ! test -e /usr/bin/isotope-live-install && \
-    ! test -e /usr/libexec/isotope-live-install-run && \
-    ! test -e /usr/share/applications/isotope-install.desktop
+# go with it, and sengu-menu shows no entry without the script.
+RUN rm -f /usr/bin/sengu-live-install /usr/libexec/sengu-live-install-run \
+      /usr/share/applications/sengu-install.desktop && \
+    ! test -e /usr/bin/sengu-live-install && \
+    ! test -e /usr/libexec/sengu-live-install-run && \
+    ! test -e /usr/share/applications/sengu-install.desktop
 # No backups: the appliance keeps no user files worth a backup, and a backup of
 # what an agent did would keep the secrets it handled. Without restic,
-# `isotope backup` and `isotope restore` say they are not available, and
-# isotope-menu hides its entry.
-RUN rm -f /usr/bin/restic /usr/lib/systemd/system/isotope-backup.service \
-      /usr/lib/systemd/system/isotope-backup.timer \
-      /usr/lib/systemd/system/isotope-restore-finish.service \
-      /etc/systemd/system/timers.target.wants/isotope-backup.timer \
-      /etc/systemd/system/multi-user.target.wants/isotope-restore-finish.service && \
+# `sengu backup` and `sengu restore` say they are not available, and
+# sengu-menu hides its entry.
+RUN rm -f /usr/bin/restic /usr/lib/systemd/system/sengu-backup.service \
+      /usr/lib/systemd/system/sengu-backup.timer \
+      /usr/lib/systemd/system/sengu-restore-finish.service \
+      /etc/systemd/system/timers.target.wants/sengu-backup.timer \
+      /etc/systemd/system/multi-user.target.wants/sengu-restore-finish.service && \
     ! test -e /usr/bin/restic
 # No removable-disk service. The appliance has no desktop session to mount a
 # disk for, and a service that mounts any disk for any logged-in user is more
 # surface than an agent needs. udisks2's daemon, client, D-Bus policy and
 # activation file, polkit actions, unit, udev rules and config (with
-# Isotope's NTFS mount options) go. Nor are there network shares: their
+# Sengu's NTFS mount options) go. Nor are there network shares: their
 # polkit actions and rule went with the update service's files above (the
 # last check holds that), and their logout unit goes here.
 RUN rm -rf /usr/bin/udisksctl /usr/sbin/umount.udisks2 /usr/lib/udisks2 \
@@ -353,17 +353,17 @@ RUN rm -rf /usr/bin/udisksctl /usr/sbin/umount.udisks2 /usr/lib/udisks2 \
       /usr/share/bash-completion/completions/udisksctl /usr/share/zsh/site-functions/_udisks2 \
       /etc/udisks2 /var/lib/udisks2 \
       /etc/systemd/system/multi-user.target.wants/udisks2.service \
-      /usr/share/polkit-1/rules.d/50-isotope-udisks.rules \
-      /usr/lib/udev/rules.d/90-isotope-udisks-ignore.rules \
-      /usr/lib/systemd/system/isotope-shares-logout@.service \
-      /usr/lib/systemd/system/user@.service.d/50-isotope-shares-logout.conf && \
+      /usr/share/polkit-1/rules.d/50-sengu-udisks.rules \
+      /usr/lib/udev/rules.d/90-sengu-udisks-ignore.rules \
+      /usr/lib/systemd/system/sengu-shares-logout@.service \
+      /usr/lib/systemd/system/user@.service.d/50-sengu-shares-logout.conf && \
     ! test -e /usr/bin/udisksctl && ! test -e /usr/lib/udisks2 && \
     ! test -e /etc/udisks2/mount_options.conf && \
-    ! grep -rqs 'io.kairos.isotope-update.shares' /usr/share/polkit-1
+    ! grep -rqs 'io.kairos.sengu-update.shares' /usr/share/polkit-1
 # No firmware updater: the appliance is a VM (no system firmware to update)
-# with no tray and no Isotope System to offer one, and fwupd's daemon, LVFS
+# with no tray and no Sengu System to offer one, and fwupd's daemon, LVFS
 # downloads and polkit rule are surface it does not need. fwupd's binaries,
-# private libraries, units (and the timer link and Isotope's drop-ins),
+# private libraries, units (and the timer link and Sengu's drop-ins),
 # D-Bus policy and activation, polkit actions and rules, LVFS remotes and
 # keys, sysusers file and its fwupd-refresh user go. libsqlite3 and libxmlb
 # stay: they are plain libraries, and Flatpak links libxmlb. libusb is on the
@@ -379,7 +379,7 @@ RUN rm -rf /usr/bin/fwupdmgr /usr/bin/fwupdtool /usr/bin/dbxtool /usr/lib/fwupd 
       /usr/share/dbus-1/interfaces/org.freedesktop.fwupd.xml \
       /usr/share/polkit-1/actions/org.freedesktop.fwupd.policy \
       /usr/share/polkit-1/rules.d/org.freedesktop.fwupd.rules \
-      /usr/share/polkit-1/rules.d/50-isotope-fwupd.rules \
+      /usr/share/polkit-1/rules.d/50-sengu-fwupd.rules \
       /usr/lib/sysusers.d/fwupd.conf /usr/lib/modules-load.d/fwupd-i2c.conf \
       /usr/lib/modules-load.d/fwupd-msr.conf && \
     { ! grep -q '^fwupd-refresh:' /etc/passwd || userdel fwupd-refresh; } && \
@@ -427,13 +427,13 @@ RUN rm -rf /usr/lib/NetworkManager/VPN/nm-openconnect-service.name \
 # No printing. An agent prints nothing, and CUPS, cups-browsed, Avahi and
 # ipp-usb are services that listen, browse the network and take documents
 # from anyone on the machine. Every file of the i3 image's printing stage
-# goes (its list, /usr/share/isotope/printing.files), then the unit links
+# goes (its list, /usr/share/sengu/printing.files), then the unit links
 # (also the ones systemctl enable made from the units' [Install] sections:
 # printer.target.wants/cups.service, multi-user.target.wants/cups.path),
 # the D-Bus activation alias, /etc/cups, /etc/avahi and GTK's CUPS print
 # backend (the GTK built above has print_backends=file only, so it would not
 # load it, but it links libcups, which is gone).
-RUN while IFS= read -r f; do rm -f "$f"; done < /usr/share/isotope/printing.files && \
+RUN while IFS= read -r f; do rm -f "$f"; done < /usr/share/sengu/printing.files && \
     rm -rf /etc/cups /etc/avahi /etc/ipp-usb /usr/lib/cups /usr/share/cups /usr/share/ipp-usb \
       /usr/share/ghostscript /var/lib/cups /var/spool/cups /var/cache/cups \
       /etc/systemd/system/multi-user.target.wants/cups.service \

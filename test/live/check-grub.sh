@@ -33,12 +33,12 @@ hasnt(){ case "$2" in *"$3"*) bad "$1: has '$3'";; *) ok "$1";; esac; }
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 
 # --- one console palette in both templates (tools/gen-theme.py owns it) ----
-pal() { grep '^set isotope_vt_palette=' "$1"; }
+pal() { grep '^set sengu_vt_palette=' "$1"; }
 if [ -n "$(pal auroraboot/live-grub.cfg.tmpl)" ] && \
    [ "$(pal auroraboot/live-grub.cfg.tmpl)" = "$(pal auroraboot/live-grub-desktop.cfg.tmpl)" ]; then
-  ok "isotope_vt_palette is identical in both templates"
+  ok "sengu_vt_palette is identical in both templates"
 else
-  bad "isotope_vt_palette differs between the templates"
+  bad "sengu_vt_palette differs between the templates"
 fi
 
 # --- server and agent: byte-equal to the old render -----------------------
@@ -47,7 +47,7 @@ for flavor in server agent; do
   if cmp -s "$t/a" "$GOLD/legacy-amd64.cfg"; then ok "$flavor amd64 equals today's"; else bad "$flavor amd64 differs from today's"; fi
   ARCH=arm64 "$RENDER" "$flavor" > "$t/a"
   if cmp -s "$t/a" "$GOLD/legacy-arm64.cfg"; then ok "$flavor arm64 equals today's"; else bad "$flavor arm64 differs from today's"; fi
-  ARCH=amd64 ISOTOPE_EXTRA_LIVE_CMDLINE="foo=bar" "$RENDER" "$flavor" > "$t/a"
+  ARCH=amd64 SENGU_EXTRA_LIVE_CMDLINE="foo=bar" "$RENDER" "$flavor" > "$t/a"
   if cmp -s "$t/a" "$GOLD/legacy-amd64-extra.cfg"; then ok "$flavor extra cmdline equals today's"; else bad "$flavor extra cmdline differs from today's"; fi
 done
 
@@ -58,37 +58,37 @@ for flavor in sway i3 niri cosmic; do
   ARCH=amd64 "$RENDER" "$flavor" > "$t/d"
   d="$t/d"
 
-  if grep -q '^set default="isotope-live"$' "$d"; then ok "default is isotope-live"; else bad "default is not isotope-live"; fi
+  if grep -q '^set default="sengu-live"$' "$d"; then ok "default is sengu-live"; else bad "default is not sengu-live"; fi
   first="$(grep -m1 '^menuentry ' "$d")"
   case "$first" in
-    'menuentry "Isotope" --id isotope-live '*) ok "first entry is Isotope, id isotope-live" ;;
+    'menuentry "Sengu" --id sengu-live '*) ok "first entry is Sengu, id sengu-live" ;;
     *) bad "first entry: $first" ;;
   esac
 
-  live="$(linux_line "$d" isotope-live)"
+  live="$(linux_line "$d" sengu-live)"
   hasnt "live entry has no install-mode" "$live" "install-mode"
-  has   "live entry has isotope.live" "$live" "isotope.live"
-  eq    "live entry is today's isotope entry, live instead of install" \
-        "$(linux_line "$old" isotope-install | sed 's/ install-mode-interactive / isotope.live /')" "$live"
+  has   "live entry has sengu.live" "$live" "sengu.live"
+  eq    "live entry is today's sengu entry, live instead of install" \
+        "$(linux_line "$old" sengu-install | sed 's/ install-mode-interactive / sengu.live /')" "$live"
 
-  safe="$(linux_line "$d" isotope-live-safe-graphics)"
-  eq "Isotope (safe graphics) title" 'menuentry "Isotope (safe graphics)" --id isotope-live-safe-graphics --class os --unrestricted {' "$(title_line "$d" isotope-live-safe-graphics)"
-  has "safe graphics has isotope.live" "$safe" "isotope.live"
+  safe="$(linux_line "$d" sengu-live-safe-graphics)"
+  eq "Sengu (safe graphics) title" 'menuentry "Sengu (safe graphics)" --id sengu-live-safe-graphics --class os --unrestricted {' "$(title_line "$d" sengu-live-safe-graphics)"
+  has "safe graphics has sengu.live" "$safe" "sengu.live"
   has "safe graphics has nomodeset rendered" "$safe" "nomodeset"
   hasnt "safe graphics has no placeholder" "$safe" "{{"
   hasnt "safe graphics has no install-mode" "$safe" "install-mode"
 
-  for pair in "Install Isotope|isotope-install" \
-              "Install Isotope (text)|isotope-install-text" \
-              "Install Isotope (safe graphics)|isotope-install-safe-graphics"; do
+  for pair in "Install Sengu|sengu-install" \
+              "Install Sengu (text)|sengu-install-text" \
+              "Install Sengu (safe graphics)|sengu-install-safe-graphics"; do
     name="${pair%%|*}"; id="${pair#*|}"
     eq "$name title" "menuentry \"$name\" --id $id --class os --unrestricted {" "$(title_line "$d" "$id")"
     eq "$name keeps its old cmdline" "$(linux_line "$old" "$id")" "$(linux_line "$d" "$id")"
     has "$name has install-mode-interactive" "$(linux_line "$d" "$id")" "install-mode-interactive"
   done
-  has "text installer keeps isotope.installer=text" "$(linux_line "$d" isotope-install-text)" "isotope.installer=text"
+  has "text installer keeps sengu.installer=text" "$(linux_line "$d" sengu-install-text)" "sengu.installer=text"
 
-  for id in isotope-boot-local isotope-boot-details isotope-debug; do
+  for id in sengu-boot-local sengu-boot-details sengu-debug; do
     eq "$id is byte-equal to today's" "$(entry "$old" "$id")" "$(entry "$d" "$id")"
   done
 

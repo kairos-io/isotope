@@ -7,7 +7,7 @@ import (
 
 func TestNavSidebarIsTheSidebarColumn(t *testing.T) {
 	th := NewTheme()
-	n := &Nav{Title: "Isotope System", Note: "Isotope v1.0.0", Items: []NavItem{
+	n := &Nav{Title: "Sengu System", Note: "Sengu v1.0.0", Items: []NavItem{
 		{Name: "Updates"}, {Name: "Extensions"}, {Name: "Users", Later: true},
 	}, Current: 1}
 	dims := th.NavSidebar(testContext(1000, 600), n)

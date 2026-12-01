@@ -4,7 +4,7 @@ Status: design, approved approach A (2026-11-30). Not built.
 
 ## Why
 
-Isotope's COSMIC desktop should feel polished, with window animations like
+Sengu's COSMIC desktop should feel polished, with window animations like
 macOS out of the box. People also want to pick the effects they like: the
 classic desktop-effect set (wobbly windows, burning windows) on top of the
 macOS-style defaults. COSMIC has no such setting today.
@@ -36,10 +36,10 @@ macOS-style defaults. COSMIC has no such setting today.
 2. macOS-style defaults on a fresh system: open grows from the app's icon,
    close shrinks and fades, minimize is a genie into the dock icon, maximize
    and restore move smoothly with a slight spring.
-3. A user can change each effect, and the global speed, in Isotope System.
+3. A user can change each effect, and the global speed, in Sengu System.
    A change applies at once, with no logout.
 4. "Off" (or the desktop's reduce-motion setting, if COSMIC exposes one)
-   turns every Isotope effect off and keeps COSMIC's own behavior.
+   turns every Sengu effect off and keeps COSMIC's own behavior.
 
 ## Non-goals
 
@@ -61,13 +61,13 @@ macOS-style defaults. COSMIC has no such setting today.
   the config changed mid-effect).
 - Input going to a window's animated image. Hit testing uses the real
   geometry; an effect is drawing only.
-- An Isotope patch that breaks COSMIC's own animations when it is off.
+- A Sengu patch that breaks COSMIC's own animations when it is off.
 
 ## Approaches
 
-- **A. Effects page in Isotope System (picked).** cosmic-comp patches draw the
+- **A. Effects page in Sengu System (picked).** cosmic-comp patches draw the
   effects and read their settings from a new cosmic-config context. The page
-  is Go code in `cmd/isotope-system`, built with the rest of Isotope. Only the
+  is Go code in `cmd/sengu-system`, built with the rest of Sengu. Only the
   compositor carries COSMIC patches.
 - **B. Section in COSMIC Settings' Window management page.** Native place,
   but a second Rust patch set against code that changes every COSMIC release,
@@ -79,9 +79,9 @@ macOS-style defaults. COSMIC has no such setting today.
 
 ## The settings
 
-A new cosmic-config context `io.kairos.Isotope.Effects`, version 1, one file
-per key in the usual places (`~/.config/cosmic/io.kairos.Isotope.Effects/v1/`,
-system defaults in `/usr/share/cosmic/io.kairos.Isotope.Effects/v1/`, shipped
+A new cosmic-config context `io.kairos.Sengu.Effects`, version 1, one file
+per key in the usual places (`~/.config/cosmic/io.kairos.Sengu.Effects/v1/`,
+system defaults in `/usr/share/cosmic/io.kairos.Sengu.Effects/v1/`, shipped
 in `rootfs/cosmic`). A separate context keeps the patch clear of upstream's
 `CosmicCompConfig` struct.
 
@@ -108,7 +108,7 @@ durations: open 250 ms, close 200 ms, genie 450 ms, maximize spring about
 One patch series in `patches/cosmic/cosmic-comp/`, applied the way the
 existing `patches/cosmic/*` are.
 
-1. **Config.** Watch `io.kairos.Isotope.Effects` with `ConfigWatchSource`,
+1. **Config.** Watch `io.kairos.Sengu.Effects` with `ConfigWatchSource`,
    keep an `EffectsConfig` in `state.common.config`, and update it per key.
 2. **One effect interface.** A small internal trait (call it `WindowEffect`)
    with: start time, duration, whether it is done, and how to turn the
@@ -147,7 +147,7 @@ another output, or the config turns it off.
 
 ## The Effects section
 
-The WINDOW EFFECTS section of the "Look & feel" page in `cmd/isotope-system`
+The WINDOW EFFECTS section of the "Look & feel" page in `cmd/sengu-system`
 (see `2026-11-30-look-and-feel-dock-design.md`, built first), shown only
 when the session is COSMIC (`isCosmic`). It reads the system defaults and
 the user's keys and writes only the user's keys, one file per key, in the

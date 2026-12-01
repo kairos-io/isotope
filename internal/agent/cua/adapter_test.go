@@ -12,7 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // What is on a disk now, for the graphical installer's disk page: the model
@@ -212,7 +212,7 @@ func (d DiskInfo) ErasureWarning() string {
 	case windows:
 		return i18n.T("Windows and its files on this disk will be erased.")
 	case kairos:
-		return i18n.T("The Kairos system on this disk (Isotope or another) and its files will be erased.")
+		return i18n.T("The Kairos system on this disk (Sengu or another) and its files will be erased.")
 	case linux:
 		return i18n.T("The Linux system and its files on this disk will be erased.")
 	case d.Read && len(d.Partitions) == 0 && d.SizeBytes > 0:

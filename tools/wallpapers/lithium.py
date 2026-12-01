@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isotope 3 "Lithium" ... the stone.
+"""Sengu 3 "Lithium" ... the stone.
 
 A salt flat after rain at the last light. The crust has dried into polygons
 whose ridges catch the light; a film of brine in the cells mirrors the sky.
@@ -177,4 +177,4 @@ def render(cv, mode='night'):
 
 
 if __name__ == '__main__':
-    cli('isotope-3-lithium', render)
+    cli('sengu-3-lithium', render)

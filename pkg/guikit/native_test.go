@@ -71,7 +71,7 @@ func TestNavListClickPicksRow(t *testing.T) {
 
 func TestHeaderBarNavButton(t *testing.T) {
 	th := NewTheme()
-	h := &HeaderBar{Title: "Isotope System", Left: true, ShowNavButton: true}
+	h := &HeaderBar{Title: "Sengu System", Left: true, ShowNavButton: true}
 	var r input.Router
 	toggled := false
 	var acts system.Action

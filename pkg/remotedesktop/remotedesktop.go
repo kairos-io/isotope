@@ -1,8 +1,8 @@
-// Package remotedesktop is what the isotope command (cmd/isotope/, which
+// Package remotedesktop is what the sengu command (cmd/sengu/, which
 // sets up and runs the user's VNC server, wayvnc from the remote-desktop
-// system extension) and Isotope System (cmd/isotope-system/, the Network
+// system extension) and Sengu System (cmd/sengu-system/, the Network
 // page's REMOTE DESKTOP section) share: the port, the firewall rule's note,
-// the password rules and the status that `isotope remote-desktop status
+// the password rules and the status that `sengu remote-desktop status
 // --json` prints. See docs/superpowers/specs/2026-11-24-remote-desktop-design.md.
 package remotedesktop
 
@@ -94,7 +94,7 @@ const (
 	FirewallClosed = "closed"
 )
 
-// Status is `isotope remote-desktop status --json`.
+// Status is `sengu remote-desktop status --json`.
 type Status struct {
 	// Available says the server can run in this session. When it is
 	// false, Reason says why, and NeedsExtension says that installing the

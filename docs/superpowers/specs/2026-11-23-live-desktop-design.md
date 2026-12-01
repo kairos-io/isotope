@@ -2,20 +2,20 @@
 
 ## Why
 
-Today, a desktop ISO boots straight into the installer. Someone who downloads Isotope cannot see it before they wipe a disk, and cannot check that their Wi-Fi, screen, sound and touchpad work.
+Today, a desktop ISO boots straight into the installer. Someone who downloads Sengu cannot see it before they wipe a disk, and cannot check that their Wi-Fi, screen, sound and touchpad work.
 
-The default boot becomes a live desktop of that variant. A welcome window asks whether to **Install Isotope** or **Try it out**, with a few lines of help. The installer then opens as a window on that desktop. The live session must look and feel like the rest of Isotope: the same guikit look, palette, fonts, title bar and copy voice as Isotope Welcome, Isotope System and the graphical installer. It must not feel like a debug mode.
+The default boot becomes a live desktop of that variant. A welcome window asks whether to **Install Sengu** or **Try it out**, with a few lines of help. The installer then opens as a window on that desktop. The live session must look and feel like the rest of Sengu: the same guikit look, palette, fonts, title bar and copy voice as Sengu Welcome, Sengu System and the graphical installer. It must not feel like a debug mode.
 
 ## Goals
 
-- **Default entry:** the ISO's first menu entry, "Isotope", boots the live desktop of its variant (sway, i3, niri, COSMIC). It logs in automatically, with no password prompt.
-- **Welcome window:** at login, the "Welcome to Isotope" window offers Install and Try, and gives short help.
-- **Install from the desktop:** "Install Isotope" stays available for the whole session: in the welcome window, as a launcher in the app list, in the dock or panel where the variant has one, and in the Isotope menu.
+- **Default entry:** the ISO's first menu entry, "Sengu", boots the live desktop of its variant (sway, i3, niri, COSMIC). It logs in automatically, with no password prompt.
+- **Welcome window:** at login, the "Welcome to Sengu" window offers Install and Try, and gives short help.
+- **Install from the desktop:** "Install Sengu" stays available for the whole session: in the welcome window, as a launcher in the app list, in the dock or panel where the variant has one, and in the Sengu menu.
 - **Installer as a window:** the graphical installer runs as a normal window in the live session. It asks the same questions and runs the same install as today, on every variant.
 - **Automated installs keep working** (maintainer's decision). When the ISO carries an install config (a `users:` or `install:` block, which the installer finds today in `/oem`: `install-ui/core/wizard.go:538-542`, `config.go:237-263`), the default entry does not start the live desktop. It installs unattended, exactly as today. See section 1.
 - **Other entries stay:**
-  - "Install Isotope": today's graphical installer, fullscreen in cage, with no desktop;
-  - "Install Isotope (text)": today's text installer;
+  - "Install Sengu": today's graphical installer, fullscreen in cage, with no desktop;
+  - "Install Sengu (text)": today's text installer;
   - the safe-graphics variants;
   - "boot details";
   - "debug".
@@ -31,7 +31,7 @@ The default boot becomes a live desktop of that variant. A welcome window asks w
 ## Anti-goals (a failure even if it works)
 
 - **A debug look:** a shell prompt, a raw ly or greeter screen, or the `kairos` login on the way to the desktop.
-- **Installed-system dialogs:** Isotope Welcome's first-login flow, the update tray or backup reminders on the live session. They belong to an installed system.
+- **Installed-system dialogs:** Sengu Welcome's first-login flow, the update tray or backup reminders on the live session. They belong to an installed system.
 - **Live-media leaks:** any live-only access (the automatic login, passwordless root for the installer) that ends up on an installed system.
 - **Unequal variants:** a variant that boots to a live desktop whose welcome or installer looks or works differently from the others, beyond the shell's own chrome.
 
@@ -44,23 +44,23 @@ The default boot becomes a live desktop of that variant. A welcome window asks w
 
 ### 1. Boot menu (`auroraboot/live-grub.cfg.tmpl`)
 
-| Entry | Cmdline difference from today's `isotope` entry | Result |
+| Entry | Cmdline difference from today's `sengu` entry | Result |
 |---|---|---|
-| **Isotope** (default) | no `install-mode-interactive`; adds `isotope.live` | live desktop |
-| Isotope (safe graphics) | as above, with `{{NOMODESET}}` | live desktop in software rendering |
-| Install Isotope | today's `isotope` entry, renamed | the graphical installer in cage, as today |
-| Install Isotope (text) | today's text entry, renamed | the text installer |
-| Install Isotope (safe graphics) | today's safe-graphics entry, renamed | as today |
+| **Sengu** (default) | no `install-mode-interactive`; adds `sengu.live` | live desktop |
+| Sengu (safe graphics) | as above, with `{{NOMODESET}}` | live desktop in software rendering |
+| Install Sengu | today's `sengu` entry, renamed | the graphical installer in cage, as today |
+| Install Sengu (text) | today's text entry, renamed | the text installer |
+| Install Sengu (safe graphics) | today's safe-graphics entry, renamed | as today |
 | boot local node, boot details, debug | unchanged | unchanged |
 
-- **Marker.** `isotope.live` alone marks the live desktop boot. The live boot still gets immucore's `/run/cos/live_mode`. It gets none of the install sentinels (`/run/cos/install_mode*`), so kairos-installer and kairos-interactive do not run.
-- **Hook.** An initramfs-stage cloud-config writes `/run/isotope/live-desktop` when `/proc/cmdline` has `isotope.live` and `/run/cos/live_mode` exists. Every later rule keys on that file, never on the cmdline again.
+- **Marker.** `sengu.live` alone marks the live desktop boot. The live boot still gets immucore's `/run/cos/live_mode`. It gets none of the install sentinels (`/run/cos/install_mode*`), so kairos-installer and kairos-interactive do not run.
+- **Hook.** An initramfs-stage cloud-config writes `/run/sengu/live-desktop` when `/proc/cmdline` has `sengu.live` and `/run/cos/live_mode` exists. Every later rule keys on that file, never on the cmdline again.
 - **An ISO with an install config.** When the live boot finds an install config, the same stage does not write the marker. It hands the boot to the unattended installer instead, as today's install entry does. The builder chooses how: write `/run/cos/install_mode` before the installer services are evaluated, or start `kairos-installer` directly. Then nothing of the live desktop starts, and the config's install runs exactly as it does today. A check covers both cases.
 - **One template.** One GRUB template is rendered for every ISO today, including the server and the agent (`auroraboot/build.sh:46-48`). The live entries go into a desktop-only template, or a render switch, so the server and agent menus stay as they are.
 
 ### 2. The live user and automatic login
 
-- **The user.** A live-only account `live`, display name "Isotope Live", is created by a stage under the same guard as the marker. It is in `admin` and `video`. Its home is on the tmpfs.
+- **The user.** A live-only account `live`, display name "Sengu Live", is created by a stage under the same guard as the marker. It is in `admin` and `video`. Its home is on the tmpfs.
   - The `kairos` user that kairos-init creates on live boots stays as it is. It is the serial-console login.
   - This is my call. `live` reads better than `kairos` in a panel or a terminal prompt.
 - **UID.** kairos-init's `kairos` user takes UID 1000 on live boots, so `live` gets the next free UID. Nothing in the live path may assume UID 1000.
@@ -74,28 +74,28 @@ The default boot becomes a live desktop of that variant. A welcome window asks w
 
 ### 3. What the live session runs, and what it does not
 
-- **Live marker in the session.** The session sees `/run/isotope/live-desktop`. Every Isotope autostart reads it:
-  - **Isotope Welcome's first-login flow (`isotope-welcome --login`):** it does not start on live. The live welcome starts instead (section 4).
+- **Live marker in the session.** The session sees `/run/sengu/live-desktop`. Every Sengu autostart reads it:
+  - **Sengu Welcome's first-login flow (`sengu-welcome --login`):** it does not start on live. The live welcome starts instead (section 4).
   - **The update tray:** it does not start on live. A sway or i3 `exec`, niri `spawn-at-startup` or COSMIC autostart line checks the marker. The autostart files get `X-…-Condition` or a wrapper, whichever the variant supports.
   - **The backup timer and reminders:** off on live.
   - **The software rendering notice:** it still runs. It matters most on a try-out.
   - **Screen locking and suspend locking:** off on live. **My call.** `live` has no password, so a lock after five idle minutes, possibly during an install, would lock the user out. The marker turns this off on each variant: sway's `swayidle` lock lines, i3's `xss-lock`, niri's lock, and COSMIC's idle lock. Idle *blanking* of the screen stays.
-- **Isotope System on live.** It opens, but its Updates, Desktop & image, Backup, Security and Users pages say "Not available on the live system. Install Isotope first." Network, Bluetooth, Disks and About work, because they help someone check their hardware.
+- **Sengu System on live.** It opens, but its Updates, Desktop & image, Backup, Security and Users pages say "Not available on the live system. Install Sengu first." Network, Bluetooth, Disks and About work, because they help someone check their hardware.
 
 ### 4. The live welcome window
 
-- **The app.** `isotope-welcome live`, a new flow in the existing Isotope Welcome binary. It reuses its window, guikit, `guikit.TitleBar` on COSMIC, and the Welcome page's look. Started at login on live in place of `--login`.
+- **The app.** `sengu-welcome live`, a new flow in the existing Sengu Welcome binary. It reuses its window, guikit, `guikit.TitleBar` on COSMIC, and the Welcome page's look. Started at login on live in place of `--login`.
 - **Its one page, sketched:**
 ```
  ┌──────────────────────────────────────────────────────────┐
- │                       ◆ Isotope                           │
- │               Welcome to Isotope 0.3 (COSMIC)             │
- │   You are running Isotope from the USB stick. Nothing    │
+ │                       ◆ Sengu                           │
+ │               Welcome to Sengu 0.3 (COSMIC)             │
+ │   You are running Sengu from the USB stick. Nothing    │
  │   on this computer changes until you install it.         │
  │                                                           │
  │   ┌──────────────────────┐   ┌──────────────────────┐     │
- │   │  Install Isotope     │   │  Try it out          │     │
- │   │  Put Isotope on this │   │  Look around first.  │     │
+ │   │  Install Sengu     │   │  Try it out          │     │
+ │   │  Put Sengu on this │   │  Look around first.  │     │
  │   │  computer's disk.    │   │  Install at any time.│     │
  │   └──────────────────────┘   └──────────────────────┘     │
  │                                                           │
@@ -104,42 +104,42 @@ The default boot becomes a live desktop of that variant. A welcome window asks w
  │   Language: [English ▾]   Keyboard: [us ▾]                │
  └──────────────────────────────────────────────────────────┘
 ```
-  - The help line is per variant. It is generated from the same shortcut data as `isotope-help`, so it never lies.
+  - The help line is per variant. It is generated from the same shortcut data as `sengu-help`, so it never lies.
 - **Install** closes the window and starts the installer (section 5).
 - **Try it out** closes the window. A desktop or dock launcher stays.
 - **Language and keyboard.** They apply to the live session at once (`XKB` and `LANG` for new windows, the compositor's own keymap call). The installer starts with the same values, which replaces its own keyboard step on the live path.
-  - **The installed system keeps the language too** (maintainer's decision). `install-ui/core` gains the locale in the cloud-config it writes. It writes `/etc/locale.conf` and the same `/oem/91_isotope_locale.yaml` stage that Isotope Welcome's `SetLocale` writes, so both paths give one result.
+  - **The installed system keeps the language too** (maintainer's decision). `install-ui/core` gains the locale in the cloud-config it writes. It writes `/etc/locale.conf` and the same `/oem/91_sengu_locale.yaml` stage that Sengu Welcome's `SetLocale` writes, so both paths give one result.
   - The first-login Welcome then skips its Language page when the locale is already set.
   - This changes `install-ui/core`, with tests, and the text installer gets the same field without a new question.
 
 ### 5. The installer as a window
 
-- **The flag.** `isotope-install-gui --window`. Without the flag it behaves exactly as today in cage.
-  - The window is decorated by the compositor, gets `guikit.TitleBar` on COSMIC, is sized to the output like Welcome (`WindowSize`), and uses the app ID `isotope-install` for the window rules (floating on sway, i3 and niri).
+- **The flag.** `sengu-install-gui --window`. Without the flag it behaves exactly as today in cage.
+  - The window is decorated by the compositor, gets `guikit.TitleBar` on COSMIC, is sized to the output like Welcome (`WindowSize`), and uses the app ID `sengu-install` for the window rules (floating on sway, i3 and niri).
   - The language and keyboard pages are skipped when the live welcome set them: they are read from the session.
   - On i3 (X11), the installer is built a second time with X11, as Welcome and System are (`-tags novulkan`), and `install-gui-${DESKTOP}` picks the build.
-- **Root.** The installer partitions the disk, so it must run as root. `isotope-live-install` (a small script) runs `sudo -n /usr/libexec/isotope-live-install-run`. That helper runs the installer as root on the user's display, passing `WAYLAND_DISPLAY` or `DISPLAY` and `XDG_RUNTIME_DIR` (root can open the user's socket).
+- **Root.** The installer partitions the disk, so it must run as root. `sengu-live-install` (a small script) runs `sudo -n /usr/libexec/sengu-live-install-run`. That helper runs the installer as root on the user's display, passing `WAYLAND_DISPLAY` or `DISPLAY` and `XDG_RUNTIME_DIR` (root can open the user's socket).
   - `live` is in `admin`, and kairos-init's accounting stage already gives `%admin` passwordless sudo on every boot. That rule is checked by `test/accounting/check-default-user.sh:80`. So the live session has full root, like any live medium. **My call:** no narrow sudoers rule. The helper is plumbing, not a security boundary.
   - What must never leak to an installed system is the `live` user and the automatic login. Both are created only by the live stage, in tmpfs `/etc`, and the image check proves neither is in the image.
 - **One at a time.** The installer runs once. A second launch raises the running window or refuses with a notification.
 - **The end.**
-  - The installer's last page offers "Restart now" (reboot, eject prompt as today) and "Keep trying". The live session continues, and the launcher says "Isotope is installed. Restart to use it."
+  - The installer's last page offers "Restart now" (reboot, eject prompt as today) and "Keep trying". The live session continues, and the launcher says "Sengu is installed. Restart to use it."
   - A failed install shows today's error page with the log, and the session continues.
 
-### 6. "Install Isotope" launchers (live only)
+### 6. "Install Sengu" launchers (live only)
 
-- **The desktop entry.** `/usr/share/applications/isotope-install.desktop` (Name "Install Isotope", Isotope's install icon) has `Exec=isotope-live-install` and `TryExec`. It is shown only on live: written by the live stage, or present with `Hidden=true` and unhidden by the stage. The builder picks whichever the image checks can prove.
+- **The desktop entry.** `/usr/share/applications/sengu-install.desktop` (Name "Install Sengu", Sengu's install icon) has `Exec=sengu-live-install` and `TryExec`. It is shown only on live: written by the live stage, or present with `Hidden=true` and unhidden by the stage. The builder picks whichever the image checks can prove.
 - **Where it appears:**
-  - **sway and i3:** the Isotope menu's first entry on live, and `isotope-apps`.
-  - **niri:** the Noctalia launcher's app list, and the Isotope menu.
+  - **sway and i3:** the Sengu menu's first entry on live, and `sengu-apps`.
+  - **niri:** the Noctalia launcher's app list, and the Sengu menu.
   - **COSMIC:** pinned first in the dock on live, using the dockpin code Welcome already uses, and in the launcher.
 
 ### 7. Look and copy
 
-- **One look.** Everything new is drawn with guikit, in Isotope's palette and fonts. Buttons, cards and the title bar look as they do in Isotope Welcome and the installer.
+- **One look.** Everything new is drawn with guikit, in Sengu's palette and fonts. Buttons, cards and the title bar look as they do in Sengu Welcome and the installer.
 - **Copy.** Plain Simplified Technical English, in the voice of the existing pages.
 - **Screenshot tests.** The live welcome gets screenshot tests in `welcome/testdata/` for COSMIC and a tiling variant. The installer in window mode gets screenshot tests in `install-gui/testdata/`.
-- **Menu wording.** The GRUB entries are renamed in the same style as today ("Isotope", "Install Isotope", …).
+- **Menu wording.** The GRUB entries are renamed in the same style as today ("Sengu", "Install Sengu", …).
 
 ## Testing
 
@@ -172,4 +172,4 @@ The default boot becomes a live desktop of that variant. A welcome window asks w
 3. **Maintainer:** the language picked in the live welcome carries over to the installed system.
 4. **My call:** `live` has full passwordless root through `admin`, as live media do. There is no narrow sudo rule.
 5. **My call:** screen locking is off on live.
-6. **My call:** the live account is named `live`, with the display name "Isotope Live".
+6. **My call:** the live account is named `live`, with the display name "Sengu Live".

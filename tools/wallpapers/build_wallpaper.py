@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isotope build wallpaper ... one picture per build, drawn from its sha.
+"""Sengu build wallpaper ... one picture per build, drawn from its sha.
 
 A night lake. On the far shore stand forty lights, one for each hex digit of
 the build's 40 character fingerprint, and above each light a pillar of light
@@ -35,7 +35,7 @@ def fingerprint(seed):
 
 def scene_params(fp):
     """Everything that is not a pillar height, drawn from a hash of the fingerprint."""
-    d = hashlib.sha256(('isotope-build-wallpaper/1:' + fp).encode()).digest()
+    d = hashlib.sha256(('sengu-build-wallpaper/1:' + fp).encode()).digest()
     rng = np.random.default_rng(int.from_bytes(d[:8], 'big'))
     p = dict(
         yh=0.565 + 0.055 * rng.random(),          # horizon
@@ -76,9 +76,9 @@ def text_mask(cv, lines):
 
 
 def mark_mask(cv, cx, cy, size):
-    """The Isotope mark (M1) as a small engraving.
+    """The Sengu mark (M1) as a small engraving.
 
-    mark-m1-256.png is the alpha of docs/assets/isotope-mark.svg, rasterised once
+    mark-m1-256.png is the alpha of docs/assets/sengu-mark.svg, rasterised once
     with cairosvg, shell at 70% and the pushed-out side and core at 100%.
     """
     n = max(8, int(round(size)))
@@ -220,7 +220,7 @@ def render(cv, seed, mode='night', stamp=True):
     else:
         img = bloom(img, S, thresh=0.20, radii=(6, 22, 70, 220), gains=(0.30, 0.22, 0.14, 0.09))
     if stamp:
-        label = 'ISOTOPE BUILD'
+        label = 'SENGU BUILD'
         s = seed.strip()
         if s.lower() != fp and re.fullmatch(r'[\x21-\x7e]{1,24}', s):
             label += '  ' + s
@@ -244,7 +244,7 @@ def main():
     ap.add_argument('--out', default=HERE, help='output directory')
     a = ap.parse_args()
     fp = fingerprint(a.seed)
-    name = f'isotope-build-{fp[:12]}-{a.mode}'
+    name = f'sengu-build-{fp[:12]}-{a.mode}'
     os.makedirs(a.out, exist_ok=True)
     if a.preview:
         os.makedirs(os.path.join(a.out, 'preview'), exist_ok=True)

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Power menu for Sway, bound to Mod+Shift+e and the waybar power button. The
+# picker is sengu-pick, so it looks like the Sengu menu (the icons show in
+# fuzzel only).
+# logind allows suspend, restart and power off to the user of the active local
+# session through polkit, so any user can use them, not only `admin`. If polkit
+# refuses (another user is logged in too, say), an admin's passwordless sudo
+# (Kairos' 10_accounting stage) is tried; -n never prompts.
+# power ACTION: systemctl through polkit, else through sudo.
+power() { systemctl "$1" 2>/dev/null || sudo -n /usr/bin/systemctl "$1"; }
+
+# No Lock on the live desktop: `live` has no password, so a lock would shut
+# the user out (the marker is /run/sengu/live-desktop).
+rows=5; lock=Lock
+if [ -e "${SENGU_LIVE_MARKER:-/run/sengu/live-desktop}" ]; then rows=4; lock=; fi
+sel=$({ [ -z "$lock" ] || printf '%s\t%s\n' Lock 󰌾
+    printf '%s\t%s\n' "Log out" 󰍃 Suspend 󰒲 Restart 󰜉 "Power off" 󰐥; } |
+    sengu-pick Power "$rows") || exit 0
+case "$sel" in
+    Lock)        sengu-not-live swaylock -f ;;
+    "Log out")   swaymsg exit ;;
+    Suspend)     power suspend ;;
+    Restart)     power reboot ;;
+    "Power off") power poweroff ;;
+esac

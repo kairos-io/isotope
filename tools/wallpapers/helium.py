@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isotope 2 "Helium" ... first seen in the light of the eclipsed Sun, 1868.
+"""Sengu 2 "Helium" ... first seen in the light of the eclipsed Sun, 1868.
 
 Totality over a sea of fog and ridges. A thin warm arc on the limb is the
 chromosphere, where the yellow helium line was first recorded.
@@ -116,4 +116,4 @@ def render(cv, mode='night'):
 
 
 if __name__ == '__main__':
-    cli('isotope-2-helium', render)
+    cli('sengu-2-helium', render)

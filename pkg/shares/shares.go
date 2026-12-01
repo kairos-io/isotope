@@ -1,6 +1,6 @@
-// Package shares is what the isotope command (cmd/isotope/: the root
+// Package shares is what the sengu command (cmd/sengu/: the root
 // daemon that mounts a share, and the tray that mounts the saved ones at
-// login) and Isotope System (cmd/isotope-system/: the Disks page) share
+// login) and Sengu System (cmd/sengu-system/: the Disks page) share
 // about a network share: its address and its checks, so the window refuses
 // what the daemon would refuse, and the user's list of saved shares.
 //

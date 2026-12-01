@@ -1,8 +1,8 @@
-# swaylock for Isotope: the Isotope palette, matching the Sway theme.
+# swaylock for Sengu: the Sengu palette, matching the Sway theme.
 # Colours: generated from theme/palette.toml by tools/gen-theme.py.
 # A user's ~/.config/swaylock/config replaces this file.
-# The plain Isotope background, scaled to fill; `color` shows if it is missing.
-image=/usr/share/backgrounds/isotope/isotope-plain-night-1920x1080.png
+# The plain Sengu background, scaled to fill; `color` shows if it is missing.
+image=/usr/share/backgrounds/sengu/sengu-plain-night-1920x1080.png
 scaling=fill
 color=141411
 font=Inter Variable

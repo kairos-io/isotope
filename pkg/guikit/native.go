@@ -16,7 +16,7 @@ import (
 )
 
 // The parts of a settings window that is an ordinary window of its
-// desktop (Isotope System): a header bar where the app draws its own
+// desktop (Sengu System): a header bar where the app draws its own
 // (COSMIC), and a navigation list. They draw from the theme's palette and
 // paint no background of their own outside their area.
 
@@ -132,7 +132,7 @@ func (h *HeaderBar) Layout(gtx layout.Context, th *Theme) layout.Dimensions {
 }
 
 // button is one round window button, its glyph shown under the pointer, as
-// Isotope's COSMIC header bars draw them.
+// Sengu's COSMIC header bars draw them.
 func (h *HeaderBar) button(gtx layout.Context, p *Palette, a system.Action) layout.Dimensions {
 	clk := h.deco.Clickable(a)
 	d := Dp(gtx, 16)

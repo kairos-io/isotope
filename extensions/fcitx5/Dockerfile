@@ -1,5 +1,5 @@
 # fcitx5, the input method framework, with Pinyin (Chinese), Anthy
-# (Japanese) and Hangul (Korean), as an Isotope system extension: typing the
+# (Japanese) and Hangul (Korean), as a Sengu system extension: typing the
 # scripts that need an input method on sway, i3, niri and COSMIC. See
 # extensions/README.md for how an extension is built and published, and
 # docs/superpowers/specs/2026-11-24-input-methods-design.md for the choices.
@@ -11,7 +11,7 @@
 # (the candidate window and the tray icon), fcitx5-chinese-addons (Pinyin,
 # Shuangpin, tables) on libime, fcitx5-anthy on anthy-unicode and
 # fcitx5-hangul on libhangul. No configuration tool (it is Qt): the session
-# gives a new user a profile, and `isotope input-method set` changes it.
+# gives a new user a profile, and `sengu input-method set` changes it.
 #
 # The image has the hooks only (an /etc/profile.d file, a line in every
 # session), which do nothing without /usr/bin/fcitx5.
@@ -19,7 +19,7 @@
 # Libraries: the ones in image-libs.txt come from the image (every desktop
 # has them; check-input-methods.sh IMAGE proves it); every other one, Cairo
 # with XCB, Pango, librsvg, libxcb, libX11 and fcitx5's own, lives in
-# /usr/lib/isotope-ext/fcitx5 behind a RUNPATH. Kairos merges only /usr/bin,
+# /usr/lib/sengu-ext/fcitx5 behind a RUNPATH. Kairos merges only /usr/bin,
 # /usr/sbin, /usr/lib, /usr/share, /usr/include and /usr/src, so helpers go
 # under that directory too, and anthy's configuration file (which would be
 # /etc/anthy-unicode.conf) as well.
@@ -208,14 +208,14 @@ RUN curl -fL --retry 5 --retry-delay 3 --retry-all-errors https://gitlab.freedes
 
 # ---------------------------------------------------------------------------
 # The extension's own libraries and programs: built into
-# /usr/lib/isotope-ext/fcitx5 with that RUNPATH, and installed twice, into /
+# /usr/lib/sengu-ext/fcitx5 with that RUNPATH, and installed twice, into /
 # for the next builds and into /output for the extension. fcitx5's and
 # libime's CMake packages land in its cmake/ directory, which
 # CMAKE_PREFIX_PATH names (CMake finds <prefix>/<name>*/ there).
-ENV P=/usr/lib/isotope-ext/fcitx5
-ENV PKG_CONFIG_PATH=/usr/lib/isotope-ext/fcitx5/pkgconfig
-ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/isotope-ext/fcitx5 --libexecdir=lib/isotope-ext/fcitx5/libexec --buildtype=minsize -Dstrip=true"
-ENV CMAKE_PRIVATE="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/isotope-ext/fcitx5 -DCMAKE_INSTALL_LIBEXECDIR=lib/isotope-ext/fcitx5/libexec -DCMAKE_INSTALL_SYSCONFDIR=/etc -DCMAKE_INSTALL_RPATH=/usr/lib/isotope-ext/fcitx5 -DCMAKE_PREFIX_PATH=/usr/lib/isotope-ext/fcitx5/cmake -DBUILD_TESTING=OFF -DCMAKE_AR=/usr/bin/gcc-ar -DCMAKE_RANLIB=/usr/bin/gcc-ranlib"
+ENV P=/usr/lib/sengu-ext/fcitx5
+ENV PKG_CONFIG_PATH=/usr/lib/sengu-ext/fcitx5/pkgconfig
+ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/sengu-ext/fcitx5 --libexecdir=lib/sengu-ext/fcitx5/libexec --buildtype=minsize -Dstrip=true"
+ENV CMAKE_PRIVATE="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/sengu-ext/fcitx5 -DCMAKE_INSTALL_LIBEXECDIR=lib/sengu-ext/fcitx5/libexec -DCMAKE_INSTALL_SYSCONFDIR=/etc -DCMAKE_INSTALL_RPATH=/usr/lib/sengu-ext/fcitx5 -DCMAKE_PREFIX_PATH=/usr/lib/sengu-ext/fcitx5/cmake -DBUILD_TESTING=OFF -DCMAKE_AR=/usr/bin/gcc-ar -DCMAKE_RANLIB=/usr/bin/gcc-ranlib"
 
 # X11: the protocol headers and xtrans to build with (never shipped), then
 # libXau, libxcb, the xcb utilities, libX11 (for libxkbfile) and
@@ -346,8 +346,8 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://download.fcitx
 ARG ISO_CODES_VERSION=4.20.1
 RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://salsa.debian.org/iso-codes-team/iso-codes/-/archive/v${ISO_CODES_VERSION}/iso-codes-v${ISO_CODES_VERSION}.tar.gz -o iso.tar.gz && \
     tar -xzf iso.tar.gz && rm iso.tar.gz && cd iso-codes-v${ISO_CODES_VERSION} && \
-    install -Dm644 data/iso_639-3.json /usr/share/isotope-ext/fcitx5/iso-codes/json/iso_639-3.json && \
-    install -Dm644 data/iso_639-3.json /output/usr/share/isotope-ext/fcitx5/iso-codes/json/iso_639-3.json && \
+    install -Dm644 data/iso_639-3.json /usr/share/sengu-ext/fcitx5/iso-codes/json/iso_639-3.json && \
+    install -Dm644 data/iso_639-3.json /output/usr/share/sengu-ext/fcitx5/iso-codes/json/iso_639-3.json && \
     licence iso-codes . && cd .. && rm -rf iso-codes-v${ISO_CODES_VERSION}
 
 # ---------------------------------------------------------------------------
@@ -366,7 +366,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://download.fcitx
     cmake ${CMAKE_PRIVATE} -B b -DENABLE_TEST=OFF -DENABLE_COVERAGE=OFF -DENABLE_DOC=OFF \
       -DENABLE_ENCHANT=OFF -DENABLE_LIBUUID=OFF -DENABLE_XDGAUTOSTART=OFF \
       -DUSE_SYSTEM_PLASMA_WAYLAND_PROTOCOLS=OFF -DEVENT_LOOP_BACKEND=systemd \
-      -DISOCODES_ISO639_JSON=/usr/share/isotope-ext/fcitx5/iso-codes/json/iso_639-3.json \
+      -DISOCODES_ISO639_JSON=/usr/share/sengu-ext/fcitx5/iso-codes/json/iso_639-3.json \
       -DXKEYBOARDCONFIG_XKBBASE=/usr/share/X11/xkb -DXKEYBOARDCONFIG_DATADIR=/usr/share && \
     cmake --build b && cmake --install b --strip && DESTDIR=/output cmake --install b --strip && \
     licence fcitx5 . && licence yoga third_party/yoga && cd .. && rm -rf fcitx5-${FCITX5_VERSION} && \
@@ -479,8 +479,8 @@ RUN set -eu; \
     done; \
     other=$(ls /output/usr/bin | grep -v -E '^(fcitx5.*|anthy-.*unicode.*)$' || true); \
     if [ -n "$other" ]; then echo "programs that are not fcitx5's or anthy's (the image may have them): $other" >&2; exit 1; fi; \
-    other=$(ls /output/usr/lib | grep -v -x isotope-ext || true); \
-    if [ -n "$other" ]; then echo "files in /usr/lib outside isotope-ext/fcitx5: $other" >&2; exit 1; fi; \
+    other=$(ls /output/usr/lib | grep -v -x sengu-ext || true); \
+    if [ -n "$other" ]; then echo "files in /usr/lib outside sengu-ext/fcitx5: $other" >&2; exit 1; fi; \
     test -f /output$P/etc/anthy-unicode.conf; \
     test -f /output/usr/share/fcitx5/inputmethod/pinyin.conf; \
     test -f /output/usr/share/fcitx5/inputmethod/anthy.conf; \
@@ -524,12 +524,12 @@ RUN set -eu; while read -r f; do \
 # file's own lines (expand_string in src-diclib/conf.c), so the check does
 # the same for prefix.
 RUN set -eux; \
-    conf=/usr/lib/isotope-ext/fcitx5/etc/anthy-unicode.conf; cat $conf; \
+    conf=/usr/lib/sengu-ext/fcitx5/etc/anthy-unicode.conf; cat $conf; \
     prefix=$(sed -n 's/^prefix[[:space:]]\{1,\}//p' $conf); test -n "$prefix"; \
     dic=$(sed -n 's/^DIC_FILE[[:space:]]\{1,\}//p' $conf | sed "s#\${prefix}#$prefix#"); \
     case "$dic" in *'$'*) echo "unexpanded variable in DIC_FILE: $dic" >&2; exit 1 ;; esac; test -s "$dic"; \
-    test -s /usr/share/isotope-ext/fcitx5/iso-codes/json/iso_639-3.json; \
-    test -n "$(ls /usr/share/libime)"; test -n "$(ls /usr/lib/isotope-ext/fcitx5/libime)"; \
+    test -s /usr/share/sengu-ext/fcitx5/iso-codes/json/iso_639-3.json; \
+    test -n "$(ls /usr/share/libime)"; test -n "$(ls /usr/lib/sengu-ext/fcitx5/libime)"; \
     test -n "$(ls /usr/share/libhangul)"
 # fcitx5 on a session bus with no display (its Wayland and X11 frontends
 # find none and wait): it owns org.fcitx.Fcitx5, and its controller lists

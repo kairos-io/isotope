@@ -1,6 +1,6 @@
 # Network
 
-The **Network** page of Isotope System manages wired and Wi-Fi connections, VPNs, remote desktop, the firewall and mobile broadband. It uses NetworkManager: the network menu of your desktop shows the same connections.
+The **Network** page of Sengu System manages wired and Wi-Fi connections, VPNs, remote desktop, the firewall and mobile broadband. It uses NetworkManager: the network menu of your desktop shows the same connections.
 
 Open the page: press [[Super+Escape]], choose **System**, then choose **Network**.
 
@@ -17,9 +17,9 @@ To connect to a Wi-Fi network:
 
 The computer then joins this network by itself when it is in range.
 
-To stop that, find the network under **Saved networks** and click **Forget**. Isotope deletes its password.
+To stop that, find the network under **Saved networks** and click **Forget**. Sengu deletes its password.
 
-You can also connect from the Isotope menu: press [[Super+Escape]] and choose **Wi-Fi**. On Sway and i3, [[Super+N]] opens the Wi-Fi menu.
+You can also connect from the Sengu menu: press [[Super+Escape]] and choose **Wi-Fi**. On Sway and i3, [[Super+N]] opens the Wi-Fi menu.
 
 ## VPN
 
@@ -34,13 +34,13 @@ You need a WireGuard file (`.conf`) from the administrator of the VPN.
 3. Optional: type a name for the connection. The file name is the default.
 4. Click **Import**.
 
-Isotope does not accept a file that runs commands (`PreUp`, `PostUp`, `PreDown`, `PostDown`), or that sets `SaveConfig` or a numbered `Table`. Ask for a file without these lines.
+Sengu does not accept a file that runs commands (`PreUp`, `PostUp`, `PreDown`, `PostDown`), or that sets `SaveConfig` or a numbered `Table`. Ask for a file without these lines.
 
 When a tunnel sends all traffic through the VPN, the names of websites are also looked up through the VPN.
 
 ### Add a company VPN
 
-Isotope connects to Cisco AnyConnect, Palo Alto GlobalProtect, Fortinet, Juniper and Pulse (Ivanti) VPNs.
+Sengu connects to Cisco AnyConnect, Palo Alto GlobalProtect, Fortinet, Juniper and Pulse (Ivanti) VPNs.
 
 1. Click **Add company VPN…**.
 2. Choose the **Type** of the VPN.
@@ -58,7 +58,7 @@ With remote desktop, a person at another computer can see and control your deskt
 
 Remote desktop is off until you turn it on. It stays on until you turn it off or log out. While it is on, the firewall allows port 5900 (TCP). Every connection is encrypted.
 
-First, install the `remote-desktop` extension. Only an administrator can do this. Open the **Extensions** page of Isotope System, or click **Open Extensions** in the **Remote desktop** section. See [Extensions](extensions.md).
+First, install the `remote-desktop` extension. Only an administrator can do this. Open the **Extensions** page of Sengu System, or click **Open Extensions** in the **Remote desktop** section. See [Extensions](extensions.md).
 
 To turn it on:
 
@@ -76,9 +76,9 @@ The section then shows what the other person needs:
 
 Click **Turn off** to stop it. The firewall then blocks port 5900 again. Click **Change password…** to set a new password.
 
-![The remote desktop section: on, with the address, the user name and the certificate.](../../cmd/isotope-system/testdata/remote-on.png)
+![The remote desktop section: on, with the address, the user name and the certificate.](../../cmd/sengu-system/testdata/remote-on.png)
 
-In a terminal, use `isotope remote-desktop password`, `isotope remote-desktop on`, `isotope remote-desktop off` and `isotope remote-desktop status`.
+In a terminal, use `sengu remote-desktop password`, `sengu remote-desktop on`, `sengu remote-desktop off` and `sengu remote-desktop status`.
 
 ## Firewall
 
@@ -108,22 +108,22 @@ The firewall is off on the live desktop. It is on after the installation.
 
 | Command | What it does |
 |---|---|
-| `isotope firewall` | Show the state and the allowed ports. |
-| `isotope firewall allow 8080/tcp` | Allow a port. |
-| `isotope firewall deny 8080/tcp` | Block a port again. |
-| `isotope firewall off` | Turn the firewall off. |
-| `isotope firewall on` | Turn the firewall on. |
+| `sengu firewall` | Show the state and the allowed ports. |
+| `sengu firewall allow 8080/tcp` | Allow a port. |
+| `sengu firewall deny 8080/tcp` | Block a port again. |
+| `sengu firewall off` | Turn the firewall off. |
+| `sengu firewall on` | Turn the firewall on. |
 
-If the page says **The firewall settings could not be read**, click **Reset to defaults**. The firewall then turns on with the ports that Isotope could still read, or with SSH only.
+If the page says **The firewall settings could not be read**, click **Reset to defaults**. The firewall then turns on with the ports that Sengu could still read, or with SSH only.
 
 ## Mobile broadband
 
 To use a 4G or 5G modem, first install the `modemmanager` extension. Only an administrator can do this.
 
-1. Open the **Extensions** page of Isotope System.
+1. Open the **Extensions** page of Sengu System.
 2. Find **modemmanager** and click **Install**. See [Extensions](extensions.md).
 
-In a terminal, use `isotope ext install modemmanager`.
+In a terminal, use `sengu ext install modemmanager`.
 
 When the computer has a modem, the **Network** page shows the **Mobile broadband** section:
 
@@ -132,4 +132,4 @@ When the computer has a modem, the **Network** page shows the **Mobile broadband
 
 The section shows the state of the modem, its network and its address. A modem that connects only through PPP does not work.
 
-![The mobile broadband section: a connected modem with its network and APN.](../../cmd/isotope-system/testdata/modem-network.png)
+![The mobile broadband section: a connected modem with its network and APN.](../../cmd/sengu-system/testdata/modem-network.png)

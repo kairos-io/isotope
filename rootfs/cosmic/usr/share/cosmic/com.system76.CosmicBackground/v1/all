@@ -1,6 +1,6 @@
 (
     output: "all",
-    source: Path("/usr/share/backgrounds/isotope/isotope-desktop-night.png"),
+    source: Path("/usr/share/backgrounds/sengu/sengu-desktop-night.png"),
     filter_by_theme: true,
     rotation_frequency: 3600,
     filter_method: Lanczos,

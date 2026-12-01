@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Ship these, each controlled from Isotope System on all four desktops:
+**Goal:** Ship these, each controlled from Sengu System on all four desktops:
 - Intel VA-API;
 - Bluetooth codecs, LE Audio and file transfer, plus a Bluetooth page;
 - WireGuard import and OpenConnect;
@@ -11,9 +11,9 @@
 
 **Architecture:**
 - **Build:** the build-only pieces are Dockerfile stages, with image checks.
-- **Isotope System (`system/`):** it talks to NetworkManager, BlueZ and obexd over D-Bus as the user, as `system/nm.go` does today. It talks to PipeWire through `wpctl`.
-- **The tray (`update/`, pure Go):** it registers NetworkManager's secret agent and the OBEX agent. When either needs an answer, it runs `isotope-system ask …` and reads the dialog's JSON answer from stdout.
-- **The firewall:** the only root path. It goes through `isotope-updated` and polkit, with an `/oem` stage.
+- **Sengu System (`system/`):** it talks to NetworkManager, BlueZ and obexd over D-Bus as the user, as `system/nm.go` does today. It talks to PipeWire through `wpctl`.
+- **The tray (`update/`, pure Go):** it registers NetworkManager's secret agent and the OBEX agent. When either needs an answer, it runs `sengu-system ask …` and reads the dialog's JSON answer from stdout.
+- **The firewall:** the only root path. It goes through `sengu-updated` and polkit, with an `/oem` stage.
 
 **Tech Stack:** Dockerfile (BuildKit), Go 1.25 (`system/` with cgo and Gio over `guikit/`; `update/` in pure Go with godbus), POSIX sh, systemd, PipeWire/WirePlumber, BlueZ, NetworkManager, nftables.
 
@@ -21,13 +21,13 @@
 
 ## Global Constraints
 
-- All four desktops (sway, i3, niri, COSMIC) get every item, as AGENTS.md "Every desktop variant has the same feature set" says. The server gets only the firewall. The agent image (Dockerfile.agent) removes the Bluetooth page's menu wiring only if it removes Isotope System; check what it does today and follow it.
-- Settings live in Isotope System. Root changes go through `isotope-updated` and polkit (admin only, no Flatpak callers). Never a terminal, sudo or pkexec.
+- All four desktops (sway, i3, niri, COSMIC) get every item, as AGENTS.md "Every desktop variant has the same feature set" says. The server gets only the firewall. The agent image (Dockerfile.agent) removes the Bluetooth page's menu wiring only if it removes Sengu System; check what it does today and follow it.
+- Settings live in Sengu System. Root changes go through `sengu-updated` and polkit (admin only, no Flatpak callers). Never a terminal, sudo or pkexec.
 - No CLI parsing, except the codec choice (Decision 3): `pw-dump` JSON is read for the card's profiles (wpctl 0.5.7 does not print them) and `wpctl set-profile` writes the choice.
 - OpenConnect v1 handles a password and a typed second factor. No SAML (Decision 1).
 - The tray registers the agents. There is no new session service (Decision 2).
 - The firewall is on by default on installed desktops and the server, with SSH allowed on the server. It is off on the live ISO (Decision 4).
-- Names: "Isotope", `isotope-*`, `/etc/isotope`, `/usr/share/isotope`. Never "Hadron" for an Isotope feature.
+- Names: "Sengu", `sengu-*`, `/etc/sengu`, `/usr/share/sengu`. Never "Hadron" for a Sengu feature.
 - Copy is plain Simplified Technical English, in the voice of the existing pages.
 - **Disk:** `df -h /` must show at least 10 GB free before any build. Never prune docker caches. Never build a whole image locally; build stages with `docker buildx build --target <stage> -o type=cacheonly .`. Whole images are verified in CI.
 - **Commits:** `git -c user.name="Ettore Di Giacinto" -c user.email=mudler@kairos.io commit -s`, conventional subjects, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never bare `git stash`.
@@ -56,10 +56,10 @@
 | `system/codec.go` | `wpctl` profile listing and switching |
 | `system/nm.go`, `system/nm_vpn.go`, `system/wireguard.go` | VPN list and actions, the WireGuard parser, OpenConnect add |
 | `system/page_network.go` | the VPN section and the firewall row |
-| `system/ask.go` | `isotope-system ask vpn-secret` and `ask bluetooth-file` dialogs (JSON on stdout) |
+| `system/ask.go` | `sengu-system ask vpn-secret` and `ask bluetooth-file` dialogs (JSON on stdout) |
 | `update/agents.go`, `update/agents_test.go` | the tray's NetworkManager SecretAgent and OBEX Agent1 |
 | `update/firewall.go`, daemon methods, polkit | the firewall (Task 11) |
-| `rootfs/usr/bin/isotope-bluetooth-menu`, `rootfs/usr/bin/isotope-menu`, `applets/isotope-quick/src/state.rs` | open `isotope system bluetooth` for details |
+| `rootfs/usr/bin/sengu-bluetooth-menu`, `rootfs/usr/bin/sengu-menu`, `applets/sengu-quick/src/state.rs` | open `sengu system bluetooth` for details |
 | `rootfs/etc/bluetooth/main.conf`, `rootfs/usr/lib/systemd/user/obex.service` (if upstream's is not installed) | LE Audio, OBEX |
 | `test/graphics/check-desktop-gl.sh`, `test/bluetooth/check-bluetooth.sh` (new), `test/network/check-vpn.sh` (new), `test/firewall/check-firewall.sh` (new) | image checks |
 | `AGENTS.md` | the Bluetooth, VPN, firewall and guest agent rows |
@@ -109,7 +109,7 @@
 - [ ] **Step 3:** `--target bluez` builds. shellcheck is clean.
 - [ ] **Step 4:** Commit `feat(bluetooth): LE Audio and file transfer (OBEX) in BlueZ`.
 
-### Task 4: BlueZ model in Isotope System
+### Task 4: BlueZ model in Sengu System
 
 **Files:** Create `system/bluez.go`, `system/bluez_test.go`. Modify `system/ui.go` (`Hooks.Bluetooth Bluetooth`) and `system/main.go` (wire the real client).
 
@@ -155,13 +155,13 @@ type PairPrompt interface {
   - `TestForgetCallsRemoveDevice`: it records the method and the arg.
   Split the parsing (`stateFromObjects(objs) BTState`) from the bus, so these run without D-Bus.
 - [ ] **Step 2:** SYSTEST fails, because the code is not there yet.
-- [ ] **Step 3:** Implement `stateFromObjects` and `bluezBluetooth`. For `Pair`: export an `org.bluez.Agent1` at `/io/kairos/IsotopeSystem/agent`, `RegisterAgent(…, "KeyboardDisplay")`, `RequestDefaultAgent`, call `Device1.Pair`, then `UnregisterAgent`. Its methods call the `PairPrompt` the page gives.
+- [ ] **Step 3:** Implement `stateFromObjects` and `bluezBluetooth`. For `Pair`: export an `org.bluez.Agent1` at `/io/kairos/SenguSystem/agent`, `RegisterAgent(…, "KeyboardDisplay")`, `RequestDefaultAgent`, call `Device1.Pair`, then `UnregisterAgent`. Its methods call the `PairPrompt` the page gives.
 - [ ] **Step 4:** SYSTEST passes.
 - [ ] **Step 5:** Commit `feat(system): BlueZ model for the Bluetooth page`.
 
 ### Task 5: The Bluetooth page, codec choice, and the menus
 
-**Files:** Create `system/page_bluetooth.go`, `system/codec.go`, and tests. Modify `system/args.go` (`PageBluetooth Page = "bluetooth"`, Title "Bluetooth", in `Pages` after `PageNetwork`), `rootfs/usr/bin/isotope-bluetooth-menu`, `rootfs/usr/bin/isotope-menu`, `applets/isotope-quick/src/state.rs:73`, the shortcut sheet if a binding changes, and AGENTS.md's Isotope System and Bluetooth menu rows.
+**Files:** Create `system/page_bluetooth.go`, `system/codec.go`, and tests. Modify `system/args.go` (`PageBluetooth Page = "bluetooth"`, Title "Bluetooth", in `Pages` after `PageNetwork`), `rootfs/usr/bin/sengu-bluetooth-menu`, `rootfs/usr/bin/sengu-menu`, `applets/sengu-quick/src/state.rs:73`, the shortcut sheet if a binding changes, and AGENTS.md's Sengu System and Bluetooth menu rows.
 
 **Interfaces:**
 ```go
@@ -184,9 +184,9 @@ The labels are SBC, SBC-XQ, AAC, aptX, aptX HD, LDAC and LC3, mapped from WirePl
   - a "Sound quality" choice on an audio device when `Profiles` gives more than one;
   - pairing prompts use the app's dialog helpers (`dialog.go`).
   Change the menus:
-  - `isotope-bluetooth-menu` keeps its fast actions and gains "Settings…", which runs `isotope system bluetooth`;
-  - `isotope-menu`'s Bluetooth entry opens `isotope system bluetooth` on every desktop, as the Network entry does for its page; check how that one chooses;
-  - the COSMIC quick settings' Bluetooth detail becomes `&["isotope", "system", "bluetooth"]`.
+  - `sengu-bluetooth-menu` keeps its fast actions and gains "Settings…", which runs `sengu system bluetooth`;
+  - `sengu-menu`'s Bluetooth entry opens `sengu system bluetooth` on every desktop, as the Network entry does for its page; check how that one chooses;
+  - the COSMIC quick settings' Bluetooth detail becomes `&["sengu", "system", "bluetooth"]`.
 - [ ] **Step 4:** SYSTEST passes. `cargo check` for `applets/` is not possible locally without the COSMIC build environment, so leave the Rust one-liner to CI and say so. Update `test/system/check-system-menu.sh` if it lists pages.
 - [ ] **Step 5:** Commit `feat(system): Bluetooth page with pairing, battery and sound quality`.
 
@@ -195,12 +195,12 @@ The labels are SBC, SBC-XQ, AAC, aptX, aptX HD, LDAC and LC3, mapped from WirePl
 **Files:** Create `system/ask.go` and `update/agents.go`, with tests. Modify `system/main.go` (`ask` subcommand) and `update/trayapp.go` (start the agents).
 
 **Interfaces:**
-- `isotope-system ask vpn-secret --name NAME --fields password[,otp] [--message TEXT]` prints `{"password":"…","otp":"…"}` and exits 0. It exits 1 on Cancel or when the window is closed.
-- `isotope-system ask bluetooth-file --device NAME --file NAME --size BYTES` prints `{"accept":true}` or `{"accept":false}`.
+- `sengu-system ask vpn-secret --name NAME --fields password[,otp] [--message TEXT]` prints `{"password":"…","otp":"…"}` and exits 0. It exits 1 on Cancel or when the window is closed.
+- `sengu-system ask bluetooth-file --device NAME --file NAME --size BYTES` prints `{"accept":true}` or `{"accept":false}`.
 - `update/agents.go`:
   ```go
-  type Asker func(args ...string) (map[string]any, error) // runs isotope-system ask ...; error on exit 1 or a timeout
-  func StartSecretAgent(conn *dbus.Conn, ask Asker) error // org.freedesktop.NetworkManager.SecretAgent at /io/kairos/Isotope/SecretAgent, AgentManager.Register("io.kairos.isotope")
+  type Asker func(args ...string) (map[string]any, error) // runs sengu-system ask ...; error on exit 1 or a timeout
+  func StartSecretAgent(conn *dbus.Conn, ask Asker) error // org.freedesktop.NetworkManager.SecretAgent at /io/kairos/Sengu/SecretAgent, AgentManager.Register("io.kairos.sengu")
   func StartObexAgent(conn *dbus.Conn, ask Asker, downloads string) error // org.bluez.obex.Agent1, AgentManager1.RegisterAgent
   ```
   - `GetSecrets` answers only for VPN connections (`vpn` and `wireguard` settings), with `flags & ALLOW_INTERACTION`. For anything else it returns `NoSecrets`, so other agents and nmcli keep working.
@@ -262,7 +262,7 @@ func ParseWireGuard(conf []byte) (settings, error) // NetworkManager's settings 
   - Build `openconnect`: library and CLI, pinned with a renovate comment, `--without-gnutls` with OpenSSL from the toolchain, and libxml2 from the toolchain. Use upstream's `vpnc-script` or a minimal one. The CLI fetches it, so pin and ship it as `/usr/share/vpnc-scripts/vpnc-script`.
   - Build `NetworkManager-openconnect` with `--without-gnome --without-authdlg`, pinned.
   - The page's "Add company VPN…" form has Name, Server, Type and User name.
-  - NetworkManager asks the tray agent (Task 6) for the password and second factor when connecting. Check how NetworkManager-openconnect's service asks for secrets without the GTK auth dialog (`nm-openconnect-auth-dialog` is absent). If the service needs an auth dialog binary to collect the cookie, write a minimal `/usr/libexec/nm-openconnect-auth-dialog` in Go (in `update/`, as `isotope nm-openconnect-auth`, a link). It speaks NetworkManager's auth-dialog stdin/stdout protocol, runs `openconnect --authenticate` with the password and OTP from `isotope-system ask vpn-secret`, and returns cookie, gateway and gwcert. Document which path you took. This is the risky step: if neither works within the task, stop and report.
+  - NetworkManager asks the tray agent (Task 6) for the password and second factor when connecting. Check how NetworkManager-openconnect's service asks for secrets without the GTK auth dialog (`nm-openconnect-auth-dialog` is absent). If the service needs an auth dialog binary to collect the cookie, write a minimal `/usr/libexec/nm-openconnect-auth-dialog` in Go (in `update/`, as `sengu nm-openconnect-auth`, a link). It speaks NetworkManager's auth-dialog stdin/stdout protocol, runs `openconnect --authenticate` with the password and OTP from `sengu-system ask vpn-secret`, and returns cookie, gateway and gwcert. Document which path you took. This is the risky step: if neither works within the task, stop and report.
 - [ ] **Step 4:** SYSTEST, the update tests, `--target nm-openconnect` and shellcheck all pass.
 - [ ] **Step 5:** Commit `feat(network): company VPN through OpenConnect`.
 
@@ -294,31 +294,31 @@ func ParseWireGuard(conf []byte) (settings, error) // NetworkManager's settings 
 
 ### Task 11: Firewall
 
-**Blocked on** kairos-io/kairos#6193 (the `nft` binary in Hadron) and Isotope's `HADRON_VERSION` reaching that release.
+**Blocked on** kairos-io/kairos#6193 (the `nft` binary in Hadron) and Sengu's `HADRON_VERSION` reaching that release.
 
 **Files:**
-- Create `rootfs/usr/share/isotope/firewall.nft`, `rootfs/usr/lib/systemd/system/isotope-firewall.service`, `rootfs/usr/libexec/isotope-firewall`, `update/firewall.go` and tests, and `test/firewall/check-firewall.sh`.
-- Modify the daemon's D-Bus methods and the polkit actions and rules: `io.kairos.isotope-update.firewall` in the polkit policy file, plus the admin rule, following `io.kairos.isotope-update.settings`. Also modify `update/main.go` (`isotope firewall`), `system/page_network.go` (the Firewall row), the `server-config` stage list, and AGENTS.md.
+- Create `rootfs/usr/share/sengu/firewall.nft`, `rootfs/usr/lib/systemd/system/sengu-firewall.service`, `rootfs/usr/libexec/sengu-firewall`, `update/firewall.go` and tests, and `test/firewall/check-firewall.sh`.
+- Modify the daemon's D-Bus methods and the polkit actions and rules: `io.kairos.sengu-update.firewall` in the polkit policy file, plus the admin rule, following `io.kairos.sengu-update.settings`. Also modify `update/main.go` (`sengu firewall`), `system/page_network.go` (the Firewall row), the `server-config` stage list, and AGENTS.md.
 
 **Interfaces:**
 - **Daemon:** `FirewallStatus() (on bool, rules [](port uint16, proto string, note string))`, `SetFirewall(on bool)`, `AllowPort(port uint16, proto string, note string)`, `DenyPort(port uint16, proto string)`. `proto` is `tcp` or `udp`.
 - **State:**
-  - `/oem/94_isotope_firewall.yaml` is an initramfs-stage cloud-config that writes `/etc/isotope/firewall` (`on|off`) and `/etc/isotope/firewall.nft` (the user's accept rules) at each boot, like `91_isotope_locale.yaml`.
-  - `isotope-firewall load` loads `/usr/share/isotope/firewall.nft` plus `/etc/isotope/firewall.nft` into table `inet isotope` (input hook, priority filter, policy drop; established, related, lo, icmp, icmpv6, dhcp, dhcpv6 and mdns accepted; on the server, also tcp 22 from `/usr/share/isotope/firewall-server.nft`).
-  - `isotope-firewall unload` deletes only `table inet isotope`.
+  - `/oem/94_sengu_firewall.yaml` is an initramfs-stage cloud-config that writes `/etc/sengu/firewall` (`on|off`) and `/etc/sengu/firewall.nft` (the user's accept rules) at each boot, like `91_sengu_locale.yaml`.
+  - `sengu-firewall load` loads `/usr/share/sengu/firewall.nft` plus `/etc/sengu/firewall.nft` into table `inet sengu` (input hook, priority filter, policy drop; established, related, lo, icmp, icmpv6, dhcp, dhcpv6 and mdns accepted; on the server, also tcp 22 from `/usr/share/sengu/firewall-server.nft`).
+  - `sengu-firewall unload` deletes only `table inet sengu`.
 
 - [ ] **Step 1:** Tests:
   - `TestFirewallYAML` (round trip of the rule set);
   - `TestAllowPortValidates` (port 0, 65536 and proto `icmp` are refused);
-  - `TestFirewallCLI` (`isotope firewall allow 8080/tcp "dev server"` calls the daemon);
-  - `check-firewall.sh` on the image: `nft -c -f` on both files, the unit is enabled, and on the server the SSH rule is present. CI runs, privileged: `isotope-firewall load`, then `nft list ruleset` has `table inet isotope` and keeps Docker's tables. A container started with `-p 18080:80` answers on `127.0.0.1:18080`.
+  - `TestFirewallCLI` (`sengu firewall allow 8080/tcp "dev server"` calls the daemon);
+  - `check-firewall.sh` on the image: `nft -c -f` on both files, the unit is enabled, and on the server the SSH rule is present. CI runs, privileged: `sengu-firewall load`, then `nft list ruleset` has `table inet sengu` and keeps Docker's tables. A container started with `-p 18080:80` answers on `127.0.0.1:18080`.
 - [ ] **Step 2:** The tests fail.
 - [ ] **Step 3:**
   - Implement it.
-  - The unit is `Before=network-pre.target`, `Wants=network-pre.target`, `ConditionPathExists=!/run/cos/live_mode` (live ISO off; check the real live marker the installer uses), and `ExecStart=/usr/libexec/isotope-firewall load`.
+  - The unit is `Before=network-pre.target`, `Wants=network-pre.target`, `ConditionPathExists=!/run/cos/live_mode` (live ISO off; check the real live marker the installer uses), and `ExecStart=/usr/libexec/sengu-firewall load`.
   - The Network page's Firewall row shows On or Off and the allowed list, with "Allow incoming…" and Remove.
 - [ ] **Step 4:** Update tests, SYSTEST, shellcheck and polkit check (`test/polkit/check-polkit-rules.sh`) all pass.
-- [ ] **Step 5:** Commit `feat(security): a firewall, on by default, managed in Isotope System`.
+- [ ] **Step 5:** Commit `feat(security): a firewall, on by default, managed in Sengu System`.
 
 ### Task 12: Docs
 
@@ -326,7 +326,7 @@ func ParseWireGuard(conf []byte) (settings, error) // NetworkManager's settings 
 
 - [ ] **Step 1:** AGENTS.md rows:
   - **"Bluetooth menu"** becomes "Bluetooth": it covers the page, the codecs, LE Audio, OBEX and the tray agent.
-  - **"Isotope System"** gains the Bluetooth page, the VPN section and the Firewall row.
+  - **"Sengu System"** gains the Bluetooth page, the VPN section and the Firewall row.
   - **New rows:** "VPN" and "Firewall".
   - **Graphics:** the Intel VA note now says iHD is built.
   - **The vm line:** the guest agent.

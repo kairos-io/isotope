@@ -6,7 +6,7 @@ Open the page: press [[Super+Escape]], choose **System**, then choose **Users**.
 
 Only an administrator can add, remove or change other users. Every user can change their own password.
 
-> On COSMIC, change users here, not in COSMIC Settings. Isotope keeps the users that you change on this page after a restart.
+> On COSMIC, change users here, not in COSMIC Settings. Sengu keeps the users that you change on this page after a restart.
 
 ## Add a user
 
@@ -17,7 +17,7 @@ Only an administrator can add, remove or change other users. Every user can chan
 5. Optional: select **Administrator** to let the user change the system and the other users.
 6. Click **Add**.
 
-In a terminal, use `isotope users add`. Type `isotope users help` for all the commands.
+In a terminal, use `sengu users add`. Type `sengu users help` for all the commands.
 
 ## Change a password
 

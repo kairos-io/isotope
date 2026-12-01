@@ -1,0 +1,26 @@
+#!/bin/sh
+# Power menu for the XLibre/i3 variant, bound to Mod+Shift+e. The picker is
+# sengu-pick (dmenu here), so it is the same list as the Sengu menu and the
+# Sway power menu.
+# logind allows suspend, restart and power off to the user of the active local
+# session through polkit, so any user can use them, not only `admin`. If polkit
+# refuses (another user is logged in too, say), an admin's passwordless sudo
+# (Kairos' 10_accounting stage) is tried; -n never prompts.
+# Lock runs the same i3lock as Mod+Alt+l (/etc/i3/config).
+# power ACTION: systemctl through polkit, else through sudo.
+power() { systemctl "$1" 2>/dev/null || sudo -n /usr/bin/systemctl "$1"; }
+
+# No Lock on the live desktop: `live` has no password, so a lock would shut
+# the user out (the marker is /run/sengu/live-desktop).
+rows=5; lock=Lock
+if [ -e "${SENGU_LIVE_MARKER:-/run/sengu/live-desktop}" ]; then rows=4; lock=; fi
+sel=$({ [ -z "$lock" ] || printf '%s\t%s\n' Lock 󰌾
+    printf '%s\t%s\n' "Log out" 󰍃 Suspend 󰒲 Restart 󰜉 "Power off" 󰐥; } |
+    sengu-pick Power "$rows") || exit 0
+case "$sel" in
+    Lock)        sengu-not-live i3lock --ignore-empty-password --show-failed-attempts --color=141411 ;;
+    "Log out")   i3-msg exit ;;
+    Suspend)     power suspend ;;
+    Restart)     power reboot ;;
+    "Power off") power poweroff ;;
+esac

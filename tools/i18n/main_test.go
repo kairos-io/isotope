@@ -9,7 +9,7 @@ import (
 
 const srcA = `package a
 
-import "github.com/kairos-io/isotope/pkg/i18n"
+import "github.com/kairos-io/sengu/pkg/i18n"
 
 var title = i18n.Mark("Updates")
 
@@ -17,7 +17,7 @@ func f(n int, v string) {
 	_ = i18n.T(title)
 	_ = i18n.T("Check for " + "updates")
 	// TRANSLATORS: v is a version such as v1.2.
-	_ = i18n.Tf("Isotope %s is available", v)
+	_ = i18n.Tf("Sengu %s is available", v)
 	_ = i18n.Nf("One update", "%d updates", n, n)
 	_ = i18n.X("verb", "Open")
 	_ = i18n.T("Updates")
@@ -26,7 +26,7 @@ func f(n int, v string) {
 
 const srcB = `package b
 
-import tr "github.com/kairos-io/isotope/pkg/i18n"
+import tr "github.com/kairos-io/sengu/pkg/i18n"
 
 func g() string { return tr.T("Close") }
 `
@@ -46,7 +46,7 @@ func tree(t *testing.T) string {
 		}
 	}
 	write("a/a.go", srcA)
-	write("a/a_test.go", "package a\n\nimport \"github.com/kairos-io/isotope/pkg/i18n\"\n\nvar _ = i18n.T(\"Test only\")\n")
+	write("a/a_test.go", "package a\n\nimport \"github.com/kairos-io/sengu/pkg/i18n\"\n\nvar _ = i18n.T(\"Test only\")\n")
 	write("b/sub/b.go", srcB)
 	write(poDir+"/LINGUAS", "# comment\nit\nes\n")
 	old := domains
@@ -70,7 +70,7 @@ func TestUpdateThenCheck(t *testing.T) {
 	for _, want := range []string{
 		"#: a/a.go\nmsgid \"Updates\"",
 		"msgid \"Check for updates\"",
-		"#. TRANSLATORS: v is a version such as v1.2.\n#: a/a.go\n#, go-format\nmsgid \"Isotope %s is available\"",
+		"#. TRANSLATORS: v is a version such as v1.2.\n#: a/a.go\n#, go-format\nmsgid \"Sengu %s is available\"",
 		"msgid \"One update\"\nmsgid_plural \"%d updates\"",
 		"msgctxt \"verb\"\nmsgid \"Open\"",
 		"#: b/sub/b.go\nmsgid \"Close\"",
@@ -100,7 +100,7 @@ func TestUpdateThenCheck(t *testing.T) {
 		s := strings.ReplaceAll(string(b), "msgstr \"\"\n\n", "msgstr \"x\"\n\n")
 		s = strings.ReplaceAll(s, "msgstr[0] \"\"", "msgstr[0] \"Un aggiornamento\"")
 		s = strings.ReplaceAll(s, "msgstr[1] \"\"", "msgstr[1] \"%d aggiornamenti\"")
-		s = strings.Replace(s, "msgid \"Isotope %s is available\"\nmsgstr \"x\"", "msgid \"Isotope %s is available\"\nmsgstr \"Isotope %d\"", 1)
+		s = strings.Replace(s, "msgid \"Sengu %s is available\"\nmsgstr \"x\"", "msgid \"Sengu %s is available\"\nmsgstr \"Sengu %d\"", 1)
 		if strings.HasSuffix(s, "msgstr \"\"\n") {
 			s = strings.TrimSuffix(s, "msgstr \"\"\n") + "msgstr \"x\"\n"
 		}
@@ -116,7 +116,7 @@ func TestUpdateThenCheck(t *testing.T) {
 	for _, lang := range []string{"it", "es"} {
 		p := filepath.Join(root, poDir, "demo", lang+".po")
 		b, _ := os.ReadFile(p)
-		os.WriteFile(p, []byte(strings.Replace(string(b), "Isotope %d", "Isotope %s", 1)), 0o644)
+		os.WriteFile(p, []byte(strings.Replace(string(b), "Sengu %d", "Sengu %s", 1)), 0o644)
 	}
 	if problems, _ := check(root); len(problems) != 0 {
 		t.Fatalf("problems:\n%s", strings.Join(problems, "\n"))
@@ -182,7 +182,7 @@ func TestExtractRejectsNonLiterals(t *testing.T) {
 	root := tree(t)
 	os.WriteFile(filepath.Join(root, "a/bad.go"), []byte(`package a
 
-import "github.com/kairos-io/isotope/pkg/i18n"
+import "github.com/kairos-io/sengu/pkg/i18n"
 
 func h(s string) { _ = i18n.Tf(s); _ = i18n.Mark(s) }
 `), 0o644)

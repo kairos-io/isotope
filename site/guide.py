@@ -262,7 +262,7 @@ def build(out, repo_url, guide_dir=GUIDE, template=None):
             raise GuideError(f"image that is not in the repository: {src}")
         name = copied.get(full)
         if name is None:
-            # cmd/isotope-system/testdata/apps-browse.png -> isotope-system-apps-browse.png
+            # cmd/sengu-system/testdata/apps-browse.png -> sengu-system-apps-browse.png
             parts = [p for p in rel.split(os.sep) if p not in ("cmd", "testdata", "site", "guide")]
             name = "-".join(parts)
             copied[full] = name
@@ -307,7 +307,7 @@ def page_html(template, pages, i, repo_url):
     if i + 1 < len(pages):
         q = pages[i + 1]
         pn.append(f'<a class="guide-next" href="{q.name}.html"><span>Next</span>{e(q.title)}</a>')
-    title = "Isotope user guide" if p.name == "index" else f"{p.title} · Isotope user guide"
+    title = "Sengu user guide" if p.name == "index" else f"{p.title} · Sengu user guide"
     values = {
         "title": e(title),
         "nav": "\n".join(nav),

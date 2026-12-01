@@ -2,8 +2,8 @@
 # The checks are strings that the inner sh expands, on purpose; the fakes' helpers are called through check().
 # shellcheck disable=SC2016,SC2317
 # The screen reader: the `screen-reader` extension (Orca with speech), the
-# accessibility bus in the COSMIC and niri images, and isotope-screen-reader,
-# the switch behind Super+Alt+S and the Isotope menu (see
+# accessibility bus in the COSMIC and niri images, and sengu-screen-reader,
+# the switch behind Super+Alt+S and the Sengu menu (see
 # docs/superpowers/specs/2026-11-24-screen-reader-design.md).
 #
 #   test/accessibility/check-screen-reader.sh --repo   the tree: the switch
@@ -36,7 +36,7 @@ finish() {
 }
 
 ext=extensions/screen-reader
-script=rootfs/common/usr/bin/isotope-screen-reader
+script=rootfs/common/usr/bin/sengu-screen-reader
 
 # Each stage's lines, one file per stage, for the checks' greps.
 S=$(mktemp -d)
@@ -79,8 +79,8 @@ EOF
     run() { # run DESKTOP ARG: the switch's exit status
         printf 'DESKTOP_NAME=%s\n' "$1" >"$t/session"
         PATH="$t/bin:$PATH" FAKE_LOG="$log" FAKE_SR="$t/sr" FAKE_UNIT="$t/unit" \
-            FAKE_UNIT_MISSING="$t/missing" ISOTOPE_SESSION_FILE="$t/session" \
-            ISOTOPE_ORCA="${ORCA:-$t/orca}" sh "$script" "$2" >"$t/out" 2>&1
+            FAKE_UNIT_MISSING="$t/missing" SENGU_SESSION_FILE="$t/session" \
+            SENGU_ORCA="${ORCA:-$t/orca}" sh "$script" "$2" >"$t/out" 2>&1
     }
     reset() { : >"$log"; rm -f "$t/sr" "$t/unit" "$t/missing"; }
     has() { grep -q -- "$1" "$log"; }
@@ -118,7 +118,7 @@ EOF
 
     reset
     if ORCA=$t/none run niri on; then bad "without the extension, on refuses"; else pass "without the extension, on refuses"; fi
-    check "...and says how to install it" grep -q 'isotope ext install screen-reader' "$t/out"
+    check "...and says how to install it" grep -q 'sengu ext install screen-reader' "$t/out"
     check "...and changes nothing" sh -c "! grep -q 'set-property\|systemctl' '$log'"
     ORCA=$t/none run niri restore; check "without the extension, restore is quiet" [ ! -s "$t/out" ]
     if run niri bogus; then bad "an unknown word is refused"; else pass "an unknown word is refused"; fi
@@ -133,15 +133,15 @@ repo_mode() {
     toggle_tests
 
     # Keys, sheets, menu.
-    check "niri: Super+Alt+S runs the switch, also when locked" grep -qF 'Super+Alt+S allow-when-locked=true hotkey-overlay-title="Screen Reader On/Off" { spawn "isotope-screen-reader" "toggle"; }' rootfs/niri/etc/niri/config.kdl
+    check "niri: Super+Alt+S runs the switch, also when locked" grep -qF 'Super+Alt+S allow-when-locked=true hotkey-overlay-title="Screen Reader On/Off" { spawn "sengu-screen-reader" "toggle"; }' rootfs/niri/etc/niri/config.kdl
     check "niri: no upstream pkill orca binding is left" sh -c "! grep -q 'pkill orca' rootfs/niri/etc/niri/config.kdl"
-    check "niri: the session restores it at login" grep -qx 'spawn-at-startup "isotope-screen-reader" "restore"' rootfs/niri/etc/niri/config.kdl
-    check "niri: the sheet lists Super+Alt+S" grep -q 'Super + Alt + S	Screen reader on and off' rootfs/niri/usr/share/isotope/shortcuts.txt
-    check "COSMIC: the sheet lists COSMIC's own Super+Alt+S" grep -q 'Super + Alt + S	Screen reader on and off' rootfs/cosmic/usr/share/isotope/shortcuts.txt
-    check "sway and i3 bind no screen reader key" sh -c "! grep -rq 'isotope-screen-reader' rootfs/sway rootfs/i3"
-    check "the Isotope menu has the entry on COSMIC and niri" sh -c "
-        grep -qF 'Screen reader\${tab}' rootfs/common/usr/bin/isotope-menu &&
-        grep -qF '\"Screen reader\") exec isotope-screen-reader toggle ;;' rootfs/common/usr/bin/isotope-menu"
+    check "niri: the session restores it at login" grep -qx 'spawn-at-startup "sengu-screen-reader" "restore"' rootfs/niri/etc/niri/config.kdl
+    check "niri: the sheet lists Super+Alt+S" grep -q 'Super + Alt + S	Screen reader on and off' rootfs/niri/usr/share/sengu/shortcuts.txt
+    check "COSMIC: the sheet lists COSMIC's own Super+Alt+S" grep -q 'Super + Alt + S	Screen reader on and off' rootfs/cosmic/usr/share/sengu/shortcuts.txt
+    check "sway and i3 bind no screen reader key" sh -c "! grep -rq 'sengu-screen-reader' rootfs/sway rootfs/i3"
+    check "the Sengu menu has the entry on COSMIC and niri" sh -c "
+        grep -qF 'Screen reader\${tab}' rootfs/common/usr/bin/sengu-menu &&
+        grep -qF '\"Screen reader\") exec sengu-screen-reader toggle ;;' rootfs/common/usr/bin/sengu-menu"
 
     # The image: the accessibility bus on COSMIC and niri, the switch, the agent.
     stage Dockerfile cosmic-rootfs
@@ -151,10 +151,10 @@ repo_mode() {
     for s in cosmic-rootfs niri-rootfs i3-rootfs; do
         check "$s has the accessibility bus (at-spi2-core)" grep -qx 'COPY --from=at-spi2-core /at-spi2-core /' "$S/$s"
     done
-    check "the server takes no switch" sh -c "! grep -q 'isotope-screen-reader' $S/server-config"
+    check "the server takes no switch" sh -c "! grep -q 'sengu-screen-reader' $S/server-config"
     check "the agent removes the switch, and checks" sh -c "
-        grep -q 'rm -f /usr/bin/isotope-screen-reader' Dockerfile.agent &&
-        grep -q '! test -e /usr/bin/isotope-screen-reader' Dockerfile.agent"
+        grep -q 'rm -f /usr/bin/sengu-screen-reader' Dockerfile.agent &&
+        grep -q '! test -e /usr/bin/sengu-screen-reader' Dockerfile.agent"
 
     # The extension.
     check "the extension has a title and a description" sh -c "
@@ -175,7 +175,7 @@ repo_mode() {
     check "image-libs.txt has only linked and typelib lines" sh -c "
         ! grep -v '^#' $ext/image-libs.txt | grep -v '^\$' | grep -qvE '^(linked|typelib) lib[A-Za-z0-9_+.-]+\.so\.[0-9]+\$'"
     check "the extension ships /usr/bin/orca and orca.service, nothing in /etc" sh -c "
-        grep -q 'ln -s ../lib/isotope-ext/screen-reader/bin/orca /output/usr/bin/orca' $ext/Dockerfile &&
+        grep -q 'ln -s ../lib/sengu-ext/screen-reader/bin/orca /output/usr/bin/orca' $ext/Dockerfile &&
         grep -q '/output/usr/lib/systemd/user/orca.service' $ext/Dockerfile"
     finish
 }
@@ -183,19 +183,19 @@ repo_mode() {
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor desktop lib
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
-    desktop=$(docker run --rm --entrypoint sh "$img" -c '. /etc/isotope/session 2>/dev/null; echo "${DESKTOP_NAME:-}"' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
+    desktop=$(docker run --rm --entrypoint sh "$img" -c '. /etc/sengu/session 2>/dev/null; echo "${DESKTOP_NAME:-}"' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }
     in_image "no file of the extension is in the image" \
-        '! test -e /usr/bin/orca && ! test -e /usr/lib/isotope-ext/screen-reader &&
+        '! test -e /usr/bin/orca && ! test -e /usr/lib/sengu-ext/screen-reader &&
          ! test -e /usr/lib/systemd/user/orca.service && ! test -e /usr/share/licenses/screen-reader-extension'
     if [ "$flavor" = agent ] || [ "$flavor" = server ]; then
-        in_image "$flavor: no screen reader switch" "! test -e /usr/bin/isotope-screen-reader"
+        in_image "$flavor: no screen reader switch" "! test -e /usr/bin/sengu-screen-reader"
         finish
     fi
-    in_image "the switch is there" "test -x /usr/bin/isotope-screen-reader"
+    in_image "the switch is there" "test -x /usr/bin/sengu-screen-reader"
     case "$desktop" in
     COSMIC|niri)
         in_image "$desktop: the accessibility bus launcher and registry" \
@@ -210,16 +210,16 @@ image_mode() {
             case "$kind" in linked|typelib) ;; *) continue ;; esac
             in_image "$desktop: the extension's $kind library $lib" "test -e /usr/lib/$lib || test -e /lib/$lib || test -e /lib64/$lib || test -e /usr/lib64/$lib"
         done <extensions/screen-reader/image-libs.txt
-        in_image "$desktop: the Isotope menu offers it" "grep -qF '\"Screen reader\") exec isotope-screen-reader toggle' /usr/bin/isotope-menu"
+        in_image "$desktop: the Sengu menu offers it" "grep -qF '\"Screen reader\") exec sengu-screen-reader toggle' /usr/bin/sengu-menu"
         if [ "$desktop" = niri ]; then
             in_image "niri: Super+Alt+S and the login restore" \
-                "grep -q 'spawn \"isotope-screen-reader\" \"toggle\"' /etc/niri/config.kdl &&
-                 grep -qx 'spawn-at-startup \"isotope-screen-reader\" \"restore\"' /etc/niri/config.kdl"
+                "grep -q 'spawn \"sengu-screen-reader\" \"toggle\"' /etc/niri/config.kdl &&
+                 grep -qx 'spawn-at-startup \"sengu-screen-reader\" \"restore\"' /etc/niri/config.kdl"
         fi
         ;;
     *)
         in_image "$desktop: the switch refuses, and says where it works" \
-            "! isotope-screen-reader on 2>/tmp/err && grep -q 'COSMIC and niri' /tmp/err"
+            "! sengu-screen-reader on 2>/tmp/err && grep -q 'COSMIC and niri' /tmp/err"
         ;;
     esac
     finish

@@ -2,7 +2,7 @@
 # overlay's ly version of this file for the cosmic variant; see it for why a
 # boot stage is needed at all (Kairos' /etc overlay shadows baked enablement
 # and forces multi-user.target).
-name: "Isotope session"
+name: "Sengu session"
 stages:
   boot:
     - if: '[ ! -f /run/cos/live_mode ]'
@@ -16,7 +16,7 @@ stages:
         # --no-block for the same reason as ly: a blocking start from inside
         # cos-setup-boot can wait on units ordered after it.
         - systemctl start --no-block cosmic-greeter.service || true
-    - if: '[ -f /run/isotope/live-desktop ]'
+    - if: '[ -f /run/sengu/live-desktop ]'
       name: "start the COSMIC greeter on the live desktop"
       commands:
         - mkdir -p /etc/systemd/system/multi-user.target.wants

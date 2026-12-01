@@ -14,20 +14,20 @@ check() {
     fi
 }
 
-check "isotope-install-ui present in /usr/bin" 'test -x /usr/bin/isotope-install-ui'
+check "sengu-install-ui present in /usr/bin" 'test -x /usr/bin/sengu-install-ui'
 # Both of the next two are guarded on the binary EXISTING. Written the obvious
 # way ("! ldd ... | grep -q 'not found'", "! bin --nonsense") they pass against
 # an image with no binary at all -- a missing file also produces no "not found"
 # line and also exits non-zero. Statically: no PT_INTERP, so the ELF carries no
 # dynamic-loader path; a dynamically linked build embeds "/lib64/ld-linux-*".
-check "isotope-install-ui is static (no interpreter needed)" \
-    'test -x /usr/bin/isotope-install-ui && ! grep -qa "ld-linux" /usr/bin/isotope-install-ui'
+check "sengu-install-ui is static (no interpreter needed)" \
+    'test -x /usr/bin/sengu-install-ui && ! grep -qa "ld-linux" /usr/bin/sengu-install-ui'
 check "rejects unknown arguments with exit 2" \
-    '/usr/bin/isotope-install-ui --nonsense >/dev/null 2>&1; [ $? -eq 2 ]'
+    '/usr/bin/sengu-install-ui --nonsense >/dev/null 2>&1; [ $? -eq 2 ]'
 check "openssl available for password hashing" 'command -v openssl'
-check "old shell installer removed" '! test -e /usr/local/bin/isotope-install'
-check "installer drop-in points at isotope-install-ui" \
-    'grep -q "/usr/bin/isotope-install-ui" /system/oem/90_desktop_installer.yaml'
+check "old shell installer removed" '! test -e /usr/local/bin/sengu-install'
+check "installer drop-in points at sengu-install-ui" \
+    'grep -q "/usr/bin/sengu-install-ui" /system/oem/90_desktop_installer.yaml'
 # immucore decides the install intent and writes it as these files; Kairos'
 # 52_installer.yaml reads only them. The cmdline is no guard: an installed
 # Trusted Boot system keeps install-mode on it.
@@ -52,7 +52,7 @@ check "nmtui runs (--help)" 'test -x /usr/bin/nmtui && /usr/bin/nmtui --help'
 # The graphical installer, on the desktop variants. Each of these stopped it
 # on the live ISO before the first frame (cage, then the GUI exited and the
 # text installer took over).
-if docker run --rm "$IMAGE" test -x /usr/bin/isotope-install-gui >/dev/null 2>&1; then
+if docker run --rm "$IMAGE" test -x /usr/bin/sengu-install-gui >/dev/null 2>&1; then
     check "cage present next to the GUI" 'test -x /usr/bin/cage'
     # libxkbcommon reads the locale's Compose table; Gio stops without one.
     check "Compose tables for the GUI (libX11 locale data)" \
@@ -60,7 +60,7 @@ if docker run --rm "$IMAGE" test -x /usr/bin/isotope-install-gui >/dev/null 2>&1
     # Gio asks for left_ptr and the other X11 names; every link must land on
     # an Adwaita cursor in this image.
     check "installer cursor theme resolves (left_ptr and the rest)" \
-        'd=/usr/share/icons/isotope-installer/cursors; test -e $d/left_ptr && [ -z "$(find -L $d -type l)" ]'
+        'd=/usr/share/icons/sengu-installer/cursors; test -e $d/left_ptr && [ -z "$(find -L $d -type l)" ]'
 fi
 
 exit "$fail"

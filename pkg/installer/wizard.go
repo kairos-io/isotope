@@ -8,15 +8,15 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // DefaultHostname is the hostname when the person leaves the field empty.
-const DefaultHostname = "isotope"
+const DefaultHostname = "sengu"
 
 // OEMDir is the directory scanned for a seeded config.
 func OEMDir() string {
-	if d := os.Getenv("ISOTOPE_OEM_DIR"); d != "" {
+	if d := os.Getenv("SENGU_OEM_DIR"); d != "" {
 		return d
 	}
 	return "/oem"
@@ -25,14 +25,14 @@ func OEMDir() string {
 // ConfigOut is the file the wizard writes. It is normally in OEMDir, but a
 // Trusted Boot (UKI) install medium boots with a read-only root: there /oem is
 // a read-only directory and only /etc, /var, /srv and /home are writable.
-// 90_desktop_installer.yaml sets ISOTOPE_CONFIG_OUT to a file in /etc/kairos,
+// 90_desktop_installer.yaml sets SENGU_CONFIG_OUT to a file in /etc/kairos,
 // which kairos-agent also reads its config from (agent GetUserConfigDirs).
 // OEMDir is still the directory scanned for a seeded config.
 func ConfigOut() string {
-	if p := os.Getenv("ISOTOPE_CONFIG_OUT"); p != "" {
+	if p := os.Getenv("SENGU_CONFIG_OUT"); p != "" {
 		return p
 	}
-	return OEMDir() + "/99_isotope-user.yaml"
+	return OEMDir() + "/99_sengu-user.yaml"
 }
 
 // posixUsername is the conservative intersection of what useradd accepts and
@@ -94,35 +94,35 @@ func ValidateGithub(v string) error {
 // reports whether non-interactive mode is active at all. These variable names are
 // a stable contract with existing tests and automation.
 func choiceFromEnv() (Choice, bool, error) {
-	if os.Getenv("ISOTOPE_INSTALL_NONINTERACTIVE") != "1" {
+	if os.Getenv("SENGU_INSTALL_NONINTERACTIVE") != "1" {
 		return Choice{}, false, nil
 	}
 	c := Choice{
-		Hostname: os.Getenv("ISOTOPE_HOSTNAME"),
-		Username: os.Getenv("ISOTOPE_USER"),
-		Password: os.Getenv("ISOTOPE_PASS"),
-		Github:   os.Getenv("ISOTOPE_GITHUB"),
-		Disk:     os.Getenv("ISOTOPE_DISK"),
+		Hostname: os.Getenv("SENGU_HOSTNAME"),
+		Username: os.Getenv("SENGU_USER"),
+		Password: os.Getenv("SENGU_PASS"),
+		Github:   os.Getenv("SENGU_GITHUB"),
+		Disk:     os.Getenv("SENGU_DISK"),
 
-		KeyboardLayout:  orDefault(os.Getenv("ISOTOPE_KEYBOARD_LAYOUT"), DefaultLayout),
-		KeyboardVariant: os.Getenv("ISOTOPE_KEYBOARD_VARIANT"),
-		Timezone:        orDefault(os.Getenv("ISOTOPE_TIMEZONE"), DefaultTimezone),
+		KeyboardLayout:  orDefault(os.Getenv("SENGU_KEYBOARD_LAYOUT"), DefaultLayout),
+		KeyboardVariant: os.Getenv("SENGU_KEYBOARD_VARIANT"),
+		Timezone:        orDefault(os.Getenv("SENGU_TIMEZONE"), DefaultTimezone),
 
-		Encrypt:    os.Getenv("ISOTOPE_ENCRYPT") == "1",
-		Passphrase: os.Getenv("ISOTOPE_DISK_PASSPHRASE"),
+		Encrypt:    os.Getenv("SENGU_ENCRYPT") == "1",
+		Passphrase: os.Getenv("SENGU_DISK_PASSPHRASE"),
 	}
 	if c.Hostname == "" {
 		c.Hostname = DefaultHostname
 	}
 	var missing []string
 	if c.Username == "" {
-		missing = append(missing, "ISOTOPE_USER")
+		missing = append(missing, "SENGU_USER")
 	}
 	if c.Password == "" {
-		missing = append(missing, "ISOTOPE_PASS")
+		missing = append(missing, "SENGU_PASS")
 	}
 	if c.Disk == "" {
-		missing = append(missing, "ISOTOPE_DISK")
+		missing = append(missing, "SENGU_DISK")
 	}
 	if len(missing) > 0 {
 		return c, true, fmt.Errorf("non-interactive mode requires %s", strings.Join(missing, ", "))
@@ -130,26 +130,26 @@ func choiceFromEnv() (Choice, bool, error) {
 	// The interactive path validates at the input step; the env is the other way
 	// a username can reach RenderCloudConfig, so it is checked here too.
 	if err := ValidateUsername(c.Username); err != nil {
-		return c, true, fmt.Errorf("ISOTOPE_USER: %w", err)
+		return c, true, fmt.Errorf("SENGU_USER: %w", err)
 	}
 	// Same reasoning for the GitHub handle, which reaches an unquoted scalar.
-	// Empty stays valid here: ISOTOPE_GITHUB is genuinely optional.
+	// Empty stays valid here: SENGU_GITHUB is genuinely optional.
 	if err := ValidateGithub(c.Github); err != nil {
-		return c, true, fmt.Errorf("ISOTOPE_GITHUB: %w", err)
+		return c, true, fmt.Errorf("SENGU_GITHUB: %w", err)
 	}
 	// Optional, defaulting to US English and UTC. The renderer would replace
 	// a bad value with the default, but a typo here should fail the install,
 	// not install a machine with a keyboard the operator did not ask for.
 	if err := ValidateKeyboard(c.KeyboardLayout, c.KeyboardVariant); err != nil {
-		return c, true, fmt.Errorf("ISOTOPE_KEYBOARD_LAYOUT/ISOTOPE_KEYBOARD_VARIANT: %w", err)
+		return c, true, fmt.Errorf("SENGU_KEYBOARD_LAYOUT/SENGU_KEYBOARD_VARIANT: %w", err)
 	}
 	if err := ValidateTimezone(c.Timezone); err != nil {
-		return c, true, fmt.Errorf("ISOTOPE_TIMEZONE: %w", err)
+		return c, true, fmt.Errorf("SENGU_TIMEZONE: %w", err)
 	}
 	// Encryption has no default passphrase.
 	if c.Encrypt {
 		if err := ValidatePassphrase(c.Passphrase); err != nil {
-			return c, true, fmt.Errorf("ISOTOPE_DISK_PASSPHRASE: %w", err)
+			return c, true, fmt.Errorf("SENGU_DISK_PASSPHRASE: %w", err)
 		}
 	} else {
 		c.Passphrase = ""
@@ -552,12 +552,12 @@ func RunWizard(ask func(Wizard) (Choice, error)) (*Choice, error) {
 
 	if nonInteractive {
 		if err := zoneExists(zoneinfoDir, c.Timezone); err != nil {
-			return nil, fmt.Errorf("ISOTOPE_TIMEZONE: %w", err)
+			return nil, fmt.Errorf("SENGU_TIMEZONE: %w", err)
 		}
 		if c.Encrypt && trustedBoot {
-			return nil, errors.New("ISOTOPE_ENCRYPT: a Trusted Boot install encrypts with its TPM-sealed key; the passphrase method is for the normal edition")
+			return nil, errors.New("SENGU_ENCRYPT: a Trusted Boot install encrypts with its TPM-sealed key; the passphrase method is for the normal edition")
 		}
-		if os.Getenv("ISOTOPE_RECOVERY_KEY") == "1" {
+		if os.Getenv("SENGU_RECOVERY_KEY") == "1" {
 			return nil, errRecoveryKeyNonInteractive
 		}
 		c.ConsoleKeymap = consoleKeymap(keymapsDir, c.KeyboardLayout, c.KeyboardVariant)

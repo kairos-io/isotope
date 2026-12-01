@@ -2,7 +2,7 @@
 # The checks are strings that the inner sh expands, on purpose.
 # shellcheck disable=SC2016
 # Translations: the gettext catalogs of pkg/i18n and the chain that brings
-# the user's language to Isotope System, Isotope Welcome, the installer and
+# the user's language to Sengu System, Sengu Welcome, the installer and
 # the tray (see docs/superpowers/specs/2026-11-24-translations-design.md).
 #
 #   test/i18n/check-i18n.sh --repo   the tree: the catalogs are current and
@@ -47,24 +47,24 @@ repo_mode() {
         echo "$out" | head -40
     fi
     check "LINGUAS requires Italian and Spanish" sh -c "grep -qx it pkg/i18n/po/LINGUAS && grep -qx es pkg/i18n/po/LINGUAS"
-    for f in cmd/isotope-system/main.go cmd/isotope-welcome/main.go cmd/isotope-install-gui/main.go; do
+    for f in cmd/sengu-system/main.go cmd/sengu-welcome/main.go cmd/sengu-install-gui/main.go; do
         check "$f picks the language from the session (i18n.Init)" grep -q 'i18n.Init()' "$f"
     done
-    check "the text installer picks the language (i18n.Init)" sh -c "grep -l 'i18n.Init()' cmd/isotope-install-ui/*.go | grep -q ."
-    check "only the tray picks a language in the isotope CLI" sh -c "
-        [ \"\$(grep -l 'i18n.Init()' cmd/isotope/*.go | grep -v _test)\" = cmd/isotope/tray.go ]"
-    check "the live installer window takes the live session's language" grep -q 'i18n.SetLanguage(' cmd/isotope-install-gui/window.go
+    check "the text installer picks the language (i18n.Init)" sh -c "grep -l 'i18n.Init()' cmd/sengu-install-ui/*.go | grep -q ."
+    check "only the tray picks a language in the sengu CLI" sh -c "
+        [ \"\$(grep -l 'i18n.Init()' cmd/sengu/*.go | grep -v _test)\" = cmd/sengu/tray.go ]"
+    check "the live installer window takes the live session's language" grep -q 'i18n.SetLanguage(' cmd/sengu-install-gui/window.go
     # The chain: Welcome's SetLocale and the installer write LANG to
     # /etc/locale.conf; the profile script exports it; sway and i3 push it
     # to the user manager and D-Bus activation; niri and COSMIC import the
     # login environment whole.
     printf 'LANG=it_IT.UTF-8\n' >"$S/locale.conf"
-    sed "s|/etc/locale.conf|$S/locale.conf|g" "$C/etc/profile.d/isotope-locale.sh" >"$S/locale.sh"
-    check "isotope-locale.sh exports LANG from /etc/locale.conf" sh -c "
+    sed "s|/etc/locale.conf|$S/locale.conf|g" "$C/etc/profile.d/sengu-locale.sh" >"$S/locale.sh"
+    check "sengu-locale.sh exports LANG from /etc/locale.conf" sh -c "
         [ \"\$(env -i sh -c '. $S/locale.sh; echo \$LANG')\" = it_IT.UTF-8 ]"
     check "the installer seeds LANG for the first boot" grep -q 'LANG=de_DE.UTF-8' pkg/installer/testdata/locale.conf-de_DE.golden
     for f in rootfs/sway/usr/bin/start-desktop rootfs/i3/usr/bin/start-desktop; do
-        check "$f sources isotope-locale.sh" grep -q 'isotope-locale.sh' "$f"
+        check "$f sources sengu-locale.sh" grep -q 'sengu-locale.sh' "$f"
     done
     check "sway hands LANG to the user manager and D-Bus" grep -q 'dbus-update-activation-environment --systemd .*LANG' rootfs/sway/etc/sway/config.d/50-portals.conf
     check "i3 hands LANG to the user manager and D-Bus" grep -q 'dbus-update-activation-environment --systemd .*LANG' rootfs/i3/etc/i3/config.d/20-portals.conf
@@ -79,19 +79,19 @@ repo_mode() {
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor b
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }
-    bins=/usr/bin/isotope
+    bins=/usr/bin/sengu
     if [ "$flavor" != agent ] && [ "$flavor" != server ]; then
-        bins="$bins /usr/bin/isotope-system /usr/bin/isotope-welcome /usr/bin/isotope-install-gui"
+        bins="$bins /usr/bin/sengu-system /usr/bin/sengu-welcome /usr/bin/sengu-install-gui"
     fi
     for b in $bins; do
         in_image "$b carries the Italian and Spanish catalogs" \
             "grep -q 'Language: it' $b && grep -q 'Language: es' $b && grep -q 'Plural-Forms: nplurals=2' $b"
     done
-    in_image "isotope-locale.sh exports LANG from /etc/locale.conf" "grep -q 'export LANG=' /etc/profile.d/isotope-locale.sh"
+    in_image "sengu-locale.sh exports LANG from /etc/locale.conf" "grep -q 'export LANG=' /etc/profile.d/sengu-locale.sh"
     finish
 }
 

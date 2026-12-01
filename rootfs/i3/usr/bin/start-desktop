@@ -6,13 +6,13 @@
 [ -f /etc/i3-desktop/env.local ] && . /etc/i3-desktop/env.local
 # The system language (Welcome page), as LANG. ly sources /etc/profile only for
 # sh and bash users, so read it here too.
-[ -f /etc/profile.d/isotope-locale.sh ] && . /etc/profile.d/isotope-locale.sh
+[ -f /etc/profile.d/sengu-locale.sh ] && . /etc/profile.d/sengu-locale.sh
 # The input method variables, only while the fcitx5 extension is merged.
-[ -f /etc/profile.d/isotope-input-method.sh ] && . /etc/profile.d/isotope-input-method.sh
+[ -f /etc/profile.d/sengu-input-method.sh ] && . /etc/profile.d/sengu-input-method.sh
 # Software rendering when Mesa has no working driver for the GPU. XLibre's
 # modesetting driver already runs without glamor then; this gives GL clients
 # (GLX through llvmpipe) and Wayland tools LIBGL_ALWAYS_SOFTWARE=1.
-[ -r /usr/libexec/isotope-gpu-env ] && . /usr/libexec/isotope-gpu-env
+[ -r /usr/libexec/sengu-gpu-env ] && . /usr/libexec/sengu-gpu-env
 
 # Flatpak apps (the first-run browser among them) fail with "Authorization
 # required, but no authorization protocol specified" unless the sandbox can read

@@ -3,16 +3,16 @@ package guikit
 import (
 	"image/color"
 
-	"github.com/kairos-io/isotope/pkg/cosmictheme"
+	"github.com/kairos-io/sengu/pkg/cosmictheme"
 )
 
 // CosmicPalette is the palette of a COSMIC theme, so a window looks like
 // COSMIC Settings beside it. A key the theme lacks keeps the role from
-// IsotopePalette in the theme's mode. See the design note
-// docs/superpowers/specs/2026-11-25-isotope-system-native-look-design.md for
+// SenguPalette in the theme's mode. See the design note
+// docs/superpowers/specs/2026-11-25-sengu-system-native-look-design.md for
 // the field behind each role.
 func CosmicPalette(t cosmictheme.Theme) Palette {
-	p := IsotopePalette(t.Dark)
+	p := SenguPalette(t.Dark)
 	if t.Have[cosmictheme.KeyBackground] {
 		bg := t.Background
 		p.Window, p.Sidebar, p.Footer = On(p.Window, bg.Base), On(p.Window, bg.Base), On(p.Window, bg.Base)

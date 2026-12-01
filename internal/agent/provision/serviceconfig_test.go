@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kairos-io/isotope/internal/agent/auth"
+	"github.com/kairos-io/sengu/internal/agent/auth"
 )
 
 // TestLoadGatewayConfigRoundTrip writes machine state via Materialize with a

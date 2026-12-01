@@ -5,7 +5,7 @@ PT_INTERP, empty for a static ELF or a library without one.
 
 test/glibc/check-glibc.sh uses it to prove that nothing the image ships names
 ld-linux-x86-64.so.2 as its interpreter: such a file would start through
-Isotope's stand-in loader and be sent to the glibc container. It reads the
+Sengu's stand-in loader and be sent to the glibc container. It reads the
 stream as it comes, so the image is never unpacked to disk, and a symlink is
 never followed.
 """

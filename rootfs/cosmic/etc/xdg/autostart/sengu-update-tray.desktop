@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sengu updates
+Comment=Shows when a new Sengu release is ready, and installs it
+Exec=sengu-not-live sengu-update tray
+NoDisplay=true
+OnlyShowIn=COSMIC;
+X-GNOME-Autostart-enabled=true

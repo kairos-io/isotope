@@ -1,6 +1,6 @@
 # Bluetooth
 
-The **Bluetooth** page of Isotope System pairs and connects headphones, speakers, keyboards, mice and other devices. Every user can use it.
+The **Bluetooth** page of Sengu System pairs and connects headphones, speakers, keyboards, mice and other devices. Every user can use it.
 
 Open the page: press [[Super+Escape]] and choose **Bluetooth**. On niri, this entry opens the Bluetooth panel of the control center; choose **System**, then **Bluetooth** for the page.
 
@@ -36,7 +36,7 @@ For headphones and speakers, choose the codec under **Sound quality**. A higher 
 
 ## Receive a file
 
-When another device sends you a file, a window asks if you accept it. If you do not answer in 50 seconds, Isotope refuses the file. Isotope saves the files that you accept in your **Downloads** folder.
+When another device sends you a file, a window asks if you accept it. If you do not answer in 50 seconds, Sengu refuses the file. Sengu saves the files that you accept in your **Downloads** folder.
 
 ## The quick menus
 

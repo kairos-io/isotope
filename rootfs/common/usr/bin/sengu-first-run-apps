@@ -1,0 +1,9 @@
+#!/bin/sh
+# The old name of the first-run app picker. By hand (or from an old menu) it
+# opens Sengu Welcome's Apps page. With --login, the session-start hook of a
+# config from before Sengu Welcome, it is Sengu Welcome's own login hook,
+# which opens nothing once the user went through the flow or skipped it.
+if [ "${1:-}" = --login ]; then
+    exec sengu-welcome --login
+fi
+exec sengu welcome apps

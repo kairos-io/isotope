@@ -15,7 +15,7 @@
 # COSMIC_BUILD_RECIPE to a just recipe of its own justfile (with arguments),
 # which then replaces the `cargo build`.
 #
-# Isotope's patches live in $COSMIC_PATCHES (default /usr/share/isotope-patches),
+# Sengu's patches live in $COSMIC_PATCHES (default /usr/share/sengu-patches),
 # see patches/cosmic/README.md: <repo>/*.patch is applied to the unpacked source,
 # libcosmic/*.patch to every libcosmic git checkout the Cargo.lock names. When
 # there are patches CARGO_TARGET_DIR gets a hash suffix, so a cached target dir
@@ -35,7 +35,7 @@ repo=$1
 recipe=${2:-install}
 : "${COSMIC_VERSION:?}" "${COSMIC_OUT:?}"
 
-patches=${COSMIC_PATCHES:-/usr/share/isotope-patches}
+patches=${COSMIC_PATCHES:-/usr/share/sengu-patches}
 build=${COSMIC_BUILD_DIR:-/build}
 
 src=
@@ -97,12 +97,12 @@ if [ -n "$lib_patches" ]; then
             for dir in "$checkouts"/libcosmic-*/"$rev"*; do
                 [ -d "$dir" ] || continue
                 n=$((n + 1))
-                [ -e "$dir/.isotope-patched-$lib_hash" ] && continue
+                [ -e "$dir/.sengu-patched-$lib_hash" ] && continue
                 for p in $lib_patches; do
                     echo "cosmic-build: patching libcosmic $rev with ${p##*/}" >&2
                     (cd "$dir" && patch -p1 -i "$p")
                 done
-                : > "$dir/.isotope-patched-$lib_hash"
+                : > "$dir/.sengu-patched-$lib_hash"
             done
             if [ "$n" -eq 0 ]; then
                 echo "cosmic-build: Cargo.lock names libcosmic $rev but no checkout of it was found" >&2

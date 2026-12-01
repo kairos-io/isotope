@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/kairos-io/isotope/pkg/i18n/gettext"
+	"github.com/kairos-io/sengu/pkg/i18n/gettext"
 )
 
 // call is how each marker function's arguments are read: the index of the
@@ -99,7 +99,7 @@ func constString(e ast.Expr) (string, bool) {
 // it (no line numbers, so moving code does not change the template).
 func extract(root string, d domain) (*gettext.File, error) {
 	pot := &gettext.File{Header: &gettext.Entry{Str: []string{
-		"Project-Id-Version: isotope " + d.Name + "\n" +
+		"Project-Id-Version: sengu " + d.Name + "\n" +
 			"MIME-Version: 1.0\n" +
 			"Content-Type: text/plain; charset=UTF-8\n" +
 			"Content-Transfer-Encoding: 8bit\n",

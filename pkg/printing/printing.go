@@ -1,6 +1,6 @@
-// Package printing is what the isotope command (cmd/isotope/, whose
-// isotope-updated adds and removes CUPS queues with lpadmin) and Isotope
-// System (cmd/isotope-system/, which asks for them) share about a printer
+// Package printing is what the sengu command (cmd/sengu/, whose
+// sengu-updated adds and removes CUPS queues with lpadmin) and Sengu
+// System (cmd/sengu-system/, which asks for them) share about a printer
 // queue: the checks on its name, its device URI and its texts, so the window
 // refuses what the daemon would refuse, and the names and URIs the window
 // makes for a printer it found on the network.
@@ -28,7 +28,7 @@ const maxURI = 1023
 
 // Schemes are the device URIs a queue may have: driverless IPP printers,
 // found on the network or behind ipp-usb. No usb://, socket:// or lpd://:
-// those printers need a driver, which Isotope does not ship, and `lpadmin
+// those printers need a driver, which Sengu does not ship, and `lpadmin
 // -m everywhere` asks the printer itself for what it can do over IPP.
 var Schemes = []string{"ipp", "ipps", "dnssd"}
 

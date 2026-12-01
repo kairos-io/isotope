@@ -60,7 +60,7 @@ func Download(ctx context.Context, client *http.Client, r Release, dir string) (
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("downloading %s: %s", loc, resp.Status)
 	}
-	f, err := os.CreateTemp(dir, "isotope-firmware-*.cab")
+	f, err := os.CreateTemp(dir, "sengu-firmware-*.cab")
 	if err != nil {
 		return nil, err
 	}

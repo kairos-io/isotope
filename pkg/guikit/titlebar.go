@@ -18,7 +18,7 @@ import (
 // TitleBarHeight is the height of the title bar, in dp.
 const TitleBarHeight = 40
 
-// controlsKey is the CosmicTk key Isotope sets (patches/cosmic/libcosmic):
+// controlsKey is the CosmicTk key Sengu sets (patches/cosmic/libcosmic):
 // true puts the window buttons at the start of every COSMIC header bar.
 const controlsKey = "com.system76.CosmicTk/v1/window_controls_left"
 

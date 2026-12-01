@@ -137,7 +137,7 @@ func (d *desktop) image(size image.Point, win image.Rectangle, shadow bool, pxPe
 
 // Steps is what the sidebar shows.
 type Steps struct {
-	Title   string   // beside the mark at the top: "Install Isotope"
+	Title   string   // beside the mark at the top: "Install Sengu"
 	Names   []string // the steps, in order
 	Current int      // the index in Names of the step on screen
 	Note    string   // at the bottom, small: the version

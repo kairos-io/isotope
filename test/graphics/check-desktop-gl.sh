@@ -45,9 +45,9 @@ libs() { # DESC PATH: PATH exists and every library it needs resolves
 }
 
 flavor="$(docker run --rm --entrypoint sh "$IMAGE" -c \
-    'sed -n "s/^FLAVOR=//p" /etc/isotope/release' 2>/dev/null || true)"
+    'sed -n "s/^FLAVOR=//p" /etc/sengu/release' 2>/dev/null || true)"
 gpu="$(docker run --rm --entrypoint sh "$IMAGE" -c \
-    'sed -n "s/^GPU=//p" /etc/isotope/release' 2>/dev/null || true)"
+    'sed -n "s/^GPU=//p" /etc/sengu/release' 2>/dev/null || true)"
 echo "==> desktop GL: $IMAGE (flavor ${flavor:-unknown}, GPU ${gpu:-unknown})"
 
 # Mesa 25.1 and later put every Gallium driver in one megadriver,
@@ -131,9 +131,9 @@ case "$gpu" in
             '! test -e /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json'
         ;;
     *)
-        # /etc/isotope/release names the line on every desktop image; without
+        # /etc/sengu/release names the line on every desktop image; without
         # it both per-line blocks above would be skipped in silence.
-        echo "FAIL: /etc/isotope/release has no GPU=full or GPU=vm line (got '$gpu')"; fail=1
+        echo "FAIL: /etc/sengu/release has no GPU=full or GPU=vm line (got '$gpu')"; fail=1
         ;;
 esac
 
@@ -168,30 +168,30 @@ esac
 # the scripts; this checks what the image ships). In a container there is no
 # GPU, so the probe must answer exit 2 ("no DRM device" or a card it cannot
 # open), with one line and nothing on stderr.
-libs "isotope-gpu-probe finds its libraries" /usr/bin/isotope-gpu-probe
-check "isotope-gpu-probe answers exit 2 without a GPU, silently" \
-    '/usr/bin/isotope-gpu-probe >/tmp/out 2>/tmp/err; [ $? = 2 ] && [ "$(wc -l </tmp/out)" = 1 ] && [ ! -s /tmp/err ]'
-check "the session hook is there" 'test -r /usr/libexec/isotope-gpu-env && test -r /etc/profile.d/isotope-gpu.sh'
+libs "sengu-gpu-probe finds its libraries" /usr/bin/sengu-gpu-probe
+check "sengu-gpu-probe answers exit 2 without a GPU, silently" \
+    '/usr/bin/sengu-gpu-probe >/tmp/out 2>/tmp/err; [ $? = 2 ] && [ "$(wc -l </tmp/out)" = 1 ] && [ ! -s /tmp/err ]'
+check "the session hook is there" 'test -r /usr/libexec/sengu-gpu-env && test -r /etc/profile.d/sengu-gpu.sh'
 check "the libraries the probe dlopens are there" \
     'for l in libgbm.so.1 libEGL.so.1 libGLESv2.so.2; do test -e /usr/lib/$l || exit 1; done'
 case "$flavor" in
-    sway)   check "sway starts the notice" 'grep -qx "exec isotope-gpu-notice" /etc/sway/config' ;;
-    i3)     check "i3 starts the notice" 'grep -qx "exec --no-startup-id isotope-gpu-notice" /etc/i3/config' ;;
+    sway)   check "sway starts the notice" 'grep -qx "exec sengu-gpu-notice" /etc/sway/config' ;;
+    i3)     check "i3 starts the notice" 'grep -qx "exec --no-startup-id sengu-gpu-notice" /etc/i3/config' ;;
     niri)
-        check "niri starts the notice" 'grep -qx "spawn-at-startup \"isotope-gpu-notice\"" /etc/niri/config.kdl'
+        check "niri starts the notice" 'grep -qx "spawn-at-startup \"sengu-gpu-notice\"" /etc/niri/config.kdl'
         check "niri's session entry goes through the GPU check" \
-            'grep -qx "Exec=isotope-niri-session" /usr/share/wayland-sessions/niri.desktop && test -x /usr/bin/isotope-niri-session && test -x /usr/bin/niri-session'
+            'grep -qx "Exec=sengu-niri-session" /usr/share/wayland-sessions/niri.desktop && test -x /usr/bin/sengu-niri-session && test -x /usr/bin/niri-session'
         ;;
     cosmic)
-        check "COSMIC starts the notice" 'grep -qx "Exec=isotope-gpu-notice" /etc/xdg/autostart/isotope-gpu-notice.desktop'
+        check "COSMIC starts the notice" 'grep -qx "Exec=sengu-gpu-notice" /etc/xdg/autostart/sengu-gpu-notice.desktop'
         check "COSMIC's login screen gets the fallback" \
-            'grep -qx "command = \"isotope-greeter-start\"" /etc/greetd/cosmic-greeter.toml && test -x /usr/bin/isotope-greeter-start && test -x /usr/bin/cosmic-greeter-start'
+            'grep -qx "command = \"sengu-greeter-start\"" /etc/greetd/cosmic-greeter.toml && test -x /usr/bin/sengu-greeter-start && test -x /usr/bin/cosmic-greeter-start'
         ;;
-    agent)  check "the agent has no notice" '! test -e /usr/bin/isotope-gpu-notice && ! grep -rqs isotope-gpu-notice /etc/i3' ;;
+    agent)  check "the agent has no notice" '! test -e /usr/bin/sengu-gpu-notice && ! grep -rqs sengu-gpu-notice /etc/i3' ;;
 esac
 case "$flavor" in
     agent) ;;
-    *) check "isotope-gpu-notice is there" 'test -x /usr/bin/isotope-gpu-notice' ;;
+    *) check "sengu-gpu-notice is there" 'test -x /usr/bin/sengu-gpu-notice' ;;
 esac
 
 tmp="$(mktemp -d)"

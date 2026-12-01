@@ -1,4 +1,4 @@
-# Point the Kairos installer services at the Isotope installer.
+# Point the Kairos installer services at the Sengu installer.
 #
 # kairos-init's 52_installer.yaml starts the stock Kairos installer on tty1 when
 # the boot asks to install. The decision is immucore's: it writes
@@ -12,7 +12,7 @@
 #
 # These stages (90, same initramfs stage, after 52) drop a systemd override on
 # whichever of the two services the boot gets, so it runs
-# /usr/bin/isotope-install-ui instead: a Go TUI that collects
+# /usr/bin/sengu-install-ui instead: a Go TUI that collects
 # user/password/disk/hostname, writes a cloud-config, then runs
 # `kairos-agent install` as a subprocess behind a branded progress screen. If a
 # cloud-config with a user/install block was already provided, it skips the
@@ -20,11 +20,11 @@
 #
 # Read the same sentinel files as Kairos, never /proc/cmdline: an installed
 # Trusted Boot system keeps install-mode on its cmdline for its whole life.
-name: "Isotope installer UI"
+name: "Sengu installer UI"
 stages:
   initramfs:
     - if: '[ -f /run/cos/install_mode ]'
-      name: "point kairos-installer at the Isotope installer"
+      name: "point kairos-installer at the Sengu installer"
       files:
         - path: /etc/systemd/system/kairos-installer.service.d/10-desktop.conf
           permissions: 0644
@@ -33,13 +33,13 @@ stages:
           content: |
             [Service]
             ExecStart=
-            ExecStart=/usr/bin/isotope-install-ui
+            ExecStart=/usr/bin/sengu-install-ui
       commands:
         - systemctl daemon-reload
     # The live ISO's install entries (auroraboot/live-grub.cfg.tmpl) ask for
     # the interactive installer, so this is the stage a GRUB install boot gets.
     - if: '[ -f /run/cos/install_mode_interactive ] && [ ! -f /run/cos/uki_install_mode ]'
-      name: "point kairos-interactive at the Isotope installer"
+      name: "point kairos-interactive at the Sengu installer"
       files:
         - path: /etc/systemd/system/kairos-interactive.service.d/10-desktop.conf
           permissions: 0644
@@ -48,14 +48,14 @@ stages:
           content: |
             [Service]
             ExecStart=
-            ExecStart=/usr/bin/isotope-install-ui
+            ExecStart=/usr/bin/sengu-install-ui
       commands:
         - systemctl daemon-reload
     # The UKI medium's root is read-only apart from /etc, /var, /srv and /home,
-    # so /oem cannot take the wizard's answers: ISOTOPE_CONFIG_OUT puts them in
+    # so /oem cannot take the wizard's answers: SENGU_CONFIG_OUT puts them in
     # /etc/kairos, one of the directories kairos-agent reads its config from.
     - if: '[ -f /run/cos/install_mode_interactive ] && [ -f /run/cos/uki_install_mode ]'
-      name: "point the UKI interactive installer at the Isotope installer"
+      name: "point the UKI interactive installer at the Sengu installer"
       files:
         - path: /etc/systemd/system/kairos-interactive.service.d/10-desktop.conf
           permissions: 0644
@@ -63,8 +63,8 @@ stages:
           group: 0
           content: |
             [Service]
-            Environment=ISOTOPE_CONFIG_OUT=/etc/kairos/99_isotope-user.yaml
+            Environment=SENGU_CONFIG_OUT=/etc/kairos/99_sengu-user.yaml
             ExecStart=
-            ExecStart=/usr/bin/isotope-install-ui
+            ExecStart=/usr/bin/sengu-install-ui
       commands:
         - systemctl daemon-reload

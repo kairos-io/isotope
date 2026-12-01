@@ -51,12 +51,12 @@ on:
       - "test/vm/**"
       - "test/live/check-live.sh"
       - "test/glibc/**"
-      - "tools/isotope-glibc-loader.c"
-      - "tools/isotope-appimage.c"
+      - "tools/sengu-glibc-loader.c"
+      - "tools/sengu-appimage.c"
       - "docs/glibc-programs.md"
       - "test/welcome/**"
-      - "cmd/isotope-welcome/**"
-      - "cmd/isotope-system/**"
+      - "cmd/sengu-welcome/**"
+      - "cmd/sengu-system/**"
       - "test/system/**"
       - "test/bluetooth/**"
       - "test/network/**"
@@ -84,8 +84,8 @@ on:
       - "test/accessibility/**"
       - "extensions/screen-reader/image-libs.txt"
       - "extensions/fcitx5/image-libs.txt"
-      - "cmd/isotope-install-ui/**"
-      - "cmd/isotope-install-gui/**"
+      - "cmd/sengu-install-ui/**"
+      - "cmd/sengu-install-gui/**"
       - "scripts/ci-containerd-store.sh"
       - ".github/workflows/desktop-images.yml"
   # Refresh the build cache from main (see above) when an input of the image
@@ -100,11 +100,11 @@ on:
       - "applets/**"
       - "go.mod"
       - "go.sum"
-      - "cmd/isotope/**"
-      - "cmd/isotope-install-gui/**"
-      - "cmd/isotope-install-ui/**"
-      - "cmd/isotope-system/**"
-      - "cmd/isotope-welcome/**"
+      - "cmd/sengu/**"
+      - "cmd/sengu-install-gui/**"
+      - "cmd/sengu-install-ui/**"
+      - "cmd/sengu-system/**"
+      - "cmd/sengu-welcome/**"
       - "pkg/**"
       - "splash/**"
       - "theme/**"
@@ -162,8 +162,8 @@ jobs:
               "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[].filename')
             for f in "${files[@]}"; do
               case "$f" in
-                Dockerfile|Makefile|rootfs/common/*|test/graphics/*|test/boot-ux/check-boot-units.sh|test/live/check-live.sh|tools/stage-key.py|test/glibc/*|tools/isotope-glibc-loader.c|tools/isotope-appimage.c|docs/glibc-programs.md|\
-                test/welcome/*|cmd/isotope-welcome/*|cmd/isotope-system/*|cmd/isotope-install-ui/*|cmd/isotope-install-gui/*|\
+                Dockerfile|Makefile|rootfs/common/*|test/graphics/*|test/boot-ux/check-boot-units.sh|test/live/check-live.sh|tools/stage-key.py|test/glibc/*|tools/sengu-glibc-loader.c|tools/sengu-appimage.c|docs/glibc-programs.md|\
+                test/welcome/*|cmd/sengu-welcome/*|cmd/sengu-system/*|cmd/sengu-install-ui/*|cmd/sengu-install-gui/*|\
                 go.mod|go.sum|pkg/guikit/*|pkg/installer/*|pkg/isorelease/*|pkg/recoverykey/*|pkg/shares/*|pkg/printing/*|pkg/fwupd/*|pkg/flatpak/*|pkg/i18n/*|test/i18n/*|pkg/remotedesktop/*|test/remote-desktop/*|test/shares/*|test/printing/*|test/fingerprint/*|test/firmware/check-firmware.sh|test/apps/*|test/input-method/*|extensions/fcitx5/image-libs.txt|test/smartcards/*|test/accessibility/*|extensions/screen-reader/image-libs.txt|test/system/*|test/bluetooth/*|test/network/*|test/vm/*|\
                 scripts/ci-containerd-store.sh|.github/workflows/desktop-images.yml)
                   for d in "${all[@]}"; do want[$d]=1; done ;;
@@ -222,7 +222,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     strategy:
       fail-fast: false
@@ -334,8 +334,8 @@ jobs:
       contents: read
       # The build cache. A fork's token stays read-only whatever this says.
       packages: write
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     # The same budget as the release build of one variant. With the prebuilt
     # LLVM and COSMIC images and a current cache, a build takes from about 15
     # minutes (i3) to about 70 (niri); a change early in the Dockerfile
@@ -497,22 +497,22 @@ jobs:
         run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev" "$GPU"
 
       # The live desktop's contract on the image: login screen gates and
-      # stages, isotope-not-live on every lock and tray line, the backup
+      # stages, sengu-not-live on every lock and tray line, the backup
       # timer, the autologin prerequisites, no live user in the image.
       - name: Check live desktop
         if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/live/check-live.sh "${DESKTOP}-desktop:dev"
 
-      # Isotope Welcome: the variant's build, the session line that starts it
+      # Sengu Welcome: the variant's build, the session line that starts it
       # at first login, its window rule; no cosmic-initial-setup on COSMIC.
       # The same step as in release.yml.
-      - name: Check Isotope Welcome
+      - name: Check Sengu Welcome
         if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/welcome/check-welcome-image.sh "${DESKTOP}-desktop:dev" "$DESKTOP"
 
-      - name: Check Isotope System
+      - name: Check Sengu System
         if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/system/check-system-image.sh "${DESKTOP}-desktop:dev" "$DESKTOP"
@@ -538,7 +538,7 @@ jobs:
         shell: bash
         run: test/network/check-wwan.sh "${DESKTOP}-desktop:dev"
 
-      # Automatic updates: the daily timer is enabled and `isotope update
+      # Automatic updates: the daily timer is enabled and `sengu update
       # auto` is there; the setting is off on a new machine.
       - name: Check automatic updates
         if: steps.prebuilt.outputs.skip != 'true'
@@ -558,7 +558,7 @@ jobs:
       # unit is enabled; then, privileged on this throwaway runner, the
       # ruleset loads next to Docker's tables, a published port still answers
       # from a LAN namespace, a host port is blocked, a reload keeps the same
-      # rules, and unload deletes only table inet isotope. SSH is a default
+      # rules, and unload deletes only table inet sengu. SSH is a default
       # on every image; the agent has no firewall.
       - name: Check the firewall
         if: steps.prebuilt.outputs.skip != 'true'
@@ -571,14 +571,14 @@ jobs:
       # Programs built for glibc: the stand-in loader (static, at both paths),
       # glibc.conf's Ubuntu LTS, the AppImage rule and systemd-binfmt, no ELF
       # of the image naming ld-linux-x86-64.so.2, and Ubuntu's /usr/bin/true
-      # started on the image reaching `isotope glibc run --loader`. The server
+      # started on the image reaching `sengu glibc run --loader`. The server
       # (and the agent) must have none of it.
       - name: Check programs built for glibc
         if: steps.prebuilt.outputs.skip != 'true'
         shell: bash
         run: test/glibc/check-glibc.sh "${DESKTOP}-desktop:dev"
 
-      # The Isotope look: theme, icons, window buttons, panel and applets.
+      # The Sengu look: theme, icons, window buttons, panel and applets.
       - name: Check the look
         if: matrix.desktop != 'server' && steps.prebuilt.outputs.skip != 'true'
         shell: bash
@@ -608,7 +608,7 @@ jobs:
         run: test/cosmic/check-effects.sh "${DESKTOP}-desktop:dev"
 
       # Apps: the daily user timer of automatic app updates and its link,
-      # `isotope apps`, the Isotope menu's Install apps entry.
+      # `sengu apps`, the Sengu menu's Install apps entry.
       - name: Check apps
         if: steps.prebuilt.outputs.skip != 'true'
         shell: bash
@@ -654,7 +654,7 @@ jobs:
         shell: bash
         run: test/fingerprint/check-fingerprint.sh "${DESKTOP}-desktop:dev"
 
-      # Remote desktop: the user unit (never enabled) and `isotope
+      # Remote desktop: the user unit (never enabled) and `sengu
       # remote-desktop`; wayvnc itself is the extension's, never the image's.
       - name: Check remote desktop
         if: steps.prebuilt.outputs.skip != 'true'

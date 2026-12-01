@@ -89,21 +89,21 @@ repo_mode() {
         grep -q -- '-Dpolkit=true' $ext/Dockerfile && grep -q -- '-Dlibsystemd=true' $ext/Dockerfile &&
         grep -q -- '-Dlibudev=true' $ext/Dockerfile && grep -q -- '-Dsystemdunit=system' $ext/Dockerfile"
     check "the socket is enabled from /usr" grep -q 'ln -s ../pcscd.socket $u/sockets.target.wants/pcscd.socket' "$ext/Dockerfile"
-    check "pcscd runs as root (no pcscd user on Kairos)" grep -qx 'User=' "$files/$units/pcscd.service.d/10-isotope.conf"
+    check "pcscd runs as root (no pcscd user on Kairos)" grep -qx 'User=' "$files/$units/pcscd.service.d/10-sengu.conf"
     check "the socket belongs to root" sh -c "
-        grep -qx 'SocketUser=' $files/$units/pcscd.socket.d/10-isotope.conf && grep -qx 'SocketGroup=' $files/$units/pcscd.socket.d/10-isotope.conf"
+        grep -qx 'SocketUser=' $files/$units/pcscd.socket.d/10-sengu.conf && grep -qx 'SocketGroup=' $files/$units/pcscd.socket.d/10-sengu.conf"
     check "the polkit rule answers both pcsc-lite actions" sh -c "
-        grep -q 'org.debian.pcsc-lite.access_pcsc' $files/usr/share/polkit-1/rules.d/50-isotope-pcscd.rules &&
-        grep -q 'org.debian.pcsc-lite.access_card' $files/usr/share/polkit-1/rules.d/50-isotope-pcscd.rules"
-    check "the polkit harness runs the pcscd rule" grep -q '50-isotope-pcscd.rules' test/polkit/check-polkit-rules.sh
+        grep -q 'org.debian.pcsc-lite.access_pcsc' $files/usr/share/polkit-1/rules.d/50-sengu-pcscd.rules &&
+        grep -q 'org.debian.pcsc-lite.access_card' $files/usr/share/polkit-1/rules.d/50-sengu-pcscd.rules"
+    check "the polkit harness runs the pcscd rule" grep -q '50-sengu-pcscd.rules' test/polkit/check-polkit-rules.sh
     check "the p11-kit module names OpenSC's module where the extension links it" sh -c "
         grep -qx 'module: /usr/lib/pkcs11/opensc-pkcs11.so' $files/usr/share/p11-kit/modules/opensc.module &&
-        grep -q 'ln -s ../isotope-ext/smartcards/opensc-pkcs11.so /output/usr/lib/pkcs11/opensc-pkcs11.so' $ext/Dockerfile"
-    check "isotope ext reloads polkit after a merge with polkit files" sh -c "
-        grep -q '\"usr/share/polkit-1/rules.d/\"' cmd/isotope/ext.go && grep -q 'try-reload-or-restart\", \"polkit.service\"' cmd/isotope/ext.go"
+        grep -q 'ln -s ../sengu-ext/smartcards/opensc-pkcs11.so /output/usr/lib/pkcs11/opensc-pkcs11.so' $ext/Dockerfile"
+    check "sengu ext reloads polkit after a merge with polkit files" sh -c "
+        grep -q '\"usr/share/polkit-1/rules.d/\"' cmd/sengu/ext.go && grep -q 'try-reload-or-restart\", \"polkit.service\"' cmd/sengu/ext.go"
     check "the catalog entry has a title and a description" sh -c "
         jq -e '.title != \"\" and .description != \"\"' $ext/extension.json"
-    check "AGENTS.md has the feature row" grep -q 'isotope ext install smartcards' AGENTS.md
+    check "AGENTS.md has the feature row" grep -q 'sengu ext install smartcards' AGENTS.md
     check "CLAUDE.md is AGENTS.md" cmp -s AGENTS.md CLAUDE.md
     finish
 }
@@ -111,21 +111,21 @@ repo_mode() {
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }
-    # `isotope ext` refuses an extension whose files the image already has.
+    # `sengu ext` refuses an extension whose files the image already has.
     in_image "no file of the extension is in the image" '
         for f in /usr/bin/pcscd /usr/lib/libpcsclite.so.1 /usr/lib/libpcsclite_real.so.1 /usr/lib/pcsc \
                  /usr/lib/gnupg/scdaemon /usr/bin/gpg-card /usr/bin/opensc-tool /usr/bin/pkcs11-tool \
                  /usr/lib/pkcs11/opensc-pkcs11.so /usr/share/p11-kit/modules/opensc.module \
-                 /usr/lib/isotope-ext/smartcards /usr/lib/systemd/system/pcscd.service \
+                 /usr/lib/sengu-ext/smartcards /usr/lib/systemd/system/pcscd.service \
                  /usr/lib/systemd/system/pcscd.socket /usr/share/polkit-1/actions/org.debian.pcsc-lite.policy \
-                 /usr/share/polkit-1/rules.d/50-isotope-pcscd.rules /usr/share/licenses/smartcards-extension; do
+                 /usr/share/polkit-1/rules.d/50-sengu-pcscd.rules /usr/share/licenses/smartcards-extension; do
             ! test -e "$f" || { echo "$f"; exit 1; }
         done'
-    # The agent has no system extensions (Dockerfile.agent removes isotope-ext).
+    # The agent has no system extensions (Dockerfile.agent removes sengu-ext).
     if [ "$flavor" != agent ]; then
     in_image "the libraries the extension links are in the image" '
         for l in libglib-2.0.so.0 libgobject-2.0.so.0 libgio-2.0.so.0 libpolkit-gobject-1.so.0 \

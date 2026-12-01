@@ -36,7 +36,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // Bounds. See the package doc comment for how default vs. max are applied
@@ -75,11 +75,11 @@ const (
 )
 
 // backupSuffix pattern used for patch's same-directory rollback backups.
-const backupPattern = ".isotope-patch-bak-%d-%d"
+const backupPattern = ".sengu-patch-bak-%d-%d"
 
 // tempPattern is the same-directory temp file pattern used by the atomic
 // write path.
-const tempPattern = ".isotope-write-*.tmp"
+const tempPattern = ".sengu-write-*.tmp"
 
 // Service executes the bounded filesystem tools. It holds no state and no
 // path allowlist: the identity of the OS process it runs in is the access

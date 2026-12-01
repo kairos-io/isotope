@@ -1,4 +1,4 @@
-# Fingerprint sign-in, as an Isotope system extension: fprintd and libfprint.
+# Fingerprint sign-in, as a Sengu system extension: fprintd and libfprint.
 # See extensions/README.md for how an extension is built and published, and
 # docs/superpowers/specs/2026-11-24-fingerprint-design.md for the design.
 #
@@ -13,7 +13,7 @@
 # skip a line whose module is missing. This extension brings the modules,
 # so the lines only work while it is merged:
 #   /usr/lib/security/pam_fprintd.so       fprintd's module
-#   /usr/lib/security/pam_isotope_unix.so  a link to the image's pam_unix.so,
+#   /usr/lib/security/pam_sengu_unix.so  a link to the image's pam_unix.so,
 #                                          for swaylock and i3lock, which read
 #                                          the password before PAM runs: their
 #                                          services check that password first
@@ -24,14 +24,14 @@
 #
 # Its own libraries (libfprint, libgusb, libusb, json-glib, pixman, libgudev,
 # libpolkit-gobject) and the fprintd daemon live in
-# /usr/lib/isotope-ext/fingerprint, found through a RUNPATH: the desktops
+# /usr/lib/sengu-ext/fingerprint, found through a RUNPATH: the desktops
 # have some of them in /usr/lib, and a second copy there is what
-# `isotope ext` refuses. /usr/libexec is not used: Kairos merges only
+# `sengu ext` refuses. /usr/libexec is not used: Kairos merges only
 # /usr/bin, /usr/sbin, /usr/lib, /usr/share, /usr/include and /usr/src
 # (SYSTEMD_SYSEXT_HIERARCHIES). /etc is not part of a system extension, so
 # fprintd runs without /etc/fprintd.conf and takes its built-in default, the
 # file storage in /var/lib/fprint, which the image keeps on the persistent
-# partition (94_isotope_state.yaml). GLib, libsystemd, libudev, libpam and
+# partition (94_sengu_state.yaml). GLib, libsystemd, libudev, libpam and
 # OpenSSL's libcrypto come from the image; the build stage fails if an ELF
 # file needs anything else.
 
@@ -40,7 +40,7 @@
 ARG HADRON_VERSION
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS build
-ENV PKG_CONFIG_PATH=/usr/lib/isotope-ext/fingerprint/pkgconfig
+ENV PKG_CONFIG_PATH=/usr/lib/sengu-ext/fingerprint/pkgconfig
 RUN pip3 install meson ninja packaging
 WORKDIR /build
 
@@ -85,15 +85,15 @@ RUN mkdir -p /glib-runtime/usr/lib && \
 # The extension's libraries: built shared into the private directory, with
 # its RUNPATH, and installed twice: into / for the next builds and into
 # /output for the extension. MESON_PRIVATE is the options they share.
-ENV LDFLAGS="-Wl,-rpath,/usr/lib/isotope-ext/fingerprint"
-ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/isotope-ext/fingerprint --libexecdir=lib/isotope-ext/fingerprint --bindir=bin --sbindir=bin --buildtype=minsize -Dstrip=true"
+ENV LDFLAGS="-Wl,-rpath,/usr/lib/sengu-ext/fingerprint"
+ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/sengu-ext/fingerprint --libexecdir=lib/sengu-ext/fingerprint --bindir=bin --sbindir=bin --buildtype=minsize -Dstrip=true"
 
 # renovate: datasource=github-releases depName=libusb/libusb extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG LIBUSB_VERSION=1.0.30
 RUN curl --retry-all-errors -fL --retry 5 https://github.com/libusb/libusb/releases/download/v${LIBUSB_VERSION}/libusb-${LIBUSB_VERSION}.tar.bz2 -o u.tar.bz2 && \
     tar -xjf u.tar.bz2 && rm u.tar.bz2 && mv libusb-${LIBUSB_VERSION} libusb-src && cd libusb-src && \
     cp /usr/share/automake-*/config.sub /usr/share/automake-*/config.guess . && \
-    ./configure ${COMMON_CONFIGURE_ARGS} --libdir=/usr/lib/isotope-ext/fingerprint --enable-udev && \
+    ./configure ${COMMON_CONFIGURE_ARGS} --libdir=/usr/lib/sengu-ext/fingerprint --enable-udev && \
     make -j"$(nproc)" && make install && make DESTDIR=/output install
 
 # renovate: datasource=gitlab-tags depName=GNOME/json-glib registryUrl=https://gitlab.gnome.org extractVersion=^(?<version>\d+(\.\d+)*)$
@@ -139,7 +139,7 @@ RUN curl --retry-all-errors -fL --retry 5 https://github.com/polkit-org/polkit/a
       -Dauthfw=pam -Dpam_include=system-auth -Dgettext=false \
       -Dintrospection=false -Dman=false -Dgtk_doc=false -Dexamples=false -Dtests=false && \
     ninja -C buildDir install && \
-    cp -a /usr/lib/isotope-ext/fingerprint/libpolkit-gobject-1.so* /output/usr/lib/isotope-ext/fingerprint/
+    cp -a /usr/lib/sengu-ext/fingerprint/libpolkit-gobject-1.so* /output/usr/lib/sengu-ext/fingerprint/
 
 # libfprint with its default drivers (every USB and SPI reader it supports,
 # no virtual test drivers), the udev rules of the SPI reader, and none of
@@ -175,7 +175,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://gitlab.freedes
 # The PAM alias for the lock screens that read the password first (see the
 # top of this file): a relative link to the image's own pam_unix.so, so the
 # password check is the image's, at the image's version.
-RUN ln -s pam_unix.so /output/usr/lib/security/pam_isotope_unix.so
+RUN ln -s pam_unix.so /output/usr/lib/security/pam_sengu_unix.so
 
 # Licences, in a directory of the extension's own (the image has some of
 # these libraries with their own licence directories), then everything a
@@ -193,10 +193,10 @@ RUN set -eux; \
     rm -rf /output/etc /output/usr/include /output/usr/share/man /output/usr/share/doc \
       /output/usr/share/gtk-doc /output/usr/share/locale /output/usr/share/metainfo \
       /output/usr/share/dbus-1/interfaces /output/usr/share/installed-tests \
-      /output/usr/lib/isotope-ext/fingerprint/pkgconfig /output/usr/lib/isotope-ext/fingerprint/installed-tests \
+      /output/usr/lib/sengu-ext/fingerprint/pkgconfig /output/usr/lib/sengu-ext/fingerprint/installed-tests \
       /output/usr/bin/json-glib-* /output/usr/bin/gusbcmd /output/usr/libexec; \
     find /output -name '*.la' -delete -o -name '*.a' -delete; \
-    find /output/usr/lib/isotope-ext/fingerprint -maxdepth 1 -name '*.so' -type l -delete; \
+    find /output/usr/lib/sengu-ext/fingerprint -maxdepth 1 -name '*.so' -type l -delete; \
     rmdir /output/usr/share/dbus-1 2>/dev/null || true
 # Every ELF file needs only the C library, GLib, libsystemd, libudev,
 # libpam, libcrypto and libraries of the extension itself, and the programs
@@ -208,17 +208,17 @@ RUN set -eu; \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue; n=$((n+1)); \
       for lib in $(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do \
         case "$allowed" in *" $lib "*) continue ;; esac; \
-        [ -e "/output/usr/lib/isotope-ext/fingerprint/$lib" ] && continue; \
+        [ -e "/output/usr/lib/sengu-ext/fingerprint/$lib" ] && continue; \
         bad="$bad $f:$lib"; \
       done; \
     done; \
     echo "$n ELF files"; [ "$n" -gt 8 ]; \
     if [ -n "$bad" ]; then echo "libraries the image does not have:$bad" >&2; exit 1; fi; \
-    for f in /output/usr/lib/isotope-ext/fingerprint/fprintd /output/usr/bin/fprintd-enroll /output/usr/lib/isotope-ext/fingerprint/libfprint-2.so.2; do \
-      readelf -d "$f" | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/fingerprint || { echo "$f has no RUNPATH" >&2; exit 1; }; \
+    for f in /output/usr/lib/sengu-ext/fingerprint/fprintd /output/usr/bin/fprintd-enroll /output/usr/lib/sengu-ext/fingerprint/libfprint-2.so.2; do \
+      readelf -d "$f" | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/fingerprint || { echo "$f has no RUNPATH" >&2; exit 1; }; \
     done; \
     test -f /output/usr/lib/security/pam_fprintd.so; \
-    test "$(readlink /output/usr/lib/security/pam_isotope_unix.so)" = pam_unix.so; \
+    test "$(readlink /output/usr/lib/security/pam_sengu_unix.so)" = pam_unix.so; \
     ! readelf -d /output/usr/lib/security/pam_fprintd.so | grep -q 'libglib'
 
 # What the extension contains: everything under /usr of this stage.
@@ -241,7 +241,7 @@ RUN set -eu; \
 RUN cd /extension && find . -type f | while read -r f; do \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] && echo "/${f#./}"; done >/tmp/elf; \
     test -s /tmp/elf
-# The image's GLib, which every Isotope desktop has, without replacing a
+# The image's GLib, which every Sengu desktop has, without replacing a
 # file.
 COPY --from=build /glib-runtime/ /glib-runtime/
 RUN cp -an /glib-runtime/. / && rm -rf /glib-runtime
@@ -252,8 +252,8 @@ RUN set -eu; while read -r f; do \
       ldd "$f" >/tmp/ldd 2>&1 || { echo "ldd $f failed" >&2; cat /tmp/ldd >&2; exit 1; }; \
       if grep -qE 'not found|Error loading|Error relocating' /tmp/ldd; then echo "$f:" >&2; cat /tmp/ldd >&2; exit 1; fi; \
     done </tmp/elf; \
-    test -f /usr/lib/security/pam_isotope_unix.so; \
-    [ "$(readlink -f /usr/lib/security/pam_isotope_unix.so)" = "$(readlink -f /usr/lib/security/pam_unix.so)" ]
+    test -f /usr/lib/security/pam_sengu_unix.so; \
+    [ "$(readlink -f /usr/lib/security/pam_sengu_unix.so)" = "$(readlink -f /usr/lib/security/pam_unix.so)" ]
 # The tools start (enroll's and verify's --help need no daemon; list and
 # delete reach the bus first, and list runs below), the unit and the D-Bus files
 # name the daemon where it is, and the polkit policy has fprintd's three
@@ -261,13 +261,13 @@ RUN set -eu; while read -r f; do \
 RUN set -eux; \
     for t in enroll verify; do fprintd-$t --help >/dev/null 2>&1 || fprintd-$t --help; done; \
     test -x /usr/bin/fprintd-list; test -x /usr/bin/fprintd-delete; \
-    d=/usr/lib/isotope-ext/fingerprint/fprintd; test -x $d; \
+    d=/usr/lib/sengu-ext/fingerprint/fprintd; test -x $d; \
     grep -qx "ExecStart=$d" /usr/lib/systemd/system/fprintd.service; \
     grep -qx "Exec=$d" /usr/share/dbus-1/system-services/net.reactivated.Fprint.service; \
     grep -qx 'SystemdService=fprintd.service' /usr/share/dbus-1/system-services/net.reactivated.Fprint.service; \
     grep -q 'net.reactivated.Fprint' /usr/share/dbus-1/system.d/net.reactivated.Fprint.conf; \
     for a in verify enroll setusername; do grep -q "net.reactivated.fprint.device.$a" /usr/share/polkit-1/actions/net.reactivated.fprint.device.policy; done; \
-    ls /usr/lib/isotope-ext/fingerprint/libfprint-2.so.2 >/dev/null; \
+    ls /usr/lib/sengu-ext/fingerprint/libfprint-2.so.2 >/dev/null; \
     ls /usr/lib/udev/rules.d/70-libfprint-2.rules >/dev/null
 # fprintd on a system bus in this container: it owns its name, says there
 # is no reader (no USB device here), and fprintd-list answers for root.
@@ -275,7 +275,7 @@ RUN set -u; \
     fail() { echo "FAIL: $*" >&2; echo "--- fprintd's log:" >&2; cat /tmp/fprintd.log >&2 2>/dev/null || true; exit 1; }; \
     owned() { busctl --system status net.reactivated.Fprint >/dev/null 2>&1; }; \
     mkdir -p /run/dbus /var/lib/fprint; dbus-daemon --system --fork || fail "dbus-daemon did not start"; \
-    G_MESSAGES_DEBUG=all /usr/lib/isotope-ext/fingerprint/fprintd --no-timeout >/tmp/fprintd.log 2>&1 & pid=$!; \
+    G_MESSAGES_DEBUG=all /usr/lib/sengu-ext/fingerprint/fprintd --no-timeout >/tmp/fprintd.log 2>&1 & pid=$!; \
     i=0; until owned; do \
       kill -0 "$pid" 2>/dev/null || fail "fprintd exited"; \
       i=$((i+1)); [ "$i" -le 120 ] || fail "fprintd did not own its name in 60 s"; sleep 0.5; \

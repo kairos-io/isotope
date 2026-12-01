@@ -1,5 +1,5 @@
-# Isotope's own COSMIC panel applets, one crate per applet, built together by
-# the Dockerfile `isotope-applets` stage (`cosmic-build /src/applets`, see
+# Sengu's own COSMIC panel applets, one crate per applet, built together by
+# the Dockerfile `sengu-applets` stage (`cosmic-build /src/applets`, see
 # tools/cosmic-build.sh). The `justfile` next to this file installs them.
 #
 # libcosmic is pinned by Cargo.lock to the revision cosmic-applets epoch-1.11.0
@@ -14,7 +14,7 @@
 # again from cosmic-applets' Cargo.lock at the new tag and run `cargo update -w`.
 # The [patch] sections are cosmic-applets' own.
 [workspace]
-members = ["isotope-mark", "isotope-quick"]
+members = ["sengu-mark", "sengu-quick"]
 resolver = "3"
 
 [workspace.package]

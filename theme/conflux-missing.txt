@@ -1,5 +1,5 @@
 # <app-id> <reason>
-# App IDs Isotope shows that have no fitting Conflux icon. They keep the icon
+# App IDs Sengu shows that have no fitting Conflux icon. They keep the icon
 # they ship (Cosmic or hicolor). test/look/check-look.sh reads this file.
 com.system76.CosmicEdit Conflux has no text editor icon
 com.system76.CosmicScreenshot Conflux has no screenshot icon

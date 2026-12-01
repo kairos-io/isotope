@@ -1,4 +1,4 @@
-module github.com/kairos-io/isotope
+module github.com/kairos-io/sengu
 
 go 1.25.0
 

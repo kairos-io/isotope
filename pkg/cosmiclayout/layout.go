@@ -1,6 +1,6 @@
 // Package cosmiclayout reads and applies the COSMIC panel layouts the image
-// ships, the ones cosmic-initial-setup offers. It is pure Go, so both Isotope
-// Welcome and Isotope System use it.
+// ships, the ones cosmic-initial-setup offers. It is pure Go, so both Sengu
+// Welcome and Sengu System use it.
 package cosmiclayout
 
 import (
@@ -22,7 +22,7 @@ import (
 // cosmic-initial-setup (src/page/layout.rs:68).
 const Dir = "/usr/share/cosmic-layouts"
 
-// Runner is the one exec seam ApplyLayout needs. Isotope Welcome's Runner
+// Runner is the one exec seam ApplyLayout needs. Sengu Welcome's Runner
 // satisfies it.
 type Runner interface {
 	// Run runs name to the end and returns its standard output.
@@ -44,9 +44,9 @@ type Layout struct {
 // SystemLayoutID is the layout that is the image's own panel defaults
 // (/usr/share/cosmic): applying it removes the user's overrides instead of
 // copying files.
-const SystemLayoutID = "isotope"
+const SystemLayoutID = "sengu"
 
-// IsSystem reports whether l is the Isotope layout, the system default.
+// IsSystem reports whether l is the Sengu layout, the system default.
 func (l Layout) IsSystem() bool { return l.ID == SystemLayoutID }
 
 var kdlName = regexp.MustCompile(`(?:(\w+)=)?"([^"]*)"`)
@@ -266,7 +266,7 @@ func (l Layout) installedIn(home string) bool {
 // whose files are the system defaults, every user file under its
 // directories must hold the layout's value (no user file matches too); for
 // another layout, every file of it must be in ~/.config/cosmic with its
-// value. "" when none matches. Isotope System's Look & feel page uses it,
+// value. "" when none matches. Sengu System's Look & feel page uses it,
 // so that its own dock settings do not make the style Custom.
 //
 // A copied layout is tried before the system one: once the ignored keys

@@ -33,12 +33,12 @@ finish() {
     exit "$fail"
 }
 
-profile=etc/profile.d/isotope-input-method.sh
+profile=etc/profile.d/sengu-input-method.sh
 libs=$(grep -v -e '^#' -e '^$' extensions/fcitx5/image-libs.txt | tr '\n' ' ')
-# Paths the extension ships; an image that had one would make `isotope ext`
+# Paths the extension ships; an image that had one would make `sengu ext`
 # refuse it.
-ext_paths='/usr/bin/fcitx5 /usr/bin/fcitx5-remote /usr/share/fcitx5 /usr/lib/isotope-ext/fcitx5
-/usr/share/libime /usr/share/libhangul /usr/share/isotope-ext/fcitx5
+ext_paths='/usr/bin/fcitx5 /usr/bin/fcitx5-remote /usr/share/fcitx5 /usr/lib/sengu-ext/fcitx5
+/usr/share/libime /usr/share/libhangul /usr/share/sengu-ext/fcitx5
 /usr/share/dbus-1/services/org.fcitx.Fcitx5.service /usr/share/applications/org.fcitx.Fcitx5.desktop
 /usr/share/licenses/fcitx5-extension'
 
@@ -56,10 +56,10 @@ profile_case() { # profile_case DESC SESSION(none: no fcitx5) PRESET EXPECTED
     local d="$1" session="$2" preset="$3" want="$4" got
     got=$(docker run --rm -v "$PWD/rootfs/common/$profile:/p.sh:ro" alpine:3.22 sh -c '
         session=$1 preset=$2
-        mkdir -p /etc/isotope
+        mkdir -p /etc/sengu
         if [ "$session" != none ]; then
             printf "#!/bin/sh\n" >/usr/bin/fcitx5 && chmod +x /usr/bin/fcitx5
-            printf "SESSION=%s\nDESKTOP_NAME=x\n" "$session" >/etc/isotope/session
+            printf "SESSION=%s\nDESKTOP_NAME=x\n" "$session" >/etc/sengu/session
         fi
         [ -n "$preset" ] && export XMODIFIERS="$preset"
         . /p.sh
@@ -86,29 +86,29 @@ repo_mode() {
     else
         echo "SKIP: no docker, the profile.d file is not run"
     fi
-    check "every variable the file exports is one isotope input-method start hands to D-Bus" sh -c "
+    check "every variable the file exports is one sengu input-method start hands to D-Bus" sh -c "
         for v in \$(sed -n 's/.*export \([A-Z_]*\)=.*/\1/p' $C/$profile | sort -u); do
-            grep -q \"\\\"\$v\\\"\" cmd/isotope/inputmethod.go || exit 1; done"
-    check "sway starts it" grep -qx 'exec isotope input-method start' rootfs/sway/etc/sway/config.d/60-input-method.conf
+            grep -q \"\\\"\$v\\\"\" cmd/sengu/inputmethod.go || exit 1; done"
+    check "sway starts it" grep -qx 'exec sengu input-method start' rootfs/sway/etc/sway/config.d/60-input-method.conf
     check "sway reads its config.d" grep -qx 'include /etc/sway/config.d/\*' rootfs/sway/etc/sway/config
-    check "i3 starts it" grep -qx 'exec --no-startup-id isotope input-method start' rootfs/i3/etc/i3/config.d/50-input-method.conf
+    check "i3 starts it" grep -qx 'exec --no-startup-id sengu input-method start' rootfs/i3/etc/i3/config.d/50-input-method.conf
     check "i3 reads its config.d" grep -qx 'include /etc/i3/config.d/\*' rootfs/i3/etc/i3/config
-    check "niri starts it" grep -qx 'spawn-at-startup "isotope" "input-method" "start"' rootfs/niri/etc/niri/config.kdl
+    check "niri starts it" grep -qx 'spawn-at-startup "sengu" "input-method" "start"' rootfs/niri/etc/niri/config.kdl
     check "COSMIC starts it" sh -c "
-        f=rootfs/cosmic/etc/xdg/autostart/isotope-input-method.desktop
-        grep -qx 'Exec=isotope input-method start' \$f && grep -qx 'OnlyShowIn=COSMIC;' \$f && grep -qx 'NoDisplay=true' \$f"
-    for f in rootfs/sway/usr/bin/start-desktop rootfs/i3/usr/bin/start-desktop rootfs/niri/usr/bin/isotope-niri-session; do
-        check "$f reads the variables" grep -q '\. /etc/profile.d/isotope-input-method.sh' "$f"
+        f=rootfs/cosmic/etc/xdg/autostart/sengu-input-method.desktop
+        grep -qx 'Exec=sengu input-method start' \$f && grep -qx 'OnlyShowIn=COSMIC;' \$f && grep -qx 'NoDisplay=true' \$f"
+    for f in rootfs/sway/usr/bin/start-desktop rootfs/i3/usr/bin/start-desktop rootfs/niri/usr/bin/sengu-niri-session; do
+        check "$f reads the variables" grep -q '\. /etc/profile.d/sengu-input-method.sh' "$f"
     done
-    check "isotope input-method is a command" grep -q 'case "input-method":' cmd/isotope/main.go
-    check "the usage text lists it" grep -q '  input-method \[command\]' cmd/isotope/main.go
+    check "sengu input-method is a command" grep -q 'case "input-method":' cmd/sengu/main.go
+    check "the usage text lists it" grep -q '  input-method \[command\]' cmd/sengu/main.go
     check "the extension's version is its fcitx5 release" grep -qE '^ARG FCITX5_VERSION=[0-9]' extensions/fcitx5/Dockerfile
     check "the extension has a title and a description" sh -c "
         python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d[\"title\"] and d[\"description\"]' extensions/fcitx5/extension.json"
     check "the extension's build checks NEEDED against image-libs.txt" sh -c "
         grep -q 'COPY image-libs.txt /image-libs.txt' extensions/fcitx5/Dockerfile &&
         grep -q \"allowed=\\\" \\\$(grep -v -e '^#' -e '^\\\$' /image-libs.txt\" extensions/fcitx5/Dockerfile"
-    check "the extension's libraries are its own, behind a RUNPATH" grep -q 'DCMAKE_INSTALL_RPATH=/usr/lib/isotope-ext/fcitx5' extensions/fcitx5/Dockerfile
+    check "the extension's libraries are its own, behind a RUNPATH" grep -q 'DCMAKE_INSTALL_RPATH=/usr/lib/sengu-ext/fcitx5' extensions/fcitx5/Dockerfile
     check "the extension carries no /etc and no autostart file" sh -c "
         grep -q 'rm -rf /output/etc' extensions/fcitx5/Dockerfile && grep -q 'DENABLE_XDGAUTOSTART=OFF' extensions/fcitx5/Dockerfile"
     check "the extension's test stage starts fcitx5 and asks it for pinyin, anthy and hangul" sh -c "
@@ -121,11 +121,11 @@ repo_mode() {
     stage Dockerfile server-config
     check "the server takes neither the variables nor a session" sh -c "! grep -q 'input-method' $S/server-config"
     check "the agent removes the i3 line and the variables, and checks" sh -c "
-        grep -q 'rm -f /etc/i3/config.d/50-input-method.conf /etc/profile.d/isotope-input-method.sh' Dockerfile.agent &&
+        grep -q 'rm -f /etc/i3/config.d/50-input-method.conf /etc/profile.d/sengu-input-method.sh' Dockerfile.agent &&
         grep -q \"/etc/i3 /etc/xdg/autostart /etc/profile.d | grep -q 'input-method'\" Dockerfile.agent"
     check "the user guide has the section, with the command and the key" sh -c "
         grep -qx '## Type Chinese, Japanese and Korean' site/guide/extensions.md &&
-        grep -q 'isotope ext install fcitx5' site/guide/extensions.md && grep -q '\[\[Ctrl+Space\]\]' site/guide/extensions.md"
+        grep -q 'sengu ext install fcitx5' site/guide/extensions.md && grep -q '\[\[Ctrl+Space\]\]' site/guide/extensions.md"
     check "AGENTS.md has the feature row" grep -q '^| Input methods |' AGENTS.md
     finish
 }
@@ -133,15 +133,15 @@ repo_mode() {
 # ---------------------------------------------------------------------------
 image_mode() {
     local img="$1" flavor p lib
-    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/isotope/release' || true)
+    flavor=$(docker run --rm --entrypoint sh "$img" -c 'sed -n "s/^FLAVOR=//p" /etc/sengu/release' || true)
     in_image() { # in_image DESC CMD
         if docker run --rm --entrypoint sh "$img" -c "$2" >/dev/null 2>&1; then pass "$1"; else bad "$1"; fi
     }
-    in_image "isotope input-method is a command" "/usr/bin/isotope input-method help | grep -q 'set NAME'"
+    in_image "sengu input-method is a command" "/usr/bin/sengu input-method help | grep -q 'set NAME'"
     in_image "without the extension, start does nothing and says nothing" \
-        "out=\$(/usr/bin/isotope input-method start 2>&1) && [ -z \"\$out\" ]"
+        "out=\$(/usr/bin/sengu input-method start 2>&1) && [ -z \"\$out\" ]"
     in_image "without the extension, status says how to install it" \
-        "/usr/bin/isotope input-method status | grep -q 'isotope ext install fcitx5'"
+        "/usr/bin/sengu input-method status | grep -q 'sengu ext install fcitx5'"
     for p in $ext_paths; do
         in_image "the image has none of the extension's paths: $p" "! test -e $p"
     done
@@ -155,10 +155,10 @@ image_mode() {
     in_image "without the extension it sets nothing" \
         ". /$profile; [ -z \"\${XMODIFIERS:-}\${GTK_IM_MODULE:-}\${QT_IM_MODULE:-}\${QT_IM_MODULES:-}\${SDL_IM_MODULE:-}\" ]"
     case "$flavor" in
-    sway) in_image "sway starts it" "grep -qx 'exec isotope input-method start' /etc/sway/config.d/60-input-method.conf" ;;
-    i3) in_image "i3 starts it" "grep -qx 'exec --no-startup-id isotope input-method start' /etc/i3/config.d/50-input-method.conf" ;;
-    niri) in_image "niri starts it" "grep -qx 'spawn-at-startup \"isotope\" \"input-method\" \"start\"' /etc/niri/config.kdl" ;;
-    cosmic) in_image "COSMIC starts it" "grep -qx 'Exec=isotope input-method start' /etc/xdg/autostart/isotope-input-method.desktop" ;;
+    sway) in_image "sway starts it" "grep -qx 'exec sengu input-method start' /etc/sway/config.d/60-input-method.conf" ;;
+    i3) in_image "i3 starts it" "grep -qx 'exec --no-startup-id sengu input-method start' /etc/i3/config.d/50-input-method.conf" ;;
+    niri) in_image "niri starts it" "grep -qx 'spawn-at-startup \"sengu\" \"input-method\" \"start\"' /etc/niri/config.kdl" ;;
+    cosmic) in_image "COSMIC starts it" "grep -qx 'Exec=sengu input-method start' /etc/xdg/autostart/sengu-input-method.desktop" ;;
     *) bad "unknown flavor '$flavor'" ;;
     esac
     for lib in $libs; do

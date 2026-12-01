@@ -1,10 +1,10 @@
-# The Orca screen reader with speech, as an Isotope system extension. See
+# The Orca screen reader with speech, as a Sengu system extension. See
 # extensions/README.md for how an extension is built and published, and
 # docs/superpowers/specs/2026-11-24-screen-reader-design.md.
 #
 # Orca is Python over GObject Introspection, and the image has neither
 # Python, PyGObject nor a typelib. So this extension carries, all in
-# /usr/lib/isotope-ext/screen-reader (the prefix P below; Kairos does not
+# /usr/lib/sengu-ext/screen-reader (the prefix P below; Kairos does not
 # merge /usr/libexec), behind a RUNPATH:
 #   - CPython (shared, with its standard library precompiled), PyGObject and
 #     gobject-introspection's libgirepository and typelibs (GLib, GObject,
@@ -22,7 +22,7 @@
 #     output module and PipeWire audio, its Python client (speechd),
 #     eSpeak NG with all its languages, and libsndfile;
 #   - Orca itself, with /usr/bin/orca (what cosmic-session starts) and
-#     orca.service (what isotope-screen-reader starts on niri).
+#     orca.service (what sengu-screen-reader starts on niri).
 # What it takes from the image is listed in image-libs.txt; the build stage
 # fails if an ELF file needs any other library that is not its own.
 
@@ -31,8 +31,8 @@
 ARG HADRON_VERSION
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS build
-ENV P=/usr/lib/isotope-ext/screen-reader
-ENV PKG_CONFIG_PATH=/usr/lib/isotope-ext/screen-reader/lib/pkgconfig:/usr/lib/isotope-ext/screen-reader/share/pkgconfig
+ENV P=/usr/lib/sengu-ext/screen-reader
+ENV PKG_CONFIG_PATH=/usr/lib/sengu-ext/screen-reader/lib/pkgconfig:/usr/lib/sengu-ext/screen-reader/share/pkgconfig
 RUN pip3 install meson ninja packaging
 WORKDIR /build
 
@@ -71,12 +71,12 @@ RUN for m in https://mirrors.kernel.org/gnu https://ftpmirror.gnu.org https://ft
       --disable-static --enable-shared && \
     make -j"$(nproc)" && make install && cd .. && rm -rf gettext-${GETTEXT_VERSION} && \
     /opt/gettext/bin/msgfmt --version >/dev/null
-ENV PATH=/usr/lib/isotope-ext/screen-reader/bin:$PATH:/opt/gettext/bin
+ENV PATH=/usr/lib/sengu-ext/screen-reader/bin:$PATH:/opt/gettext/bin
 
 # Everything below lands in P, and every library and program there finds the
 # others through this RUNPATH.
-ENV LDFLAGS="-Wl,-rpath,/usr/lib/isotope-ext/screen-reader/lib"
-ENV MESON_PRIVATE="--prefix=/usr/lib/isotope-ext/screen-reader --libdir=lib --libexecdir=lib --buildtype=minsize -Dstrip=true"
+ENV LDFLAGS="-Wl,-rpath,/usr/lib/sengu-ext/screen-reader/lib"
+ENV MESON_PRIVATE="--prefix=/usr/lib/sengu-ext/screen-reader --libdir=lib --libexecdir=lib --buildtype=minsize -Dstrip=true"
 
 # CPython 3.12 (PyGObject 3.48 below is tested up to 3.12), shared, with
 # pip only to install setuptools for gobject-introspection's scanner; both
@@ -276,13 +276,13 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://download.gnome
 # compiled to bytecode once, checked by hash rather than by file time (the
 # sysext is read-only and its times may change), so Orca starts fast.
 RUN set -eu; \
-    mkdir -p /output/usr/lib/isotope-ext /output/usr/bin /output/usr/lib/systemd/user; \
-    cp -a $P /output/usr/lib/isotope-ext/; \
+    mkdir -p /output/usr/lib/sengu-ext /output/usr/bin /output/usr/lib/systemd/user; \
+    cp -a $P /output/usr/lib/sengu-ext/; \
     O=/output$P; S=$O/lib/python3.12; \
     u=$(ls $O/lib/systemd/user/orca.service /usr/lib/systemd/user/orca.service 2>/dev/null | head -n 1); \
     [ -n "$u" ] || { echo "Orca installed no orca.service" >&2; exit 1; }; \
     cp "$u" /output/usr/lib/systemd/user/orca.service; \
-    ln -s ../lib/isotope-ext/screen-reader/bin/orca /output/usr/bin/orca; \
+    ln -s ../lib/sengu-ext/screen-reader/bin/orca /output/usr/bin/orca; \
     cd $O; \
     rm -rf include lib/pkgconfig share/pkgconfig share/man share/doc share/info share/aclocal \
       share/gir-1.0 share/gobject-introspection-1.0 share/gtk-doc share/vim share/applications \
@@ -373,7 +373,7 @@ COPY --from=build /output/usr /usr
 
 # Checks the workflow runs before it publishes anything. Kept offline.
 FROM ghcr.io/kairos-io/hadron:${HADRON_VERSION} AS test
-ENV P=/usr/lib/isotope-ext/screen-reader
+ENV P=/usr/lib/sengu-ext/screen-reader
 COPY --from=default / /extension/
 # A system extension is merged over /usr. It must not carry a file the base
 # already has, or it would replace the base's copy.
@@ -412,12 +412,12 @@ RUN set -eu; while IFS= read -r f; do \
 # loads (resolved without their libraries, which the image has), dasbus,
 # the speech client, and Orca's own package.
 RUN set -eux; \
-    $P/bin/python3 -c 'import sys; assert sys.prefix == "/usr/lib/isotope-ext/screen-reader", sys.prefix; import ctypes, json, zlib, pyexpat, xml.dom.minidom'; \
+    $P/bin/python3 -c 'import sys; assert sys.prefix == "/usr/lib/sengu-ext/screen-reader", sys.prefix; import ctypes, json, zlib, pyexpat, xml.dom.minidom'; \
     $P/bin/python3 -c 'import gi; gi.require_version("Atspi", "2.0"); from gi.repository import GLib, Gio, Atspi; Atspi.Device; print("atspi", Atspi.get_version() if hasattr(Atspi, "get_version") else "?")'; \
     $P/bin/python3 -c 'from gi.repository import GIRepository as R; r = R.Repository.get_default(); [r.require(n, v, 0) for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("Pango", "1.0"), ("PangoCairo", "1.0"), ("GdkPixbuf", "2.0"), ("HarfBuzz", "0.0"), ("Atk", "1.0"), ("Atspi", "2.0"))]; assert r.get_shared_library("Gtk") == "libgtk-3.so.0", r.get_shared_library("Gtk")'; \
     $P/bin/python3 -c 'import dasbus.connection, dasbus.server.interface'; \
     $P/bin/python3 -c 'import os, speechd, speechd.paths as p; assert os.access(p.SPD_SPAWN_CMD, os.X_OK), p.SPD_SPAWN_CMD'; \
-    $P/bin/python3 -c 'import orca.orca_platform as p; assert p.prefix == "/usr/lib/isotope-ext/screen-reader", p.prefix; print("orca", p.version)'; \
+    $P/bin/python3 -c 'import orca.orca_platform as p; assert p.prefix == "/usr/lib/sengu-ext/screen-reader", p.prefix; print("orca", p.version)'; \
     test -x /usr/bin/orca; [ "$(readlink -f /usr/bin/orca)" = $P/bin/orca ]; \
     test -s $P/share/glib-2.0/schemas/gschemas.compiled; \
     grep -qx 'ExecStart=orca --replace' /usr/lib/systemd/user/orca.service; \
@@ -426,7 +426,7 @@ RUN set -eux; \
 # speech-dispatcher's configuration plays through PipeWire with eSpeak NG.
 # Real sound needs a desktop session (the design note's manual list).
 RUN set -eux; \
-    $P/bin/espeak-ng -v en -w /tmp/en.wav "Isotope screen reader"; [ "$(stat -c %s /tmp/en.wav)" -gt 10000 ]; \
+    $P/bin/espeak-ng -v en -w /tmp/en.wav "Sengu screen reader"; [ "$(stat -c %s /tmp/en.wav)" -gt 10000 ]; \
     $P/bin/espeak-ng -v de -w /tmp/de.wav "Bildschirmleser"; [ "$(stat -c %s /tmp/de.wav)" -gt 10000 ]; \
     [ "$($P/bin/espeak-ng --voices | wc -l)" -gt 80 ]; \
     $P/bin/speech-dispatcher --version | head -n 1; \

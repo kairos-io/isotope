@@ -1,15 +1,15 @@
 # Remote desktop: wayvnc, a VNC server for wlroots and other compositors
 # with the screencopy and virtual input protocols (Sway and niri), as an
-# Isotope system extension. See extensions/README.md for how an extension is
+# Sengu system extension. See extensions/README.md for how an extension is
 # built and published, and docs/superpowers/specs/2026-11-24-remote-desktop-design.md.
 #
 # The extension is the server only: wayvnc and wayvncctl in /usr/bin, and
 # their libraries (neatvnc, aml, GnuTLS with Nettle, GMP and libtasn1 for
 # VeNCrypt and RSA-AES, Jansson, libjpeg-turbo's TurboJPEG) in
-# /usr/lib/isotope-ext/remote-desktop, found through a RUNPATH, so no file
-# lands over one of the image's. The image runs it: `isotope remote-desktop`
-# and the user unit isotope-remote-desktop.service, never enabled, started
-# per user from Isotope System's Network page. The image's own libraries
+# /usr/lib/sengu-ext/remote-desktop, found through a RUNPATH, so no file
+# lands over one of the image's. The image runs it: `sengu remote-desktop`
+# and the user unit sengu-remote-desktop.service, never enabled, started
+# per user from Sengu System's Network page. The image's own libraries
 # (the C library, zlib, pixman, libdrm, libxkbcommon, libwayland-client) are
 # the only others it needs; the build stage fails if an ELF file needs
 # anything else.
@@ -19,7 +19,7 @@
 ARG HADRON_VERSION
 
 FROM ghcr.io/kairos-io/hadron-toolchain:${HADRON_VERSION} AS build
-ENV PKG_CONFIG_PATH=/usr/lib/isotope-ext/remote-desktop/pkgconfig
+ENV PKG_CONFIG_PATH=/usr/lib/sengu-ext/remote-desktop/pkgconfig
 RUN pip3 install meson ninja packaging
 WORKDIR /build
 
@@ -59,9 +59,9 @@ RUN mkdir -p /image-runtime/usr/lib && \
 # The extension's libraries: shared, in the private directory, with its
 # RUNPATH; installed twice, into / for the next builds and into /output for
 # the extension. Autotools take CONF_PRIVATE, meson MESON_PRIVATE.
-ENV LDFLAGS="-L/usr/lib/isotope-ext/remote-desktop -Wl,-rpath,/usr/lib/isotope-ext/remote-desktop"
-ENV CONF_PRIVATE="--prefix=/usr --libdir=/usr/lib/isotope-ext/remote-desktop --bindir=/usr/bin --disable-static --enable-shared"
-ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/isotope-ext/remote-desktop --bindir=bin --buildtype=minsize -Dstrip=true -Ddefault_library=shared"
+ENV LDFLAGS="-L/usr/lib/sengu-ext/remote-desktop -Wl,-rpath,/usr/lib/sengu-ext/remote-desktop"
+ENV CONF_PRIVATE="--prefix=/usr --libdir=/usr/lib/sengu-ext/remote-desktop --bindir=/usr/bin --disable-static --enable-shared"
+ENV MESON_PRIVATE="--prefix=/usr --libdir=lib/sengu-ext/remote-desktop --bindir=bin --buildtype=minsize -Dstrip=true -Ddefault_library=shared"
 
 # GMP, for Nettle's public-key half (RSA-AES, and TLS). Tarball-only
 # releases (scripts/check-renovate-pins.sh lists GMP as updated by hand).
@@ -79,7 +79,7 @@ RUN for m in https://mirrors.kernel.org/gnu https://ftpmirror.gnu.org https://ft
     test -s n.tar.gz && tar -xzf n.tar.gz && rm n.tar.gz && mv nettle-* src-nettle && cd src-nettle && \
     ./configure ${CONF_PRIVATE} --disable-documentation --disable-openssl && \
     make -j"$(nproc)" && make install && make DESTDIR=/output install && \
-    test -e /usr/lib/isotope-ext/remote-desktop/libhogweed.so
+    test -e /usr/lib/sengu-ext/remote-desktop/libhogweed.so
 
 # renovate: datasource=gitlab-tags depName=gnutls/libtasn1 extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG LIBTASN1_VERSION=4.20.0
@@ -100,7 +100,7 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://www.gnupg.org/
       --without-p11-kit --without-tpm --without-tpm2 --without-idn --without-zlib --without-brotli \
       --without-zstd --without-leancrypto --with-included-unistring && \
     make -j"$(nproc)" && make install && make DESTDIR=/output install && \
-    test -e /usr/lib/isotope-ext/remote-desktop/libgnutls.so.30
+    test -e /usr/lib/sengu-ext/remote-desktop/libgnutls.so.30
 
 # renovate: datasource=github-releases depName=akheron/jansson extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG JANSSON_VERSION=2.15.1
@@ -114,11 +114,11 @@ RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://github.com/akh
 ARG LIBJPEG_TURBO_VERSION=3.2.1
 RUN curl --retry-all-errors -fL --retry 5 https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/${LIBJPEG_TURBO_VERSION}/libjpeg-turbo-${LIBJPEG_TURBO_VERSION}.tar.gz -o jt.tar.gz && \
     tar -xzf jt.tar.gz && rm jt.tar.gz && mv libjpeg-turbo-${LIBJPEG_TURBO_VERSION} src-libjpeg-turbo && cd src-libjpeg-turbo && \
-    cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/isotope-ext/remote-desktop \
-      -DCMAKE_INSTALL_RPATH=/usr/lib/isotope-ext/remote-desktop -DCMAKE_BUILD_TYPE=Release \
+    cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/sengu-ext/remote-desktop \
+      -DCMAKE_INSTALL_RPATH=/usr/lib/sengu-ext/remote-desktop -DCMAKE_BUILD_TYPE=Release \
       -DENABLE_STATIC=OFF -DWITH_SIMD=OFF -DWITH_TURBOJPEG=ON && \
     cmake --build build -j"$(nproc)" && cmake --install build && DESTDIR=/output cmake --install build && \
-    test -e /usr/lib/isotope-ext/remote-desktop/libturbojpeg.so.0
+    test -e /usr/lib/sengu-ext/remote-desktop/libturbojpeg.so.0
 
 # renovate: datasource=github-tags depName=any1/aml extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG AML_VERSION=1.0.0
@@ -165,8 +165,8 @@ RUN set -eux; \
     done; \
     find /output/usr/bin -mindepth 1 ! -name wayvnc ! -name wayvncctl -exec rm -rf {} +; \
     rm -rf /output/etc /output/usr/include /output/usr/share/man /output/usr/share/doc /output/usr/share/info \
-      /output/usr/share/locale /output/usr/share/aclocal /output/usr/lib/isotope-ext/remote-desktop/pkgconfig \
-      /output/usr/lib/isotope-ext/remote-desktop/cmake /output/usr/lib/isotope-ext/remote-desktop/libjpeg.so*; \
+      /output/usr/share/locale /output/usr/share/aclocal /output/usr/lib/sengu-ext/remote-desktop/pkgconfig \
+      /output/usr/lib/sengu-ext/remote-desktop/cmake /output/usr/lib/sengu-ext/remote-desktop/libjpeg.so*; \
     find /output -name '*.la' -delete -o -name '*.a' -delete; \
     ls /output/usr/bin; [ "$(ls /output/usr/bin | tr '\n' ' ')" = "wayvnc wayvncctl " ]
 # Every ELF file needs only the image's libraries and the extension's own,
@@ -178,16 +178,16 @@ RUN set -eu; \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue; n=$((n+1)); \
       for lib in $(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do \
         case "$allowed" in *" $lib "*) continue ;; esac; \
-        [ -e "/output/usr/lib/isotope-ext/remote-desktop/$lib" ] && continue; \
+        [ -e "/output/usr/lib/sengu-ext/remote-desktop/$lib" ] && continue; \
         bad="$bad $f:$lib"; \
       done; \
     done; \
     echo "$n ELF files"; [ "$n" -ge 10 ]; \
     if [ -n "$bad" ]; then echo "libraries the image does not have:$bad" >&2; exit 1; fi; \
     for b in wayvnc wayvncctl; do \
-      readelf -d /output/usr/bin/$b | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/remote-desktop; \
+      readelf -d /output/usr/bin/$b | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/remote-desktop; \
     done; \
-    readelf -d /output/usr/lib/isotope-ext/remote-desktop/libneatvnc.so.* | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/remote-desktop
+    readelf -d /output/usr/lib/sengu-ext/remote-desktop/libneatvnc.so.* | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/remote-desktop
 
 # What the extension contains: everything under /usr of this stage.
 FROM scratch AS default
@@ -229,7 +229,7 @@ RUN set -eux; \
     wayvnc --help >/tmp/help 2>&1 || true; grep -q -- '--detached' /tmp/help; \
     wayvncctl --help >/tmp/help 2>&1 || true; grep -qi 'usage' /tmp/help
 # The server a viewer meets, with no compositor (--detached): the
-# configuration `isotope remote-desktop` writes, on keys in the formats it
+# configuration `sengu remote-desktop` writes, on keys in the formats it
 # writes. It offers only VeNCrypt and RSA-AES (never None, the DES "VNC
 # password" or Apple DH), VeNCrypt only as X509Plain, and lets in the user
 # name and password it was given and nobody else. A configuration without a

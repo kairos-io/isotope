@@ -1,6 +1,6 @@
 # Trusted Boot release keys
 
-The Trusted Boot edition (`isotope-<flavor>-uki-<tag>-amd64.iso` and the
+The Trusted Boot edition (`sengu-<flavor>-uki-<tag>-amd64.iso` and the
 `<flavor>-uki-<tag>` upgrade images) is signed with keys this project
 generates and holds. A machine installed from it boots only images signed with
 these keys, and its disk key is sealed to them. Losing them means no more
@@ -28,12 +28,12 @@ On a trusted machine with Docker, `gh` logged in with admin rights on the
 repository, and `openssl`:
 
 ```sh
-scripts/uki-release-keys.sh generate ~/isotope-uki-keys
-scripts/uki-release-keys.sh upload ~/isotope-uki-keys
-gh variable set TRUSTED_BOOT_RELEASE --body true --repo kairos-io/isotope
+scripts/uki-release-keys.sh generate ~/sengu-uki-keys
+scripts/uki-release-keys.sh upload ~/sengu-uki-keys
+gh variable set TRUSTED_BOOT_RELEASE --body true --repo kairos-io/sengu
 ```
 
-Then copy `~/isotope-uki-keys` to two offline places (an encrypted USB stick
+Then copy `~/sengu-uki-keys` to two offline places (an encrypted USB stick
 and a password manager vault, say) and delete it from the machine. The
 certificates are valid for ten years (`DAYS` changes that); UEFI firmware does
 not check their dates, but the release job warns 60 days before the db

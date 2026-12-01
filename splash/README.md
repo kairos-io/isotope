@@ -1,4 +1,4 @@
-# isotope boot splash
+# sengu boot splash
 
 Installed as `/usr/bin/kairos-splash`. kairos-init keeps an existing binary at
 that path instead of linking its stock `kairos splash` there, and runs it in
@@ -16,10 +16,10 @@ both halves of the boot:
 
 ## The animation
 
-"One light": the core of the Isotope mark is the only light on the screen.
+"One light": the core of the Sengu mark is the only light on the screen.
 It lights first, the hexagon shell takes the light on its inner faces, then
 the sixth side lifts off and two soft shafts of light leave past its ends.
-Under the mark the isotope wordmark (Urbanist SemiBold) fades in, with the
+Under the mark the sengu wordmark (Urbanist SemiBold) fades in, with the
 Kairos credit at the foot. While a disk passphrase is asked the side stays
 seated, and the light gets out once the disk is open. The mark is the brand
 yellow of `theme/palette.toml` (`brand`, `brand_glow`, `brand_deep`), which
@@ -43,7 +43,7 @@ and the lock screen share.
   the splash notices the new geometry and reopens the framebuffer.
 - **Text**: the VGA-16 console animation, for a VT with no framebuffer. It
   shows the wordmark only: the console cannot draw the mark's triangles.
-- **No terminal**: prints `ISOTOPE <version>` and exits.
+- **No terminal**: prints `SENGU <version>` and exits.
 
 The version comes from `/etc/kairos/branding/splash/version`, which the
 Dockerfile writes before kairos-init builds the initramfs, so both halves show
@@ -58,7 +58,7 @@ Mono, three sizes each for the screen sizes the layout scales to).
 
 In the initramfs the splash is also a systemd password agent
 (`agent.c`, systemd's `docs/PASSWORD_AGENTS.md`). When something asks for a
-password with `systemd-ask-password` (the `isotope-unlock` module, kcrypt in
+password with `systemd-ask-password` (the `sengu-unlock` module, kcrypt in
 immucore), the splash draws a panel over the gradient and the logo: a title,
 one dot per character, and "Wrong passphrase, try again" when the same `Id=`
 comes back after an answer. The title is the question's `Message=` only when
@@ -73,7 +73,7 @@ otherwise. The VT stays in graphics mode, so no kernel text shows.
   `Socket=`. Not root: `pkexec systemd-reply-password`, as the protocol says.
 - **Only one agent asks.** The splash is an agent only with a framebuffer,
   the VT on stdin and the right to answer; then it writes its PID to
-  `/run/isotope-ask/splash-agent`. The `51isotope-askpass` dracut module
+  `/run/sengu-ask/splash-agent`. The `51sengu-askpass` dracut module
   (`rootfs/common/usr/lib/dracut/modules.d/`) makes `kairos-splash.service`
   `Type=notify` (READY=1 comes after that decision) and gives
   `systemd-ask-password-console.service` an `ExecStartPre=` gate ordered after
@@ -85,14 +85,14 @@ otherwise. The VT stays in graphics mode, so no kernel text shows.
   `/etc/vconsole.conf` has no `KEYMAP`, and the drop-in orders the splash
   after `systemd-vconsole-setup.service`, which skips a VT in graphics mode.
 
-`isotope.splash.agent=0` on the kernel command line, or `--no-agent`, leaves
+`sengu.splash.agent=0` on the kernel command line, or `--no-agent`, leaves
 the questions to the console agent. `--agent` makes the booted-system splash
 an agent too. `make test` runs the protocol tests.
 
 ## Build and preview locally
 
     cd splash && make
-    ./isotope-splash --render=frame.ppm --size=1920x1080 --at=2.5
+    ./sengu-splash --render=frame.ppm --size=1920x1080 --at=2.5
 
 `--at` is the animation time in seconds: the core lights at 0.25 s, the
 shell at 0.55 s, the wordmark at 1 s, the side lifts at 1.55 s and the
@@ -106,7 +106,7 @@ In the initramfs the splash shows "Press D for boot details" at the bottom of
 the screen. D hands the screen to
 [bootvine](https://codeberg.org/wvhulle/bootvine): a live tree of the boot's
 systemd jobs, the units that failed with their reason and last log lines, and
-a timeline of the slowest ones, on tty12. `isotope.bootvine` on the kernel
+a timeline of the slowest ones, on tty12. `sengu.bootvine` on the kernel
 command line does the same from the start, with no animation; the GRUB menus
 have an entry for it ("boot details" in the installed menu and on the live
 ISO).
@@ -114,13 +114,13 @@ ISO).
 Kernel errors, such as a disk that fails a read or a GPU driver warning, reach
 the console only on the boot details entries, which pass `loglevel=4`. The
 other entries pass `loglevel=3`, but the console level is 4 again by the time
-the real root starts; `isotope-console-level.service` (in `sysinit.target`)
+the real root starts; `sengu-console-level.service` (in `sysinit.target`)
 applies the command line's last `loglevel=` again. An entry with no
 `loglevel=` (recovery, the state reset) is left as the kernel has it.
 
 - **Started by the splash only.** The Dockerfile `bootvine` stage installs
   `/usr/bin/bootvine` and `bootvine.service`, not enabled. The
-  `52isotope-bootvine` dracut module copies both into the initramfs (bootvine's
+  `52sengu-bootvine` dracut module copies both into the initramfs (bootvine's
   own module would enable it on every boot). The splash runs
   `systemctl start bootvine.service`, waits for it, and only then stops
   drawing, returns tty1 to text mode and exits. If the start fails, the
@@ -128,11 +128,11 @@ applies the command line's last `loglevel=` again. An entry with no
 - **Only in the initramfs.** The booted-system splash lasts three seconds and
   the login screen takes tty1 right after it, so it does not offer D.
 - **The rest of the boot.** bootvine survives switch-root by itself (`@` in
-  its argv[0]) and follows the boot to the end. `/run/isotope-bootvine`, which
+  its argv[0]) and follows the boot to the end. `/run/sengu-bootvine`, which
   the splash writes before the start, keeps the booted-system splash from
   drawing over it.
 - **Passphrase.** bootvine is a password agent too and asks on its own
-  console. The console agent's gate (`isotope-ask-gate.sh`) waits while
+  console. The console agent's gate (`sengu-ask-gate.sh`) waits while
   `bootvine.service` is active, as it does for the splash, so only one of them
   asks.
 - **Both renderers.** The framebuffer splash draws the hint under the

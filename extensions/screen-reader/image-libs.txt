@@ -1,6 +1,6 @@
-# The libraries the screen-reader extension takes from the Isotope image, by
+# The libraries the screen-reader extension takes from the Sengu image, by
 # soname. The extension carries everything else in
-# /usr/lib/isotope-ext/screen-reader (see Dockerfile).
+# /usr/lib/sengu-ext/screen-reader (see Dockerfile).
 #
 #   linked   named in DT_NEEDED by an ELF file of the extension. The build
 #            stage fails on any other library that is not the extension's

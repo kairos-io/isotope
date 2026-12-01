@@ -23,8 +23,8 @@ check() {
     fi
 }
 
-D=/usr/lib/systemd/system/serial-getty@.service.d/10-isotope-port-present.conf
-P=/usr/libexec/isotope-serial-present
+D=/usr/lib/systemd/system/serial-getty@.service.d/10-sengu-port-present.conf
+P=/usr/libexec/sengu-serial-present
 check "serial-getty drop-in runs the port check as its ExecCondition" \
     "grep -qx 'ExecCondition=$P %I' $D && test -x $P"
 # A fake /sys/class/tty: ttyS0 has a 16550A (type 4), ttyS1 is an empty slot

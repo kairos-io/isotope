@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draw the Isotope wallpapers from theme/palette.toml.
+"""Draw the Sengu wallpapers from theme/palette.toml.
 
 "Tiles": the Tessellate pattern of the Kairos design system
 (github.com/kairos-io/design). A hex grid whose tiles are split into three
 rhombi, the faces of a cube. Near the right of the frame some faces are filled
 in the three brand tones, and the fill thins out to a faint outline grid on the
 left, which stays calm for the first tiled window and the desktop icons. The
-Isotope mark (M1: a hexagon shell, its sixth side lifted off, a core) sits in the field as
+Sengu mark (M1: a hexagon shell, its sixth side lifted off, a core) sits in the field as
 its focal point. Under it all is the GRUB background's recipe: a vertical
 base -> crust gradient with a faint brand glow above the frame, a light
 vignette, and triangular dithering, so the dark gradient does not band on
@@ -21,10 +21,10 @@ wallpapers too.
 
     gen-wallpaper.py OUTDIR NAME...
 
-NAME is isotope-{tiles|plain}-{night|day}-WIDTHxHEIGHT; each is written to
+NAME is sengu-{tiles|plain}-{night|day}-WIDTHxHEIGHT; each is written to
 OUTDIR/NAME.png. For example:
 
-    python3 tools/gen-wallpaper.py /tmp/wp isotope-tiles-night-1920x1080
+    python3 tools/gen-wallpaper.py /tmp/wp sengu-tiles-night-1920x1080
 
     gen-wallpaper.py --blur SRC.png OUT.png
 
@@ -46,7 +46,7 @@ import zlib
 from pathlib import Path
 
 PALETTE = Path(__file__).resolve().parent.parent / "theme" / "palette.toml"
-NAME = re.compile(r"isotope-(tiles|plain)-(night|day)-([1-9][0-9]{2,4})x([1-9][0-9]{2,4})")
+NAME = re.compile(r"sengu-(tiles|plain)-(night|day)-([1-9][0-9]{2,4})x([1-9][0-9]{2,4})")
 S3 = math.sqrt(3.0)
 # The tiles and the mark are brand, not theme: they take the night palette's
 # brand roles in both modes, as a brand mark does, and never the theme accent.
@@ -232,7 +232,7 @@ def hex_round(fq, fr):
     return q, r
 
 
-# The Isotope mark, M1, in docs/assets/isotope-mark.svg's 512 box: the
+# The Sengu mark, M1, in docs/assets/sengu-mark.svg's 512 box: the
 # hexagon's centre and corner radius, the shell's outer and inner corners
 # (from the top, clockwise; the side from the top to the upper right is the
 # one lifted off), the lifted side and the core.
@@ -406,7 +406,7 @@ def main():
         print(f"wrote {out} ({w}x{h}, {out.stat().st_size} bytes)")
         return
     if len(sys.argv) < 3:
-        sys.exit("usage: gen-wallpaper.py OUTDIR isotope-{tiles|plain}-{night|day}-WIDTHxHEIGHT...")
+        sys.exit("usage: gen-wallpaper.py OUTDIR sengu-{tiles|plain}-{night|day}-WIDTHxHEIGHT...")
     out = Path(sys.argv[1])
     with open(PALETTE, "rb") as f:
         pal = tomllib.load(f)
@@ -414,7 +414,7 @@ def main():
     for name in sys.argv[2:]:
         m = NAME.fullmatch(name)
         if not m:
-            sys.exit(f"gen-wallpaper: {name!r} is not isotope-{{tiles|plain}}-{{night|day}}-WIDTHxHEIGHT")
+            sys.exit(f"gen-wallpaper: {name!r} is not sengu-{{tiles|plain}}-{{night|day}}-WIDTHxHEIGHT")
         jobs.append((name, m.group(1) == "plain", m.group(2), int(m.group(3)), int(m.group(4))))
     out.mkdir(parents=True, exist_ok=True)
     for name, plain, mode, w, h in jobs:

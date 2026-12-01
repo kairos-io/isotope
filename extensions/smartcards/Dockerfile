@@ -1,4 +1,4 @@
-# Smart cards and security keys as an Isotope system extension: the PC/SC
+# Smart cards and security keys as a Sengu system extension: the PC/SC
 # daemon and its CCID reader driver, OpenSC with its PKCS#11 module, and
 # GnuPG's scdaemon. See extensions/README.md for how an extension is built
 # and published, and docs/superpowers/specs/2026-11-24-smartcards-design.md.
@@ -8,7 +8,7 @@
 #   pcscd.service exits when idle), libpcsclite.so.1 and
 #   libpcsclite_real.so.1 in /usr/lib, where every PC/SC client looks for
 #   them (OpenSC, scdaemon, and other programs open them by that name), and
-#   polkit: its two actions and Isotope's rule, so the user of the active
+#   polkit: its two actions and Sengu's rule, so the user of the active
 #   local session (and root) may use the readers and nobody else.
 # - CCID: the driver for USB smart card readers and USB tokens (YubiKey,
 #   Nitrokey, most readers), /usr/lib/pcsc/drivers/ifd-ccid.bundle, with
@@ -17,7 +17,7 @@
 #   openpgp-tool, ...) and its PKCS#11 module, /usr/lib/pkcs11/opensc-pkcs11.so,
 #   registered with p11-kit (/usr/share/p11-kit/modules/opensc.module, which
 #   the desktops' p11-kit reads and a system without p11-kit ignores). Its own
-#   libraries live in /usr/lib/isotope-ext/smartcards, behind a RUNPATH.
+#   libraries live in /usr/lib/sengu-ext/smartcards, behind a RUNPATH.
 # - GnuPG's scdaemon (/usr/lib/gnupg/scdaemon, where the image's gpg-agent
 #   starts it: the image builds GnuPG with --libexecdir=/usr/lib/gnupg, which
 #   Kairos merges) and gpg-card, at the image's GnuPG version, with the
@@ -92,7 +92,7 @@ RUN curl --retry-all-errors -fL --retry 5 https://github.com/polkit-org/polkit/a
 RUN printf 'prefix=/usr\nsystemdsystemunitdir=${prefix}/lib/systemd/system\nsystemduserunitdir=${prefix}/lib/systemd/user\nsysusersdir=${prefix}/lib/sysusers.d\n\nName: systemd\nDescription: systemd\nVersion: 257\n' \
       > /usr/lib/pkgconfig/systemd.pc
 # libusb, static, for the CCID driver: the image has a shared libusb only on
-# some images (CUPS, fwupd), and a copy in /usr/lib is what `isotope ext`
+# some images (CUPS, fwupd), and a copy in /usr/lib is what `sengu ext`
 # refuses. Without udev: it finds devices through netlink, so the static
 # library needs nothing but the C library.
 # renovate: datasource=github-releases depName=libusb/libusb extractVersion=^v(?<version>\d+(\.\d+)*)$
@@ -142,8 +142,8 @@ ARG OPENSC_SHA256=976f4a23eaf3397a1a2c3a7aac80bf971a8c3d829c9a79f06145bfaeeae5ec
 RUN curl --retry 5 --retry-delay 3 --retry-all-errors -fL https://github.com/OpenSC/OpenSC/releases/download/${OPENSC_VERSION}/opensc-${OPENSC_VERSION}.tar.gz -o o.tar.gz && \
     echo "${OPENSC_SHA256}  o.tar.gz" | sha256sum -c - && \
     tar -xzf o.tar.gz && rm o.tar.gz && mv opensc-${OPENSC_VERSION} opensc-src && cd opensc-src && \
-    LDFLAGS="${LDFLAGS} -Wl,-rpath,/usr/lib/isotope-ext/smartcards" \
-    ./configure --prefix=/usr --libdir=/usr/lib/isotope-ext/smartcards --sysconfdir=/etc \
+    LDFLAGS="${LDFLAGS} -Wl,-rpath,/usr/lib/sengu-ext/smartcards" \
+    ./configure --prefix=/usr --libdir=/usr/lib/sengu-ext/smartcards --sysconfdir=/etc \
       --host=x86_64-hadron-linux-musl --build=x86_64-hadron-linux-musl \
       --enable-shared --disable-static --disable-dependency-tracking --disable-strict \
       --enable-pcsc --with-pcsc-provider=libpcsclite.so.1 --enable-openssl --enable-zlib \
@@ -203,19 +203,19 @@ RUN cd gnupg-src && \
     install -Dm755 tools/gpg-card /output/usr/bin/gpg-card && \
     strip /output/usr/lib/gnupg/scdaemon /output/usr/bin/gpg-card
 
-# Isotope's drop-ins (pcscd as root with no capabilities), the polkit rule
+# Sengu's drop-ins (pcscd as root with no capabilities), the polkit rule
 # and the p11-kit module file.
 COPY files/ /output/
 
 # Licences (the static GnuPG libraries and libusb included, since they are
 # linked in), the PKCS#11 module where programs look for it, pcscd.socket
 # enabled from /usr (a sysext cannot write the links in /etc that `systemctl
-# enable` would; `isotope ext` starts it after the merge), then everything a
+# enable` would; `sengu ext` starts it after the merge), then everything a
 # system extension must not carry: /etc, headers, pkg-config files, static
 # libraries, manuals, pcsc-lite's spy (a Python debugging tool), the
 # sysusers file of the pcscd user (not used: see the drop-ins), the AppStream
 # file, OpenSC's own pkcs11 link directory and pkcs11-register (it writes
-# host paths into browsers' NSS databases; Isotope's browsers are Flatpaks).
+# host paths into browsers' NSS databases; Sengu's browsers are Flatpaks).
 RUN set -eux; \
     L=/output/usr/share/licenses/smartcards-extension; \
     for p in pcsc-lite-src:pcsc-lite ccid-src:ccid opensc-src:opensc gnupg-src:gnupg \
@@ -227,18 +227,18 @@ RUN set -eux; \
       cp -r $lic $L/$name/; \
     done; \
     mkdir -p /output/usr/lib/pkcs11; \
-    ln -s ../isotope-ext/smartcards/opensc-pkcs11.so /output/usr/lib/pkcs11/opensc-pkcs11.so; \
+    ln -s ../sengu-ext/smartcards/opensc-pkcs11.so /output/usr/lib/pkcs11/opensc-pkcs11.so; \
     u=/output/usr/lib/systemd/system; \
     mkdir -p $u/sockets.target.wants; \
     ln -s ../pcscd.socket $u/sockets.target.wants/pcscd.socket; \
     rm -rf /output/etc /output/usr/include /output/usr/share/man /output/usr/share/doc \
       /output/usr/share/metainfo /output/usr/share/bash-completion /output/usr/lib/sysusers.d \
-      /output/usr/lib/pkgconfig /output/usr/lib/isotope-ext/smartcards/pkgconfig \
-      /output/usr/lib/isotope-ext/smartcards/pkcs11 /output/usr/bin/pcsc-spy \
+      /output/usr/lib/pkgconfig /output/usr/lib/sengu-ext/smartcards/pkgconfig \
+      /output/usr/lib/sengu-ext/smartcards/pkcs11 /output/usr/bin/pcsc-spy \
       /output/usr/bin/pkcs11-register /output/usr/share/applications; \
     rm -f /output/usr/lib/libpcscspy.so* /output/usr/lib/libpcsclite.so \
-      /output/usr/lib/libpcsclite_real.so /output/usr/lib/isotope-ext/smartcards/onepin-opensc-pkcs11.so \
-      /output/usr/lib/isotope-ext/smartcards/libopensc.so; \
+      /output/usr/lib/libpcsclite_real.so /output/usr/lib/sengu-ext/smartcards/onepin-opensc-pkcs11.so \
+      /output/usr/lib/sengu-ext/smartcards/libopensc.so; \
     find /output -name '*.la' -delete -o -name '*.a' -delete
 # Every ELF file needs only the C library, GLib, polkit's client library,
 # libsystemd, libudev, OpenSSL's libcrypto, zlib and libraries of the
@@ -253,16 +253,16 @@ RUN set -eu; \
       [ "$(head -c 4 "$f" | od -An -c | tr -d ' ')" = '177ELF' ] || continue; n=$((n+1)); \
       for lib in $(readelf -d "$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do \
         case "$allowed" in *" $lib "*) continue ;; esac; \
-        [ -e "/output/usr/lib/isotope-ext/smartcards/$lib" ] && continue; \
+        [ -e "/output/usr/lib/sengu-ext/smartcards/$lib" ] && continue; \
         bad="$bad $f:$lib"; \
       done; \
     done; \
     echo "$n ELF files"; [ "$n" -gt 15 ]; \
     if [ -n "$bad" ]; then echo "libraries the image does not have:$bad" >&2; exit 1; fi; \
     for b in opensc-tool pkcs11-tool pkcs15-tool piv-tool openpgp-tool; do \
-      readelf -d /output/usr/bin/$b | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/smartcards || { echo "$b has no RUNPATH" >&2; exit 1; }; \
+      readelf -d /output/usr/bin/$b | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/smartcards || { echo "$b has no RUNPATH" >&2; exit 1; }; \
     done; \
-    readelf -d /output/usr/lib/isotope-ext/smartcards/opensc-pkcs11.so | grep -E 'R(UN)?PATH' | grep -q /usr/lib/isotope-ext/smartcards; \
+    readelf -d /output/usr/lib/sengu-ext/smartcards/opensc-pkcs11.so | grep -E 'R(UN)?PATH' | grep -q /usr/lib/sengu-ext/smartcards; \
     readelf -d /output/usr/bin/pcscd | grep -q 'NEEDED.*libpolkit-gobject-1.so.0'; \
     readelf -d /output/usr/bin/pcscd | grep -q 'NEEDED.*libsystemd.so.0'; \
     ! readelf -d /output/usr/lib/gnupg/scdaemon | grep -E 'NEEDED.*(gcrypt|gpg-error|assuan|ksba|npth|usb)' || exit 1; \
@@ -278,7 +278,7 @@ FROM scratch AS default
 COPY --from=build /output/usr /usr
 
 # For the test stage only, never the extension: a stand-in for the image's
-# GLib and polkit client library, which every Isotope image has and the
+# GLib and polkit client library, which every Sengu image has and the
 # Hadron base has not.
 FROM build AS image-runtime
 RUN mkdir -p /image-runtime/usr/lib && \
@@ -327,12 +327,12 @@ RUN set -eux; \
     grep -q '^ExecStart=/usr/bin/pcscd --foreground --auto-exit' $u/pcscd.service; \
     grep -qx 'ListenStream=/run/pcscd/pcscd.comm' $u/pcscd.socket; \
     [ "$(readlink $u/sockets.target.wants/pcscd.socket)" = ../pcscd.socket ]; \
-    grep -qx 'User=' $u/pcscd.service.d/10-isotope.conf; \
-    grep -qx 'SocketUser=' $u/pcscd.socket.d/10-isotope.conf; \
-    grep -qx 'SocketGroup=' $u/pcscd.socket.d/10-isotope.conf; \
+    grep -qx 'User=' $u/pcscd.service.d/10-sengu.conf; \
+    grep -qx 'SocketUser=' $u/pcscd.socket.d/10-sengu.conf; \
+    grep -qx 'SocketGroup=' $u/pcscd.socket.d/10-sengu.conf; \
     grep -q 'org.debian.pcsc-lite.access_pcsc' /usr/share/polkit-1/actions/org.debian.pcsc-lite.policy; \
     grep -q 'org.debian.pcsc-lite.access_card' /usr/share/polkit-1/actions/org.debian.pcsc-lite.policy; \
-    test -f /usr/share/polkit-1/rules.d/50-isotope-pcscd.rules; \
+    test -f /usr/share/polkit-1/rules.d/50-sengu-pcscd.rules; \
     m=$(sed -n 's/^module: *//p' /usr/share/p11-kit/modules/opensc.module); test -f "$m"; \
     test -e /usr/lib/libpcsclite.so.1 && test -e /usr/lib/libpcsclite_real.so.1; \
     test -s /usr/share/licenses/smartcards-extension/pcsc-lite/COPYING

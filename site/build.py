@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Isotope's website into a directory (default: _site).
+"""Build Sengu's website into a directory (default: _site).
 
     python3 site/build.py [--out DIR] [--offline] [--release-json FILE]
 
@@ -41,7 +41,7 @@ import guide
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(SITE)
-REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/isotope")
+REPO = os.environ.get("GITHUB_REPOSITORY", "kairos-io/sengu")
 REPO_URL = f"https://github.com/{REPO}"
 LATEST_URL = f"{REPO_URL}/releases/latest"
 
@@ -57,7 +57,7 @@ LINES = [
     ("vm", "virtual machines"),
 ]
 ISO_NAME = re.compile(
-    r"^isotope-(?P<flavor>sway|i3|niri|cosmic|server)(?P<vm>-vm)?(?P<uki>-uki)?-(?P<tag>v[^/]+)-amd64\.iso$"
+    r"^sengu-(?P<flavor>sway|i3|niri|cosmic|server)(?P<vm>-vm)?(?P<uki>-uki)?-(?P<tag>v[^/]+)-amd64\.iso$"
 )
 # The Trusted Boot edition (docs/TRUSTED_BOOT_KEYS.md): one ISO per desktop on
 # the full line and one for the server, published when the release has them.
@@ -65,9 +65,9 @@ TRUSTED = DESKTOPS + [("server", "Server")]
 
 # Screenshots the page shows: (source in the tree, published name).
 SCREENSHOTS = [
-    ("cmd/isotope-welcome/testdata/live-sway-1440x900.png", "img/live-welcome.png"),
-    ("cmd/isotope-install-gui/testdata/5-encryption-1440x900.png", "img/installer-encryption.png"),
-    ("cmd/isotope-welcome/testdata/apps-default-1440x900.png", "img/welcome-apps.png"),
+    ("cmd/sengu-welcome/testdata/live-sway-1440x900.png", "img/live-welcome.png"),
+    ("cmd/sengu-install-gui/testdata/5-encryption-1440x900.png", "img/installer-encryption.png"),
+    ("cmd/sengu-welcome/testdata/apps-default-1440x900.png", "img/welcome-apps.png"),
 ]
 
 # Fonts: (family, weight, woff2 path in the pinned zip, fallback TTF in the tree).
@@ -90,7 +90,7 @@ def log(msg):
 
 
 def http_get(url, api=False, timeout=30):
-    headers = {"User-Agent": "isotope-site-build"}
+    headers = {"User-Agent": "sengu-site-build"}
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if api:
         headers["Accept"] = "application/vnd.github+json"
@@ -128,7 +128,7 @@ def font_zip(key, offline):
     vname, sname, url = FONT_ZIPS[key]
     version, want = dockerfile_arg(vname), dockerfile_arg(sname)
     cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
-                         "isotope-site", f"{key}-{version}.zip")
+                         "sengu-site", f"{key}-{version}.zip")
     data = None
     if os.path.exists(cache):
         with open(cache, "rb") as f:
@@ -295,11 +295,11 @@ def render_downloads(isos):
     rows = []
     for flavor, title in DESKTOPS:
         cells = "".join(
-            download_item(flavor, line, f"Isotope {title} for {what}", isos.get((flavor, line)))
+            download_item(flavor, line, f"Sengu {title} for {what}", isos.get((flavor, line)))
             for line, what in LINES)
         rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{flavor}">{e(title)}</h3>'
                     f'<div class="dl-cells">{cells}</div></div>')
-    server = download_item("server", "full", "Isotope Server", isos.get(("server", "full")))
+    server = download_item("server", "full", "Sengu Server", isos.get(("server", "full")))
     rows.append('<div class="dl-row dl-row--server"><h3 class="dl-row-title" id="dl-server">Server</h3>'
                 f'<div class="dl-cells">{server}'
                 '<p class="dl-note">No desktop. One ISO for real machines and VMs.</p></div></div>')
@@ -312,14 +312,14 @@ def render_trusted(isos):
     if not any(iso for _, _, iso in items):
         return ""
     cells = "".join(
-        download_item(flavor, "uki", f"Isotope {title}, Trusted Boot" if flavor != "server"
-                      else "Isotope Server, Trusted Boot", iso)
+        download_item(flavor, "uki", f"Sengu {title}, Trusted Boot" if flavor != "server"
+                      else "Sengu Server, Trusted Boot", iso)
         for flavor, title, iso in items if iso)
     return (
         '<div class="trusted" id="trusted-boot">'
         '<h3 class="trusted-title">Trusted Boot edition</h3>'
         '<p class="trusted-lede">For PCs with UEFI Secure Boot and a TPM 2.0 chip. The computer '
-        'starts only Isotope images signed by the project, and the disk is encrypted with a key '
+        'starts only Sengu images signed by the project, and the disk is encrypted with a key '
         'kept in the TPM, so it cannot be read in another computer.</p>'
         '<ul class="trusted-notes">'
         '<li>Start the ISO with Secure Boot in setup mode. On the first boot it enrolls the '
@@ -339,7 +339,7 @@ def render(release, isos, fonts_preload):
         tag = release["tag_name"]
         date = release_date(release)
         when = f", released {date}" if date else ""
-        version = (f'<a href="{e(release["html_url"])}">Isotope {e(tag)}</a>{e(when)}. '
+        version = (f'<a href="{e(release["html_url"])}">Sengu {e(tag)}</a>{e(when)}. '
                    "For 64-bit PCs (amd64).")
         state = "release"
     else:

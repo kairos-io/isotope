@@ -10,7 +10,7 @@
 #                               picks the GRUB menu template (render-grub.sh)
 #   ARCH                        target arch (default amd64)
 #   AURORA_IMAGE                AuroraBoot image (default matches the Makefile pin)
-#   ISOTOPE_EXTRA_LIVE_CMDLINE   extra args appended to every live menuentry
+#   SENGU_EXTRA_LIVE_CMDLINE   extra args appended to every live menuentry
 #   STAGE_ONLY=1                stage the overlay dir and exit (used by tests)
 #
 # AuroraBoot reads the source image straight from the host Docker daemon via the
@@ -25,7 +25,7 @@ ARCH="${ARCH:-amd64}"
 FLAVOR="${FLAVOR:?set FLAVOR to sway, i3, niri, cosmic, server or agent}"
 AURORA_IMAGE="${AURORA_IMAGE:-quay.io/kairos/auroraboot:v0.30.0}"
 
-THEME_SRC="rootfs/common/etc/kairos/branding/isotope-theme"
+THEME_SRC="rootfs/common/etc/kairos/branding/sengu-theme"
 OVERLAY_DIR="$OUT_DIR/iso-overlay"
 
 mkdir -p "$OUT_DIR"
@@ -39,24 +39,24 @@ mkdir -p "$OUT_DIR"
 # prepareBootArtifacts: amd64/x86 -> " nomodeset").
 echo "==> staging live GRUB menu + theme (arch=$ARCH)"
 rm -rf "$OVERLAY_DIR"
-mkdir -p "$OVERLAY_DIR/boot/grub2/themes/isotope"
+mkdir -p "$OVERLAY_DIR/boot/grub2/themes/sengu"
 ARCH="$ARCH" auroraboot/render-grub.sh "$FLAVOR" > "$OVERLAY_DIR/boot/grub2/grub.cfg"
 
-# Ship the Isotope theme alongside the menu so the LIVE boot is themed too.
-# The same files the installed system gets from the 09_isotope_grub_theme oem
+# Ship the Sengu theme alongside the menu so the LIVE boot is themed too.
+# The same files the installed system gets from the 09_sengu_grub_theme oem
 # stage, one source of truth for both. The fonts must travel with the theme:
 # theme.txt names "Inter Regular 18/24" and the terminal "Unifont Regular 16",
 # which only exist once live-grub.cfg loads the .pf2 files. The images are TGA
 # because GRUB's png.mod rejects valid PNGs with "unsupported format".
 cp "$THEME_SRC/theme.txt" "$THEME_SRC"/*.pf2 "$THEME_SRC"/*.tga \
-   "$OVERLAY_DIR/boot/grub2/themes/isotope/"
+   "$OVERLAY_DIR/boot/grub2/themes/sengu/"
 
 # theme.txt carries an @VARIANT_SUBTITLE@ placeholder that the Dockerfile
 # substitutes inside the image. The copy we ship on the ISO comes from the repo
 # working tree, so substitute it here too — an unrendered placeholder would be
 # drawn literally on the boot menu.
 #
-# Ask the IMAGE, don't guess from its tag. /etc/isotope/session is the
+# Ask the IMAGE, don't guess from its tag. /etc/sengu/session is the
 # same source of truth the Dockerfile uses for the installed system's theme, so
 # reading it here keeps the live menu and the installed menu in agreement. A
 # tag-shaped heuristic cannot: the agent variant is tagged `agent-*` but runs i3,
@@ -68,20 +68,20 @@ cp "$THEME_SRC/theme.txt" "$THEME_SRC"/*.pf2 "$THEME_SRC"/*.tga \
 # script dies right here with no diagnostic. Swallowing it lets the explicit
 # check below report WHY the build stopped.
 SUBTITLE="$(docker run --rm --entrypoint sh "$IMAGE" -c \
-  '. /etc/isotope/session && printf "%s · %s · kairos" "$DESKTOP_NAME" "$DISPLAY_NAME"' \
+  '. /etc/sengu/session && printf "%s · %s · kairos" "$DESKTOP_NAME" "$DISPLAY_NAME"' \
   2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
 # Hard failure, unlike the best-effort GRUB assets below: a theme with an empty
 # or literal-placeholder subtitle draws that on the boot menu of every install.
 # The pattern also rejects "$SUBTITLE" with an empty DESKTOP_NAME/DISPLAY_NAME,
 # which a bare -z test would let through as " ·  · kairos".
 if [[ ! "$SUBTITLE" =~ ^[^[:space:]]+\ ·\ [^[:space:]]+\ ·\ kairos$ ]]; then
-  echo "!! could not read a subtitle from /etc/isotope/session in $IMAGE" \
+  echo "!! could not read a subtitle from /etc/sengu/session in $IMAGE" \
        "(got: '$SUBTITLE')" >&2
   exit 1
 fi
 echo "==> live menu subtitle: $SUBTITLE"
-sed -i "s|@VARIANT_SUBTITLE@|${SUBTITLE}|" "$OVERLAY_DIR/boot/grub2/themes/isotope/theme.txt"
-if grep -q '@VARIANT_SUBTITLE@' "$OVERLAY_DIR/boot/grub2/themes/isotope/theme.txt"; then
+sed -i "s|@VARIANT_SUBTITLE@|${SUBTITLE}|" "$OVERLAY_DIR/boot/grub2/themes/sengu/theme.txt"
+if grep -q '@VARIANT_SUBTITLE@' "$OVERLAY_DIR/boot/grub2/themes/sengu/theme.txt"; then
   echo "!! @VARIANT_SUBTITLE@ survived substitution" >&2
   exit 1
 fi

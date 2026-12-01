@@ -1,12 +1,12 @@
 # Apps
 
-You install apps from Flathub. The system of Isotope is a read-only image, so apps do not go into it. Each app installs for your user only. You do not need a password, and an app update does not need a restart.
+You install apps from Flathub. The system of Sengu is a read-only image, so apps do not go into it. Each app installs for your user only. You do not need a password, and an app update does not need a restart.
 
-Open the page: press [[Super+Escape]] and choose **Install apps**. The **Apps** page of Isotope System opens. It has three tabs: **Browse**, **Installed** and **Updates**.
+Open the page: press [[Super+Escape]] and choose **Install apps**. The **Apps** page of Sengu System opens. It has three tabs: **Browse**, **Installed** and **Updates**.
 
 On COSMIC, you can also use the COSMIC Store.
 
-![The Apps page: categories, Isotope picks and a search field.](../../cmd/isotope-system/testdata/apps-browse.png)
+![The Apps page: categories, Sengu picks and a search field.](../../cmd/sengu-system/testdata/apps-browse.png)
 
 ## Find an app
 
@@ -14,7 +14,7 @@ Open the **Browse** tab. Then do one of these:
 
 - Type a name or a word in **Search Flathub**.
 - Choose a category, for example **Office** or **Games**.
-- Look at **Isotope picks**, the apps that Isotope Welcome offers.
+- Look at **Sengu picks**, the apps that Sengu Welcome offers.
 
 Click an app to see its details.
 
@@ -35,7 +35,7 @@ The progress shows on the page. You can close the window: the installation conti
 
 ## Update your apps
 
-Isotope updates your apps automatically each day. The update does not run on a metered connection, or on battery below 30%.
+Sengu updates your apps automatically each day. The update does not run on a metered connection, or on battery below 30%.
 
 To update now:
 
@@ -46,7 +46,7 @@ Some updates show under **Needs your OK**. The new version of such an app asks f
 
 A running app gets its update when you close it and open it again.
 
-To stop automatic app updates, click **Turn off** next to **Update apps automatically**. You can also use the command `isotope apps auto off`.
+To stop automatic app updates, click **Turn off** next to **Update apps automatically**. You can also use the command `sengu apps auto off`.
 
 ## When Flathub is not set up
 

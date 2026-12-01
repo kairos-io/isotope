@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds the AppImage binfmt handler (tools/isotope-appimage.c) against musl,
+# Builds the AppImage binfmt handler (tools/sengu-appimage.c) against musl,
 # as the Dockerfile does, and a fake type 2 AppImage: a static ELF stub with
 # "AI\x02" at offset 8 and a payload after it, which writes its argv, the size
 # and the bytes 8 to 10 of /proc/self/exe and $APPIMAGE. Then it checks:
-#  - on the host (/run/systemd/system is a directory and /usr/bin/isotope an
+#  - on the host (/run/systemd/system is a directory and /usr/bin/sengu an
 #    executable regular file, both under the -DTESTING root), it hands the
-#    AppImage to a fake isotope as `glibc run --appimage -- PATH ARGS`;
+#    AppImage to a fake sengu as `glibc run --appimage -- PATH ARGS`;
 #  - anywhere else (a container), it runs the AppImage's own runtime once,
 #    with its argv, from a copy that holds the whole file without the magic,
 #    so the binfmt rule cannot match it again;
@@ -49,8 +49,8 @@ C
 docker run --rm -v "$repo/tools:/src:ro" -v "$t:/out" "$MUSL_IMAGE" sh -ec '
     apk add --no-cache gcc musl-dev >/dev/null
     f="-static-pie -O2 -Wall -Wextra -Werror"
-    cc $f -DTESTING /src/isotope-appimage.c -o /out/handler
-    cc $f /src/isotope-appimage.c -o /out/prod
+    cc $f -DTESTING /src/sengu-appimage.c -o /out/handler
+    cc $f /src/sengu-appimage.c -o /out/prod
     cc -static -O2 /out/stub.c -o /out/stub
     printf "#include <sys/auxv.h>\nint main(void){return getauxval(AT_SECURE) ? 0 : 1;}\n" > /out/probe.c
     cc -static -O2 /out/probe.c -o /out/probe
@@ -65,14 +65,14 @@ chmod +x "$t/work/app.AppImage"
 cp "$t/work/app.AppImage" "$t/app.saved"
 size=$(wc -c < "$t/work/app.AppImage")
 
-# A fake isotope that writes its arguments; the root has /run/systemd/system.
-cat > "$t/root/usr/bin/isotope" <<'SH'
+# A fake sengu that writes its arguments; the root has /run/systemd/system.
+cat > "$t/root/usr/bin/sengu" <<'SH'
 #!/bin/sh
-{ echo ISOTOPE; for a in "$@"; do printf 'ARG[%s]\n' "$a"; done; } >> "$FAKE_OUT"
+{ echo SENGU; for a in "$@"; do printf 'ARG[%s]\n' "$a"; done; } >> "$FAKE_OUT"
 SH
-chmod +x "$t/root/usr/bin/isotope"
+chmod +x "$t/root/usr/bin/sengu"
 
-export ISOTOPE_APPIMAGE_TEST_ROOT="$t/root" FAKE_OUT="$t/out"
+export SENGU_APPIMAGE_TEST_ROOT="$t/root" FAKE_OUT="$t/out"
 unset APPIMAGE
 h="$t/handler"
 
@@ -90,11 +90,11 @@ runtime_want() { # argv0 as given, APPIMAGE as the stub sees it (the handler set
 }
 
 rm -f "$t/out"
-printf 'ISOTOPE\nARG[glibc]\nARG[run]\nARG[--appimage]\nARG[--]\nARG[%s]\nARG[a]\nARG[b c]\nARG[-x]\n' \
+printf 'SENGU\nARG[glibc]\nARG[run]\nARG[--appimage]\nARG[--]\nARG[%s]\nARG[a]\nARG[b c]\nARG[-x]\n' \
     "$t/work/app.AppImage" > "$t/want"
-check "host: hands the AppImage to isotope glibc run --appimage" 0 "$h" "$t/work/app.AppImage" a "b c" -x
+check "host: hands the AppImage to sengu glibc run --appimage" 0 "$h" "$t/work/app.AppImage" a "b c" -x
 
-# A container: no /run/systemd/system, isotope present or not.
+# A container: no /run/systemd/system, sengu present or not.
 mv "$t/root/run/systemd/system" "$t/systemd.saved"
 runtime_want "$t/work/app.AppImage" unset
 check "container: runs the runtime once, whole file, no magic, its argv" 7 "$h" "$t/work/app.AppImage" a "b c" -x
@@ -108,17 +108,17 @@ check "container: /run/systemd/system that is not a directory" 7 "$h" ./app.AppI
 rm "$t/root/run/systemd/system"
 mv "$t/systemd.saved" "$t/root/run/systemd/system"
 
-# Booted with systemd, but /usr/bin/isotope is missing, or not an
+# Booted with systemd, but /usr/bin/sengu is missing, or not an
 # executable regular file.
-mv "$t/root/usr/bin/isotope" "$t/isotope.saved"
+mv "$t/root/usr/bin/sengu" "$t/sengu.saved"
 runtime_want ./app.AppImage unset
-check "systemd without /usr/bin/isotope: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
-mkdir "$t/root/usr/bin/isotope"
-check "systemd with a directory at /usr/bin/isotope: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
-rmdir "$t/root/usr/bin/isotope"
-cp "$t/isotope.saved" "$t/root/usr/bin/isotope"; chmod -x "$t/root/usr/bin/isotope"
-check "systemd with a non-executable /usr/bin/isotope: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
-mv "$t/isotope.saved" "$t/root/usr/bin/isotope"
+check "systemd without /usr/bin/sengu: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
+mkdir "$t/root/usr/bin/sengu"
+check "systemd with a directory at /usr/bin/sengu: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
+rmdir "$t/root/usr/bin/sengu"
+cp "$t/sengu.saved" "$t/root/usr/bin/sengu"; chmod -x "$t/root/usr/bin/sengu"
+check "systemd with a non-executable /usr/bin/sengu: runs the runtime" 7 "$h" ./app.AppImage a "b c" -x
+mv "$t/sengu.saved" "$t/root/usr/bin/sengu"
 
 if cmp -s "$t/app.saved" "$t/work/app.AppImage"; then ok "the AppImage file is left as it was"
 else bad "the AppImage file is left as it was"; fi
@@ -129,7 +129,7 @@ refusal() { # name, expected text, command...
     rc=0
     ( cd "$t/work" && "$@" ) 2>"$t/err" || rc=$?
     if [ "$rc" = 127 ] && [ ! -e "$t/out" ] && grep -q "is an AppImage" "$t/err" \
-        && grep -q -- "$text" "$t/err" && grep -q 'isotope glibc --help' "$t/err"
+        && grep -q -- "$text" "$t/err" && grep -q 'sengu glibc --help' "$t/err"
     then ok "$name"; else bad "$name (exit $rc)"; cat "$t/err"; fi
 }
 printf 'not an appimage\n' > "$t/work/plain"
@@ -150,7 +150,7 @@ else
 fi
 
 # The production build: no test hook, no PT_INTERP.
-if grep -q ISOTOPE_APPIMAGE_TEST_ROOT "$t/prod"; then bad "production build has no test hook"
+if grep -q SENGU_APPIMAGE_TEST_ROOT "$t/prod"; then bad "production build has no test hook"
 else ok "production build has no test hook"; fi
 if readelf -lW "$t/prod" | grep -q INTERP; then bad "handler has no PT_INTERP"
 else ok "handler has no PT_INTERP"; fi

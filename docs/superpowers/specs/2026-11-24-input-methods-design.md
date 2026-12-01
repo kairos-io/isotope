@@ -1,6 +1,6 @@
 # Input methods (fcitx5 extension)
 
-Issue kairos-community/isotope#136. Status: implemented on
+Issue kairos-io/sengu#136. Status: implemented on
 `feat/input-methods`.
 
 ## Intent
@@ -8,7 +8,7 @@ Issue kairos-community/isotope#136. Status: implemented on
 A user can type Chinese, Japanese and Korean (and other scripts that need an
 input method) on all four desktops: sway, i3, niri and COSMIC, in the
 image's own apps and in Flatpak apps. It is an extension,
-`isotope ext install fcitx5`, so a system without it is exactly as before:
+`sengu ext install fcitx5`, so a system without it is exactly as before:
 the image only gets hooks that do nothing while `/usr/bin/fcitx5` is
 missing.
 
@@ -29,7 +29,7 @@ missing.
 - The image's toolkits: GTK 3 only (`gtk3`, Wayland only, on sway, niri and
   COSMIC; `gtk3-x11` on i3). No GTK 4, no Qt in the image except Noctalia's
   Qt 6 on niri (Wayland). libcosmic/iced (COSMIC), foot (sway, niri) and
-  Isotope's Gio apps use text-input-v3 on Wayland. GTK 3 on Wayland uses its
+  Sengu's Gio apps use text-input-v3 on Wayland. GTK 3 on Wayland uses its
   built-in `wayland` IM module (text-input-v3) unless `GTK_IM_MODULE` says
   otherwise. GTK 3's `GTK_IM_MODULE` is a colon-separated list
   (`gtkimmodule.c`, `g_strsplit (envvar, ":", 0)`), so `fcitx:xim` takes the
@@ -83,7 +83,7 @@ the four desktops and both kinds of apps.
 ### 3. A self-contained extension
 
 Everything the extension needs that is not on every desktop image lives in
-`/usr/lib/isotope-ext/fcitx5` behind a RUNPATH: Cairo with XCB (so one
+`/usr/lib/sengu-ext/fcitx5` behind a RUNPATH: Cairo with XCB (so one
 build works on the Wayland desktops, whose Cairo has none, and on i3),
 Pango on it, librsvg (built with Rust and cargo-c, as the root Dockerfile's
 mesa-rust stage builds Rust), libxcb and the xcb utilities, libX11 (only for
@@ -96,9 +96,9 @@ job, not on a user's machine. The image's libraries are built in the
 extension's build stage at the image's versions (same ARGs and Renovate
 rules), to link against and as the test stage's stand-in.
 
-anthy's configuration file is `/usr/lib/isotope-ext/fcitx5/etc/anthy-unicode.conf`
+anthy's configuration file is `/usr/lib/sengu-ext/fcitx5/etc/anthy-unicode.conf`
 (its sysconfdir), the ISO 639-3 names are in
-`/usr/share/isotope-ext/fcitx5/iso-codes` (COSMIC's image has iso-codes at
+`/usr/share/sengu-ext/fcitx5/iso-codes` (COSMIC's image has iso-codes at
 the standard path, which an extension must not overlay), nothing goes to
 `/etc`, and the build refuses a program not named `fcitx5*` or
 `anthy-*unicode*` and anything in `/usr/lib` outside its directory (Cairo's
@@ -109,16 +109,16 @@ and Pango's tools are in the images).
 fcitx5 must start inside the session (it needs `WAYLAND_DISPLAY` or
 `DISPLAY`). The extension cannot add autostart files (`/etc/xdg/autostart`
 is not merged, and sway, i3 and niri do not read it). So every session runs
-`isotope input-method start`: `config.d/60-input-method.conf` on sway,
+`sengu input-method start`: `config.d/60-input-method.conf` on sway,
 `config.d/50-input-method.conf` on i3, a `spawn-at-startup` line on niri and
-`/etc/xdg/autostart/isotope-input-method.desktop` on COSMIC. Without
+`/etc/xdg/autostart/sengu-input-method.desktop` on COSMIC. Without
 `/usr/bin/fcitx5` it exits 0 at once and prints nothing. With it, it gives
 a user who has no fcitx5 profile one, hands the IM variables to
 `dbus-update-activation-environment --systemd` (the portals' file chooser
 is D-Bus activated), and runs `fcitx5 -d -r`.
 
 The first profile: the keyboard layout (`XKB_DEFAULT_LAYOUT` and
-`_VARIANT`, else `/etc/isotope/keyboard`, else `us`; fcitx5 on
+`_VARIANT`, else `/etc/sengu/keyboard`, else `us`; fcitx5 on
 input-method-v2 sends keys with its own keymap, so this must be the
 session's), then Pinyin, Anthy or Hangul for a `zh`, `ja` or `ko` locale,
 and all three otherwise: someone who installs the extension wants at least
@@ -126,7 +126,7 @@ one, and the tray icon switches between them.
 
 ### 5. The variables: only when merged
 
-`/etc/profile.d/isotope-input-method.sh` sets nothing unless
+`/etc/profile.d/sengu-input-method.sh` sets nothing unless
 `/usr/bin/fcitx5` is executable. With it:
 
 | | sway, niri, COSMIC (Wayland) | i3 (X11) |
@@ -139,31 +139,31 @@ one, and the tray icon switches between them.
 
 A value already set (from `~/.profile`) wins, so a user can choose another
 framework. The file is sourced by login shells, and by sway's and i3's
-`start-desktop` and `isotope-niri-session` themselves (ly sources
+`start-desktop` and `sengu-niri-session` themselves (ly sources
 `/etc/profile` only for sh and bash users; niri-session's `$SHELL -l` skips
-it for zsh). The variant is read from `SESSION=` in `/etc/isotope/session`.
+it for zsh). The variant is read from `SESSION=` in `/etc/sengu/session`.
 
 No GTK IM module ships: the Wayland desktops do not need one, and on i3 XIM
 serves the image's GTK 3 (the file chooser of the portals). A GTK module
 would need a GTK build in the extension and `GTK_IM_MODULE_FILE`, which
 would also reach Flatpak apps and hide their runtime's modules.
 
-### 6. Choosing the input methods: `isotope input-method`
+### 6. Choosing the input methods: `sengu input-method`
 
-`isotope input-method` (`status`, `set NAME...`) is the setting, since no
+`sengu input-method` (`status`, `set NAME...`) is the setting, since no
 configuration tool ships. While fcitx5 runs, `set` calls
 `SetInputMethodGroupInfo` on the current group (fcitx5 saves the profile;
 writing the file under a running fcitx5 would be overwritten when it
 exits), checking names against `AvailableInputMethods`; otherwise it writes
 `$XDG_CONFIG_HOME/fcitx5/profile` by a rename, checking names against
 `/usr/share/fcitx5/inputmethod/*.conf`. The keyboard entry stays first.
-Without the extension both say how to install it. An Isotope System page is
+Without the extension both say how to install it. A Sengu System page is
 not part of this change: the extension's catalog entry, "Input methods",
 is the Install line (Extensions page, and the Apps page's search).
 
 ### 7. Not on the agent or the server
 
-The agent cannot install extensions (no `isotope-ext`), so Dockerfile.agent
+The agent cannot install extensions (no `sengu-ext`), so Dockerfile.agent
 removes the i3 line and the profile.d file and checks that no session line
 or variable is left. The server has no session; `server-config` takes
 neither.
@@ -185,7 +185,7 @@ cloud Pinyin; GTK or Qt IM modules in the image.
   bus: it owns `org.fcitx.Fcitx5`, lists keyboard-us, pinyin, shuangpin,
   anthy and hangul, and has the classicui, wayland, waylandim, xcb, xim,
   dbusfrontend and notificationitem addons.
-- `cmd/isotope/inputmethod_test.go`: `start` without fcitx5 does nothing;
+- `cmd/sengu/inputmethod_test.go`: `start` without fcitx5 does nothing;
   the first profile per locale and layout; an existing profile is kept;
   only set variables go to D-Bus; `set` offline, its refusals, and over a
   fake controller on a private `dbus-daemon`; `status`; a profile in the
@@ -201,8 +201,8 @@ cloud Pinyin; GTK or Qt IM modules in the image.
 
 ## Manual checks (a booted desktop with the extension)
 
-1. On each of sway, i3, niri and COSMIC, after `isotope ext install fcitx5`
-   and a new login: the fcitx5 icon is in the tray; `isotope input-method`
+1. On each of sway, i3, niri and COSMIC, after `sengu ext install fcitx5`
+   and a new login: the fcitx5 icon is in the tray; `sengu input-method`
    says running and lists the keyboard and the three engines.
 2. Ctrl+Space in foot (sway, niri), cosmic-term (COSMIC) and st (i3),
    then Pinyin `nihao` gives 你好 with the candidate window at the cursor.
@@ -210,7 +210,7 @@ cloud Pinyin; GTK or Qt IM modules in the image.
 4. A Flatpak GTK app (gedit or Firefox) and a Flatpak Qt app, on a Wayland
    desktop and on i3; the portal file chooser on i3 (XIM).
 5. An X11 app under Xwayland on sway (XIM through `XMODIFIERS`).
-6. `isotope input-method set hangul` while running: the tray menu changes
+6. `sengu input-method set hangul` while running: the tray menu changes
    at once and the choice survives a new login.
-7. `isotope ext remove fcitx5` and a new login: no fcitx5, and `env` has
+7. `sengu ext remove fcitx5` and a new login: no fcitx5, and `env` has
    none of the IM variables.

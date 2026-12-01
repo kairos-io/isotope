@@ -89,7 +89,7 @@ var CuratedKeyboards = []Keyboard{
 }
 
 // LoadKeyboards reads xkeyboard-config's base.lst (XKBRulesList) and falls
-// back to the curated list when it is missing or holds no layouts. Isotope
+// back to the curated list when it is missing or holds no layouts. Sengu
 // Welcome's live page uses it too.
 func LoadKeyboards(path string) []Keyboard {
 	f, err := os.Open(path)

@@ -1,0 +1,294 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: sengu sengu-tray\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: cmd/sengu/agents.go
+#, go-format
+msgid "Log in to %[1]s as %[2]s."
+msgstr ""
+
+#: cmd/sengu/agents.go
+#, go-format
+msgid "Log in to %s."
+msgstr ""
+
+#: cmd/sengu/agents.go
+msgid "The server asks for a second step to log in."
+msgstr ""
+
+#: cmd/sengu/agents.go
+#, go-format
+msgid "The server asks for a second step to log in. It asks for: %s"
+msgstr ""
+
+#: cmd/sengu/agents.go
+#, go-format
+msgid "Could not log in: %s"
+msgstr ""
+
+#: cmd/sengu/agents.go
+#, go-format
+msgid "The login failed: %s"
+msgstr ""
+
+#: cmd/sengu/agents.go
+msgid "The server did not answer in time."
+msgstr ""
+
+#: cmd/sengu/apps_tray.go
+#: cmd/sengu/firmware_tray.go
+msgid "Open Sengu System"
+msgstr ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "%[1]s and %[2]s"
+msgstr ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "%[1]s, %[2]s and %[3]d more"
+msgid_plural "%[1]s, %[2]s and %[3]d more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "An app update needs your OK"
+msgid_plural "%d app updates need your OK"
+msgstr[0] ""
+msgstr[1] ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "%s asks for more permissions. Sengu System's Apps page shows what it asks for."
+msgid_plural "%s ask for more permissions. Sengu System's Apps page shows what they ask for."
+msgstr[0] ""
+msgstr[1] ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "%d app update"
+msgid_plural "%d app updates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: cmd/sengu/apps_tray.go
+#, go-format
+msgid "%s can be updated. Sengu System's Apps page installs it."
+msgid_plural "%s can be updated. Sengu System's Apps page installs them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: cmd/sengu/client.go
+msgid "Only members of the admin group can change this system."
+msgstr ""
+
+#: cmd/sengu/client.go
+msgid "The last update waits for a restart; restart first."
+msgstr ""
+
+#: cmd/sengu/client.go
+msgid "Another update is running."
+msgstr ""
+
+#: cmd/sengu/client.go
+msgid "The last update did not finish; restart before choosing a system."
+msgstr ""
+
+#: cmd/sengu/client.go
+msgid "An update is installed and waits for a reboot; restart into it first. The system you run now is then the previous one."
+msgstr ""
+
+#: cmd/sengu/client.go
+msgid "The system is already restarting."
+msgstr ""
+
+#: cmd/sengu/firmware_tray.go
+#, go-format
+msgid "%[1]s can be updated to version %[2]s. Sengu System's Updates page installs it."
+msgstr ""
+
+#: cmd/sengu/firmware_tray.go
+#, go-format
+msgid "A device can be updated to version %s. Sengu System's Updates page installs it."
+msgstr ""
+
+#: cmd/sengu/firmware_tray.go
+msgid "Firmware update available"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Unmanaged image"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Checking for updates…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Sengu %s (pinned)"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Sengu %s is up to date"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#: cmd/sengu/trayapp.go
+#, go-format
+msgid "Sengu %s is available"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Checking the image…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Installing the update…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Changing system extensions…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Backing up this machine…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Restoring a backup…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Update failed; restart before trying again"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Update interrupted; restart before trying again"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Sengu %s is installed: restart to finish"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Update installed; restart to use it"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Error: %s"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Install %s"
+msgstr ""
+
+#: cmd/sengu/menu.go
+#, go-format
+msgid "Install latest (%s)"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Other releases"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Switch desktop"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Switch to the hardware image"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Switch to the virtual machine image"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Install an image…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Cancel the update"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Restart now"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Extensions…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Recovery key…"
+msgstr ""
+
+#: cmd/sengu/menu.go
+msgid "Restart into the previous system"
+msgstr ""
+
+#: cmd/sengu/tray.go
+msgid "Sengu updates"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "Update service not available"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+#, go-format
+msgid "Sengu %s was installed in the background. It starts at the next restart."
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+#, go-format
+msgid "Sengu %s was installed in the background. It starts at the next restart. Run `sengu reboot` to restart now."
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "Restart to finish the update"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "Restart"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "could not open Sengu System: %w"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "the update service is not available"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "Sengu update"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "unknown"
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+#, go-format
+msgid "You are on %s. Install it from the update icon's menu in the panel."
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+#, go-format
+msgid "You are on %s. Run `sengu upgrade` in a terminal to install it."
+msgstr ""
+
+#: cmd/sengu/trayapp.go
+msgid "no terminal to open: %s sets no TERMINAL_EXEC, and neither foot nor xterm is installed"
+msgstr ""

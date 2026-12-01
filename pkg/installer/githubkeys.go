@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kairos-io/isotope/pkg/i18n"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // GithubKeysURL is where a GitHub user's public SSH keys are, the file

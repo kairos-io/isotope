@@ -9,7 +9,7 @@
 # - CARGO_TARGET_DIR, as cargo sees it, ends in 12 hex when there are patches
 #   and is untouched when there are none;
 # - a directory argument is copied instead of downloaded;
-# - applets/Cargo.lock (Isotope's own applets) names only libcosmic revs that
+# - applets/Cargo.lock (Sengu's own applets) names only libcosmic revs that
 #   patches/cosmic/README.md lists, the revs the libcosmic patches are kept for.
 #
 #   test/cosmic-build/test-cosmic-build-patches.sh
@@ -54,14 +54,14 @@ cat > "$work/patches/fake-repo/0001-hello.patch" <<'P'
 +++ b/hello.txt
 @@ -1 +1 @@
 -hello
-+hello isotope
++hello sengu
 P
 cat > "$work/patches/libcosmic/0001-lib.patch" <<'P'
 --- a/lib.txt
 +++ b/lib.txt
 @@ -1 +1 @@
 -lib
-+lib isotope
++lib sengu
 P
 
 run() {
@@ -77,9 +77,9 @@ cp hello.txt "$work/hello.seen"
 STUB
 
 run fake-repo >"$work/log1" 2>&1 || { cat "$work/log1"; bad "build with patches failed"; }
-[ "$(cat "$work/hello.seen" 2>/dev/null)" = "hello isotope" ] && ok "repo patch applied" || bad "repo patch not applied"
-[ "$(cat "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt")" = "lib isotope" ] && ok "libcosmic patch applied" || bad "libcosmic patch not applied"
-ls "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.isotope-patched-* >/dev/null 2>&1 && ok "stamp written" || bad "no stamp"
+[ "$(cat "$work/hello.seen" 2>/dev/null)" = "hello sengu" ] && ok "repo patch applied" || bad "repo patch not applied"
+[ "$(cat "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt")" = "lib sengu" ] && ok "libcosmic patch applied" || bad "libcosmic patch not applied"
+ls "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.sengu-patched-* >/dev/null 2>&1 && ok "stamp written" || bad "no stamp"
 
 run fake-repo >"$work/log2" 2>&1 || { cat "$work/log2"; bad "second build failed"; }
 [ "$(grep -c 'patching libcosmic' "$work/log1" "$work/log2" | tr '\n' ' ')" = "$work/log1:1 $work/log2:0 " ] \
@@ -89,7 +89,7 @@ grep -Eq "^build $work/target/[0-9a-f]{12}\$" "$work/cargo.log" && ok "CARGO_TAR
 
 # A broken patch fails the build.
 printf 'lib\n' > "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt"
-rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.isotope-patched-*
+rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.sengu-patched-*
 cat > "$work/patches/libcosmic/0002-broken.patch" <<'P'
 --- a/nothere.txt
 +++ b/nothere.txt
@@ -110,20 +110,20 @@ done
 
 # Directory mode (the checkout the failed build half-patched is reset first).
 printf 'lib\n' > "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt"
-rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.isotope-patched-*
+rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.sengu-patched-*
 mkdir -p "$work/applets" "$work/patches/applets"
 printf 'hello\n' > "$work/applets/hello.txt"
 cp "$work/fixture/fake-repo/Cargo.lock" "$work/applets/"
 cp "$work/patches/fake-repo/0001-hello.patch" "$work/patches/applets/"
 run "$work/applets" >"$work/log5" 2>&1 || { cat "$work/log5"; bad "directory mode failed"; }
-[ "$(cat "$work/hello.seen")" = "hello isotope" ] && ok "directory copied and patched" || bad "directory mode did not patch"
+[ "$(cat "$work/hello.seen")" = "hello sengu" ] && ok "directory copied and patched" || bad "directory mode did not patch"
 
 # A lock that names no libcosmic: passes, nothing patched.
 mkdir -p "$work/nolib"
 printf 'hello\n' > "$work/nolib/hello.txt"
 printf '[[package]]\nname = "x"\n' > "$work/nolib/Cargo.lock"
 printf 'lib\n' > "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt"
-rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.isotope-patched-*
+rm -f "$work/cargo/git/checkouts/libcosmic-x/abc1234"/.sengu-patched-*
 run "$work/nolib" >"$work/log6" 2>&1 || { cat "$work/log6"; bad "lock without libcosmic failed"; }
 [ "$(cat "$work/cargo/git/checkouts/libcosmic-x/abc1234/lib.txt")" = "lib" ] && ok "lock without libcosmic: nothing patched" || bad "libcosmic patched without being named"
 
@@ -149,7 +149,7 @@ if run "$work/build/self" >"$work/log8" 2>&1; then bad "self-copy not refused"; 
 COSMIC_INSTALL_CMD='echo "$CARGO_TARGET_DIR" > "$COSMIC_OUT/inst"' run fake-repo >"$work/log9" 2>&1 || { cat "$work/log9"; bad "install cmd build failed"; }
 grep -Eq "^$work/target/[0-9a-f]{12}\$" "$work/out/inst" && ok "install command ran with hashed target dir" || bad "install command not run"
 
-# Isotope's applets must stay on a libcosmic rev the patches are kept for:
+# Sengu's applets must stay on a libcosmic rev the patches are kept for:
 # patches/cosmic/README.md's table lists them (12 hex, in backticks). The revs
 # are read with cosmic-build.sh's own sed, so this sees what the build patches.
 repo=$(cd "$here/../.." && pwd)

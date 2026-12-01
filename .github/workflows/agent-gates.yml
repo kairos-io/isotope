@@ -6,14 +6,14 @@ on:
     # Dockerfile and Makefile are shared with the desktops, so the scope job
     # below then decides whether the change reaches the agent at all.
     paths:
-      - "cmd/isotope-agent/**"
+      - "cmd/sengu-agent/**"
       - "internal/agent/**"
       - "go.mod"
       - "go.sum"
       - "rootfs/agent/**"
       - "Dockerfile.agent"
       - "test/agent/**"
-      - "cmd/isotope-install-ui/**"
+      - "cmd/sengu-install-ui/**"
       - "pkg/installer/**"
       - "test/boot-ux/**"
       - "rootfs/common/etc/kairos/branding/**"
@@ -102,15 +102,15 @@ jobs:
             decide true "Running every gate: the agent inputs changed ($base_key -> $head_key)."
           fi
 
-  # The agent's unit tests (cmd/isotope-agent, internal/agent), the harness shell parse, and the hermetic browser
+  # The agent's unit tests (cmd/sengu-agent, internal/agent), the harness shell parse, and the hermetic browser
   # unit tests run in ci.yml on every pull request; this workflow only builds
   # the appliance and runs the VM gates on it.
   build-agent-iso:
     name: Build agent image and ISO
     needs: scope
     if: needs.scope.outputs.run == 'true'
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -190,12 +190,12 @@ jobs:
           # enabled in it.
           test/agent/browser_units_test.sh agent-desktop:dev
 
-      # The appliance has no Isotope Welcome and nothing that starts it.
-      - name: No Isotope Welcome in the image
+      # The appliance has no Sengu Welcome and nothing that starts it.
+      - name: No Sengu Welcome in the image
         shell: bash
         run: test/welcome/check-welcome-image.sh agent-desktop:dev agent
 
-      - name: No Isotope System in the image
+      - name: No Sengu System in the image
         shell: bash
         run: test/system/check-system-image.sh agent-desktop:dev agent
 
@@ -222,10 +222,10 @@ jobs:
           fi
 
           mkdir -p dist
-          cp "${isos[0]}" dist/isotope-agent-amd64.iso
+          cp "${isos[0]}" dist/sengu-agent-amd64.iso
           docker save "$AGENT_IMAGE" | zstd -T0 -3 -o dist/agent-image.tar.zst
           cd dist
-          sha256sum isotope-agent-amd64.iso > isotope-agent-amd64.iso.sha256
+          sha256sum sengu-agent-amd64.iso > sengu-agent-amd64.iso.sha256
           sha256sum agent-image.tar.zst > agent-image.tar.zst.sha256
 
           # The export is on disk now; drop the build cache so the upload has
@@ -249,8 +249,8 @@ jobs:
         with:
           name: agent-iso
           path: |
-            dist/isotope-agent-amd64.iso
-            dist/isotope-agent-amd64.iso.sha256
+            dist/sengu-agent-amd64.iso
+            dist/sengu-agent-amd64.iso.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

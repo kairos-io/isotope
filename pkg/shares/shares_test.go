@@ -114,7 +114,7 @@ func TestCheckNameAndCredential(t *testing.T) {
 }
 
 func TestSavedFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "isotope", "shares.json")
+	path := filepath.Join(t.TempDir(), "sengu", "shares.json")
 	list, err := Load(path)
 	if err != nil || len(list) != 0 {
 		t.Fatalf("a missing file is an empty list: %v %v", list, err)
@@ -159,12 +159,12 @@ func TestSavedFile(t *testing.T) {
 
 func TestPathFollowsXDG(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "/x/conf")
-	if p, _ := Path(); p != "/x/conf/isotope/shares.json" {
+	if p, _ := Path(); p != "/x/conf/sengu/shares.json" {
 		t.Errorf("Path = %q", p)
 	}
 	t.Setenv("XDG_CONFIG_HOME", "relative")
 	t.Setenv("HOME", "/home/anna")
-	if p, _ := Path(); p != "/home/anna/.config/isotope/shares.json" {
+	if p, _ := Path(); p != "/home/anna/.config/sengu/shares.json" {
 		t.Errorf("Path = %q", p)
 	}
 }
@@ -282,9 +282,9 @@ func TestAutoMount(t *testing.T) {
 		t.Errorf("slept %v", slept)
 	}
 	wantNotes := []string{
-		"Could not mount nopw: Its password is not in your keyring. Open Isotope System's Disks page to mount it.",
-		"Could not mount wrong: The server refused the user name or password. Open Isotope System's Disks page to mount it.",
-		"Could not mount never: Host is down. Open Isotope System's Disks page to mount it.",
+		"Could not mount nopw: Its password is not in your keyring. Open Sengu System's Disks page to mount it.",
+		"Could not mount wrong: The server refused the user name or password. Open Sengu System's Disks page to mount it.",
+		"Could not mount never: Host is down. Open Sengu System's Disks page to mount it.",
 	}
 	if strings.Join(notes, "\n") != strings.Join(wantNotes, "\n") {
 		t.Errorf("notifications\n%s\nwant\n%s", strings.Join(notes, "\n"), strings.Join(wantNotes, "\n"))

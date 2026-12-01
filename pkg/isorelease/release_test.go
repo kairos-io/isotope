@@ -2,7 +2,7 @@ package isorelease
 
 import "testing"
 
-// The tags release.yml pushes; Isotope System computes the same ones.
+// The tags release.yml pushes; Sengu System computes the same ones.
 func TestLineTag(t *testing.T) {
 	for _, c := range []struct{ flavor, line, want string }{
 		{"sway", GPUFull, "sway-v1.0.0"},

@@ -1,6 +1,6 @@
 # Smart cards and security keys
 
-Part of kairos-community/isotope#136.
+Part of kairos-io/sengu#136.
 
 ## Intent
 
@@ -20,23 +20,23 @@ Maintainer decisions are marked (M); the rest were made while building it.
    It carries:
    - **pcsc-lite 2.5.4**: `pcscd` (in `/usr/bin`, like the modemmanager
      extension's daemon), `pcscd.socket` enabled from `/usr` by its
-     `sockets.target.wants` link, so `isotope ext` starts the socket after the
+     `sockets.target.wants` link, so `sengu ext` starts the socket after the
      merge and the boot's sysext merge enables it at every boot; the service
      starts on the first client and exits when idle (upstream's
      `--auto-exit`). Its `Requires=pcscd.socket` stops the service when
-     `isotope ext` stops the socket before an unmerge.
+     `sengu ext` stops the socket before an unmerge.
    - **CCID 1.8.4**, the USB reader driver, with libusb 1.0.30 linked in
      statically (the image has a shared libusb only where CUPS or fwupd are,
-     and a copy in `/usr/lib` is what `isotope ext` refuses).
+     and a copy in `/usr/lib` is what `sengu ext` refuses).
    - **OpenSC 0.27.1**: its tools and the PKCS#11 module, linked as
      `/usr/lib/pkcs11/opensc-pkcs11.so` and registered with p11-kit
      (`/usr/share/p11-kit/modules/opensc.module`, absolute path); the desktops
      have p11-kit (gnome-keyring's), the server ignores the file (M). Its own
-     libraries are in `/usr/lib/isotope-ext/smartcards` behind a RUNPATH, as
+     libraries are in `/usr/lib/sengu-ext/smartcards` behind a RUNPATH, as
      the README asks. No `/etc/opensc.conf` (a sysext cannot ship `/etc`);
      OpenSC runs on its defaults without one, and an administrator may write
      one. No `pkcs11-register`: it writes host paths into browsers' NSS
-     databases, and Isotope's browsers are Flatpaks.
+     databases, and Sengu's browsers are Flatpaks.
    - **GnuPG's `scdaemon` and `gpg-card`** at the image's GnuPG version, 2.4.9.
 2. **`libpcsclite.so.1` in `/usr/lib`, public.** OpenSC, scdaemon and other
    PC/SC programs `dlopen` it by name, and `libpcsclite.so.1` itself opens
@@ -44,7 +44,7 @@ Maintainer decisions are marked (M); the rest were made while building it.
    program's paths, not the library's RUNPATH. A private directory would
    break that. The image has no libpcsclite (OpenConnect is built
    `--without-libpcsclite`), and `check-smartcards.sh IMAGE` fails if it ever
-   gets one, so the clash `isotope ext` would refuse is caught in CI.
+   gets one, so the clash `sengu ext` would refuse is caught in CI.
 3. **How gpg-agent finds scdaemon (M).** gpg-agent runs
    `GNUPG_LIBEXECDIR/scdaemon` unless `scdaemon-program` says otherwise. The
    image builds GnuPG with `--libexecdir=/usr/lib/gnupg`, which Kairos merges
@@ -82,16 +82,16 @@ Maintainer decisions are marked (M); the rest were made while building it.
    CCID udev rule are shipped.
 8. **polkit decides who uses a reader (M).** pcscd asks polkit
    `org.debian.pcsc-lite.access_pcsc` and `access_card`. The extension's
-   `50-isotope-pcscd.rules` answers YES for root and for a local, active
+   `50-sengu-pcscd.rules` answers YES for root and for a local, active
    session (any user, not only `admin`: a smart card is the user's own), NO
    for everyone else (SSH logins, inactive sessions, system users), instead
    of relying on the action's defaults. A Flatpak app of that session with
    the `pcsc` socket is allowed too: polkit cannot tell it from the session.
-9. **`isotope ext` reloads polkit.** polkitd watches its directories, but the
+9. **`sengu ext` reloads polkit.** polkitd watches its directories, but the
    merge mounts a new `/usr` over the one it watches, so a merged action
    would be unknown and every client refused until a reboot. After merging
    or unmerging an extension with files under `usr/share/polkit-1/actions`
-   or `rules.d`, `isotope ext` runs `systemctl try-reload-or-restart
+   or `rules.d`, `sengu ext` runs `systemctl try-reload-or-restart
    polkit.service` (polkit 126 is `Type=notify-reload`: SIGHUP reloads the
    actions and rules and keeps the registered agents; nothing happens when
    polkitd is not running). The `.activation` record keeps it for the unmerge.
@@ -106,7 +106,7 @@ Maintainer decisions are marked (M); the rest were made while building it.
     session's user already gets the hidraw device of a security key.
     `check-smartcards.sh IMAGE` checks those rules on every image, so a base
     that drops them goes red.
-11. **No Isotope System page (M).** The catalog entry's title and
+11. **No Sengu System page (M).** The catalog entry's title and
     description are the one line on the Extensions page.
 12. **Versions.** pcsc-lite, CCID and OpenSC are pinned with a SHA256 and a
     Renovate comment (OpenConnect's style); the extension's version
@@ -138,7 +138,7 @@ TPM daemon (`tpm2daemon`), the agent image (it takes no extensions).
   `scdaemon --server` (version, and SERIALNO through PC/SC with no PC/SC
   error).
 - `test/polkit/check-polkit-rules.sh`: the rule's cases.
-- `cmd/isotope/ext_test.go`: `TestExtPolkitFilesReloadPolkit` (polkit files
+- `cmd/sengu/ext_test.go`: `TestExtPolkitFilesReloadPolkit` (polkit files
   reload polkitd after the merge and the unmerge, the socket is the unit
   started), and the real backend's commands.
 - `test/smartcards/check-smartcards.sh --repo` (CI) and `IMAGE`
@@ -146,7 +146,7 @@ TPM daemon (`tpm2daemon`), the agent image (it takes no extensions).
 
 ## Manual checks (need a booted desktop and hardware)
 
-1. `isotope ext install smartcards`; `systemctl status pcscd.socket` is active;
+1. `sengu ext install smartcards`; `systemctl status pcscd.socket` is active;
    the job's result says "Started: pcscd.socket".
 2. With a reader or YubiKey: `opensc-tool --list-readers` lists it as the
    desktop user; over SSH as the same user it is refused (polkit), as root
@@ -159,7 +159,7 @@ TPM daemon (`tpm2daemon`), the agent image (it takes no extensions).
 5. A FIDO2 key without the extension: `ls -l /dev/hidraw*` shows an ACL for
    the user (`getfacl`), `ssh-keygen -t ed25519-sk` works, WebAuthn works in
    Flathub's Firefox.
-6. `isotope ext disable smartcards`: pcscd.socket and pcscd.service stop,
+6. `sengu ext disable smartcards`: pcscd.socket and pcscd.service stop,
    polkit forgets the actions (`pkaction | grep pcsc` is empty).
 7. A Flatpak app with `--socket=pcsc` (e.g. a browser with its own OpenSC)
    sees the reader.

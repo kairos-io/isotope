@@ -1,4 +1,4 @@
-# Developing Isotope
+# Developing Sengu
 
 Four desktop variants plus an opt-in agent overlay built on top of the
 minimal [Hadron](https://github.com/kairos-io/hadron) base image. COSMIC is the
@@ -49,27 +49,27 @@ kairos-init from the Kairos monorepo (`ghcr.io/kairos-io/kairos/kairos-init:mast
   the agent services on top of the XLibre desktop.
 - **Server edition** (`DESKTOP=server`): no desktop at all. The kernel,
   network card firmware and CPU microcode, NetworkManager, nmcli and nmtui, the
-  OpenSSH server, a console login, the Isotope installer with disk encryption,
-  `isotope` (updates, extensions, backups), and Docker (no Distrobox). It is built from its own Dockerfile
+  OpenSSH server, a console login, the Sengu installer with disk encryption,
+  `sengu` (updates, extensions, backups), and Docker (no Distrobox). It is built from its own Dockerfile
   stage (`server-default`), so no graphics, audio or Flatpak stage is built.
   The table in AGENTS.md lists what it has and lacks.
 - **Login:** on Sway, i3 and niri, `ly` runs on `tty1`. It launches Sway directly for
   the Wayland session and owns the XLibre server lifecycle for the i3 X session.
   On COSMIC, greetd runs the graphical cosmic-greeter on `tty1`.
-- **First login:** on every desktop, Isotope Welcome (`isotope-welcome`)
+- **First login:** on every desktop, Sengu Welcome (`sengu-welcome`)
   opens once: language, network, appearance (on COSMIC also the panel
   layout), accessibility, apps and the keyboard shortcuts. "Welcome" in the
-  Isotope menu (Super+Escape) or `isotope welcome` opens it again.
+  Sengu menu (Super+Escape) or `sengu welcome` opens it again.
 - **Networking:** NetworkManager + wpa_supplicant (wifi).
 - **Audio:** PipeWire + WirePlumber.
 - **Bluetooth:** BlueZ. On Sway and i3, Super+Shift+B opens a menu to turn
   the adapter on or off and to pair, connect, disconnect or forget a device;
   niri and COSMIC use the Bluetooth panel of their shell.
-- **Isotope menu:** Super+Escape on every variant opens one menu for apps,
+- **Sengu menu:** Super+Escape on every variant opens one menu for apps,
   Wi-Fi, Bluetooth, audio, screenshots, updates, the shortcut sheet and the
   power actions.
 - **Night light:** on Sway, i3 and niri, Super+Alt+N (or "Night light" in
-  the Isotope menu) turns on a warmer screen from 20:00 to 07:00, and the
+  the Sengu menu) turns on a warmer screen from 20:00 to 07:00, and the
   setting is kept across logins. COSMIC has no night light yet.
 - **Hardware keys:** volume, mute, screen brightness and play/pause/next/previous
   work on every variant and show the new level on screen.
@@ -125,32 +125,32 @@ kept under `build/sway-desktop/` and `build/i3-desktop/`.
 
 - **Shortcuts:** `Super+F1` opens a cheat sheet. `Super+D` launches apps,
   `Super+Enter` opens a terminal, `Super+Shift+E` opens the power menu (log
-  out, suspend, reboot, power off). The Shortcuts page of Isotope Welcome
+  out, suspend, reboot, power off). The Shortcuts page of Sengu Welcome
   shows them on the first login. In Sway, i3 and niri, `Super+Alt+L` locks the screen
   and `Print` takes a screenshot. Sway and i3 also lock the screen when idle
   and before suspend.
-- **Apps:** Isotope includes no browser. At your first login, the Apps page
-  of Isotope Welcome offers a browser (Firefox, Chromium, Brave or LibreWolf)
+- **Apps:** Sengu includes no browser. At your first login, the Apps page
+  of Sengu Welcome offers a browser (Firefox, Chromium, Brave or LibreWolf)
   and some essential apps, and installs them from Flathub for your user. Skip
-  it if you like; "Install apps" in the Isotope menu or `isotope welcome apps`
+  it if you like; "Install apps" in the Sengu menu or `sengu welcome apps`
   opens it again. Anything else:
   `flatpak install flathub <app>`; `distrobox` for a mutable Linux to tinker
   in.
 - **Updates:** a tray icon shows the installed release and tells you when a
-  new Isotope release is out; its menu checks, installs, reboots and
+  new Sengu release is out; its menu checks, installs, reboots and
   pins. Everything the icon does is also in the terminal:
 
   ```sh
-  isotope                        # installed vs latest release (same as `status`)
-  isotope upgrade                # install the latest; asks, then offers a reboot
-  isotope upgrade --version v0.1.2   # a specific release (also rolls back)
-  isotope switch <flavor>        # move to another flavor's image line
-  isotope switch --gpu vm        # move to the VM image (--gpu full: back)
-  isotope reboot                 # reboot into the installed upgrade
-  isotope rollback               # boot the previous system once (no download)
+  sengu                        # installed vs latest release (same as `status`)
+  sengu upgrade                # install the latest; asks, then offers a reboot
+  sengu upgrade --version v0.1.2   # a specific release (also rolls back)
+  sengu switch <flavor>        # move to another flavor's image line
+  sengu switch --gpu vm        # move to the VM image (--gpu full: back)
+  sengu reboot                 # reboot into the installed upgrade
+  sengu rollback               # boot the previous system once (no download)
   ```
 
-  Installing and rebooting go through a root service, `isotope-updated`, and
+  Installing and rebooting go through a root service, `sengu-updated`, and
   polkit allows them for members of the `admin` group only; other users get a
   refusal, not a password prompt. The terminal and the tray use the same
   service, so a job started in one shows in the other.
@@ -160,30 +160,30 @@ kept under `build/sway-desktop/` and `build/i3-desktop/`.
   is kept as the fallback boot entry.
 
   Advanced mode is on by default: it lets you install any OCI image, not only
-  an Isotope release (`isotope upgrade --image REF`, or "Install
+  a Sengu release (`sengu upgrade --image REF`, or "Install
   an image..." in the tray menu). To allow releases only, put `advanced=false`
-  in `/etc/isotope/update.conf`. An image you install on purpose is
-  pinned (`/var/lib/isotope-update/pin`): the tray shows it as pinned and stops
+  in `/etc/sengu/update.conf`. An image you install on purpose is
+  pinned (`/var/lib/sengu-update/pin`): the tray shows it as pinned and stops
   offering "updates" over it until you pick the latest release again.
   Upgrade images are signed with cosign (keyless) and carry the labels
-  `io.kairos.isotope.{flavor,version,hadron-version,gpu,firmware}`, which the
-  updater uses to recognise an Isotope image. The agent flavor has no
+  `io.kairos.sengu.{flavor,version,hadron-version,gpu,firmware}`, which the
+  updater uses to recognise a Sengu image. The agent flavor has no
   tray and no service; its CLI keeps the direct `sudo` path.
-- **Backups:** `isotope backup` and `isotope restore`, through sudo for the
+- **Backups:** `sengu backup` and `sengu restore`, through sudo for the
   `admin` group, with restic (built in the Dockerfile's `restic` stage). A
   backup is everything that survives a reboot: the persistent partition
   (`/usr/local`, where `/home` is `.state/home.bind` and every other
   persistent path a `.state/<path>.bind`) and `/oem`, without caches, logs and,
   unless `--with-containers`, Docker's and Podman's storage.
-  `/usr/local/isotope-backup/` holds the target, the schedule and the result
+  `/usr/local/sengu-backup/` holds the target, the schedule and the result
   (`config`), the repository password (`password`, 0600) and the credentials
   of a remote target (`env`); not `/var/lib`, which Kairos rebuilds at every
-  boot. `isotope backup --export FILE` writes one file: a tar of a restic
-  repository made for it. `isotope-backup.timer` runs
-  `isotope backup --scheduled` every day; it does nothing until
-  `isotope backup schedule daily|weekly`, and skips a directory target that
+  boot. `sengu backup --export FILE` writes one file: a tar of a restic
+  repository made for it. `sengu-backup.timer` runs
+  `sengu backup --scheduled` every day; it does nothing until
+  `sengu backup schedule daily|weekly`, and skips a directory target that
   holds no repository (an unplugged disk). The agent image has none of it.
-  See `docs/superpowers/specs/2026-11-16-isotope-cli-backup-design.md`.
+  See `docs/superpowers/specs/2026-11-16-sengu-cli-backup-design.md`.
 
 ## Boot splash
 
@@ -196,7 +196,7 @@ driver takes over) over the same gradient as the GRUB theme, and falls back to
 a text animation on a console without one. Add `kairos.splash=0` at the boot
 menu to turn it off for one boot. See [`splash/README.md`](../splash/README.md).
 
-The boot menu also sets the Linux console's 16 colours to the Isotope palette
+The boot menu also sets the Linux console's 16 colours to the Sengu palette
 (`vt.default_red/grn/blu` on the kernel command line, generated from
 `theme/palette.toml`), so the boot messages, the ly login and the installer
 sit on the desktop's violet ink rather than black.
@@ -229,7 +229,7 @@ builds the agent ISO in a job that first runs all five agent gates. It then veri
 asset and creates a GitHub Release:
 
 ```sh
-git tag -a v1.0.0 -m "Isotope v1.0.0"
+git tag -a v1.0.0 -m "Sengu v1.0.0"
 git push origin v1.0.0
 ```
 
@@ -237,27 +237,27 @@ Every desktop flavor is released in two lines:
 
 | Line | Build | ISO and upgrade image | For |
 | --- | --- | --- | --- |
-| full | `GPU=full FIRMWARE=true` | `isotope-<flavor>-<tag>-amd64.iso`, `:<flavor>-<tag>` | desktops and laptops: Intel and AMD GPU drivers, Wi-Fi, Bluetooth, GPU and audio firmware, CPU microcode. Also runs in a VM (llvmpipe, virgl) |
-| vm | `GPU=vm` | `isotope-<flavor>-vm-<tag>-amd64.iso`, `:<flavor>-vm-<tag>` | virtual machines: about 0.4 GB smaller, no hardware GPU, Vulkan or VA-API drivers, no firmware |
+| full | `GPU=full FIRMWARE=true` | `sengu-<flavor>-<tag>-amd64.iso`, `:<flavor>-<tag>` | desktops and laptops: Intel and AMD GPU drivers, Wi-Fi, Bluetooth, GPU and audio firmware, CPU microcode. Also runs in a VM (llvmpipe, virgl) |
+| vm | `GPU=vm` | `sengu-<flavor>-vm-<tag>-amd64.iso`, `:<flavor>-vm-<tag>` | virtual machines: about 0.4 GB smaller, no hardware GPU, Vulkan or VA-API drivers, no firmware |
 
 The agent is a VM appliance and has one line, built with `GPU=vm`:
-`isotope-agent-<tag>-amd64.iso` and `:agent-<tag>`.
+`sengu-agent-<tag>-amd64.iso` and `:agent-<tag>`.
 
-The server edition has one line too: `isotope-server-<tag>-amd64.iso`
+The server edition has one line too: `sengu-server-<tag>-amd64.iso`
 and `:server-<tag>`. It is built with `GPU=full FIRMWARE=true` (the Makefile
 sets both for `DESKTOP=server`), which names the line; it has no Mesa, and its
 firmware is the network card set. A server upgrades only to server images,
-and a desktop never installs one: `isotope-update` refuses both, and `switch`
+and a desktop never installs one: `sengu-update` refuses both, and `switch`
 refuses on a server.
 
 Every release also pushes the upgrade images above to
-`ghcr.io/kairos-io/isotope` (the agent image only after all five
-gates pass). `isotope-update` installs those; it only considers tags GitHub
+`ghcr.io/kairos-io/sengu` (the agent image only after all five
+gates pass). `sengu-update` installs those; it only considers tags GitHub
 reports as the latest *published* release. An installed system stays on its
-line: `/etc/isotope/release` records `GPU=full` or `GPU=vm`, and upgrades
+line: `/etc/sengu/release` records `GPU=full` or `GPU=vm`, and upgrades
 pull the image of that line. Systems installed from v0.0.7 or earlier have no
 `GPU` key and follow the full line (their own updater already pulls
-`<flavor>-<tag>`). `isotope-update switch --gpu vm|full` or the tray menu moves a
+`<flavor>-<tag>`). `sengu-update switch --gpu vm|full` or the tray menu moves a
 system to the other line. Each pushed image is signed with cosign (keyless, by
 digest) and labelled with its flavor, line and release tag;
 `scripts/release-manifest.sh` fails the release if they disagree.
@@ -268,7 +268,7 @@ manifest:
 
 | Asset | Contents |
 | --- | --- |
-| `isotope-<flavor>[-vm]-<tag>-amd64.iso` | the bootable installer |
+| `sengu-<flavor>[-vm]-<tag>-amd64.iso` | the bootable installer |
 | `….iso.sha256` | its SHA-256, in `sha256sum --check` format |
 | `….iso.spdx.json` | SPDX JSON SBOM of the OCI image the ISO wraps, produced by `anchore/syft:v1.29.0` |
 | `….iso.build.json` | the build manifest described below |
@@ -283,7 +283,7 @@ went into the image, so a downloaded ISO can be traced back to its sources:
   "hadron_base_reference": "ghcr.io/kairos-io/hadron:v0.6.3",
   "hadron_base_digest": "sha256:…",
   "image_id": "sha256:…",
-  "iso": "isotope-agent-v1.0.0-amd64.iso",
+  "iso": "sengu-agent-v1.0.0-amd64.iso",
   "iso_sha256": "…",
   "desktop_flavor": "agent",
   "gpu": "vm",
@@ -394,33 +394,33 @@ i3 image, `ly` starts XLibre and then launches i3.
 There are two ways to create that user:
 
 - **Interactive installer (default).** Boot the live ISO with nothing else and
-  `isotope-install-ui` — a Go TUI at `/usr/bin/isotope-install-ui`, wired in via
+  `sengu-install-ui` — a Go TUI at `/usr/bin/sengu-install-ui`, wired in via
   `system/oem/90_desktop_installer.yaml` — runs on tty1. It collects **hostname,
   username, password, optional GitHub SSH keys and target disk** behind a review
   gate, assigns the desktop groups (admin, audio, video, render, input,
   bluetooth, seat), hashes the password (`openssl passwd -6`), writes the
   cloud-config, then runs `kairos-agent install` behind a branded progress
   screen (`l` toggles the raw logs, `s` opens a rescue shell if the install
-  fails). Source lives in `cmd/isotope-install-ui/`.
+  fails). Source lives in `cmd/sengu-install-ui/`.
 
-  On the desktop ISOs (sway, i3, cosmic, niri) `isotope-install-ui` first
-  starts the **graphical installer**: `cage -s -- /usr/bin/isotope-install-gui`,
+  On the desktop ISOs (sway, i3, cosmic, niri) `sengu-install-ui` first
+  starts the **graphical installer**: `cage -s -- /usr/bin/sengu-install-gui`,
   a Gio window over `pkg/installer`, so it asks the same questions with the
   same checks and runs the same install. It falls back to the text installer
   when cage exits before the window's first frame (no DRM device, no seat), when
   the image has no cage (the server, the agent) or when the kernel command line
-  has `isotope.installer=text` (the desktop ISOs' "Install Isotope (text)"
+  has `sengu.installer=text` (the desktop ISOs' "Install Sengu (text)"
   menu entry). A new keyboard layout restarts cage with it (exit status 75 and
-  `/run/isotope-install/state.json`), because Gio does not let a program
+  `/run/sengu-install/state.json`), because Gio does not let a program
   translate keys itself. "Open a terminal" on the failure page starts foot in
   cage where the image has it (sway, niri), and otherwise exits with status 76
   for the text installer's rescue shell on tty1. Source lives in
-  `cmd/isotope-install-gui/`; see
+  `cmd/sengu-install-gui/`; see
   `docs/superpowers/specs/2026-11-17-graphical-installer-design.md`.
 
   The GUI's tests need cgo and Mesa (llvmpipe, EGL's surfaceless platform).
-  `go test -tags nox11,novulkan ./...` in `cmd/isotope-install-gui/` renders every page at
-  1440x900 and 1024x768 and compares them with `cmd/isotope-install-gui/testdata/*.png`;
+  `go test -tags nox11,novulkan ./...` in `cmd/sengu-install-gui/` renders every page at
+  1440x900 and 1024x768 and compares them with `cmd/sengu-install-gui/testdata/*.png`;
   `go test -tags nox11,novulkan -update .` rewrites them after a change to a
   page, and the PR shows the new PNGs. Run it on the Mesa CI uses (Ubuntu
   24.04's), since another Mesa anti-aliases a little differently.
@@ -441,7 +441,7 @@ make agent-iso VERSION=v1.2.3
 top to produce the opt-in agent appliance. The agent ISO still uses the same
 unattended install mechanism: if the datasource already contains `users:` and
 `install:` the wizard skips the prompt path. For the agent appliance, the seed
-also needs `isotope_agent.enabled=true` so the overlay starts its agent profile
+also needs `sengu_agent.enabled=true` so the overlay starts its agent profile
 instead of the plain desktop path.
 
 Minimal unattended agent seed:
@@ -455,7 +455,7 @@ install:
 users:
   - name: agent
     passwd: "$6$..."
-isotope_agent:
+sengu_agent:
   enabled: true
   auth:
     user_token_hash: "sha256:..."
@@ -569,7 +569,7 @@ libpciaccess), which the libdrm stage builds. The Vulkan loader
 (`libvulkan.so.1`, the `vulkan-loader` stages) comes with Mesa on both lines. Without a driver for the GPU,
 a compositor finds no GL or GBM driver for the render node: the screen shows
 the hardware cursor and nothing else, or the compositor exits. Every
-session therefore runs `isotope-gpu-probe` first and falls back to software
+session therefore runs `sengu-gpu-probe` first and falls back to software
 rendering (llvmpipe) when no hardware driver works; see AGENTS.md,
 "Graphics drivers and software fallback".
 The example builds its **own** LLVM/clang/libclc + SPIRV stack on top of the
@@ -597,16 +597,16 @@ llvmpipe or virgl while the hardware drivers ride along for real metal.
 ## Layout
 
 ```
-isotope/
+sengu/
   Dockerfile          # multi-stage build of the whole desktop stack
   cloud-config.yaml   # example Kairos install config (creates the desktop user)
   cmd/                # one directory per program, built from the root Go module
-    isotope/                  # the isotope command: updates, tray, extensions, recovery key, backups (-> /usr/bin/isotope)
-    isotope-install-ui/       # Go TUI installer (-> /usr/bin/isotope-install-ui)
-    isotope-install-gui/      # graphical installer over pkg/installer (-> /usr/bin/isotope-install-gui)
-    isotope-welcome/          # first-login flow
-    isotope-system/           # system settings window
-    isotope-agent/            # the agent gateway
+    sengu/                  # the sengu command: updates, tray, extensions, recovery key, backups (-> /usr/bin/sengu)
+    sengu-install-ui/       # Go TUI installer (-> /usr/bin/sengu-install-ui)
+    sengu-install-gui/      # graphical installer over pkg/installer (-> /usr/bin/sengu-install-gui)
+    sengu-welcome/          # first-login flow
+    sengu-system/           # system settings window
+    sengu-agent/            # the agent gateway
   pkg/                # code shared between programs: guikit, installer, isorelease, recoverykey
   internal/agent/     # the agent's packages (private to this module)
   rootfs/
@@ -616,8 +616,8 @@ isotope/
     niri/ cosmic/ server/ agent/   # the other variants
   scripts/            # release manifest, Hadron pin bump
   tools/
-    isotope-xroot.c    # i3 wallpaper: a PNG scaled to fill each monitor, or a colour
-    gen-wallpaper.py  # draws the Isotope wallpapers from theme/palette.toml (at build time)
+    sengu-xroot.c    # i3 wallpaper: a PNG scaled to fill each monitor, or a colour
+    gen-wallpaper.py  # draws the Sengu wallpapers from theme/palette.toml (at build time)
     vm.sh             # variant-aware QEMU launcher
   test/
     run.sh            # default Sway build -> ISO -> QEMU -> assert

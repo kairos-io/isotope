@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/kairos-io/isotope/internal/agent/api"
+	"github.com/kairos-io/sengu/internal/agent/api"
 )
 
 // RunUpload copies a local file into the guest through the public write_file

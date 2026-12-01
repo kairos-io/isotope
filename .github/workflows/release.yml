@@ -22,15 +22,15 @@ env:
   # Pinned SBOM generator. The exact tag is part of the released evidence, so it
   # is never floated to a moving tag such as `latest`.
   SYFT_IMAGE: anchore/syft:v1.29.0
-  # Upgradable images. isotope-update on an installed system pulls
+  # Upgradable images. sengu-update on an installed system pulls
   # $IMAGE_REPO:<flavor>-<tag> (GPU=full, the standard images for real
   # machines) or $IMAGE_REPO:<flavor>-vm-<tag> (GPU=vm, for virtual machines),
-  # by the GPU line in /etc/isotope/release, and only for a
+  # by the GPU line in /etc/sengu/release, and only for a
   # published release that carries an uploaded .build.json manifest
-  # (cmd/isotope/github.go), so an image pushed here is invisible to users until
+  # (cmd/sengu/github.go), so an image pushed here is invisible to users until
   # the release job below has verified and uploaded every asset.
   IMAGE_REPO: ghcr.io/${{ github.repository }}
-  # Isotope was Hadron Desktop. A system installed before the rename runs an
+  # Sengu was Hadron Desktop. A system installed before the rename runs an
   # updater that looks for upgrades in the old repository, so every upgrade
   # image is pushed there too, with the same tag.
   # Every agent VM gate resolves its appliance image through this variable
@@ -100,8 +100,8 @@ jobs:
     concurrency:
       group: prebuild-llvm
       cancel-in-progress: false
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -181,8 +181,8 @@ jobs:
     concurrency:
       group: prebuild-cosmic-${{ matrix.part }}
       cancel-in-progress: false
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -279,8 +279,8 @@ jobs:
     # it waits for it only to share this matrix. A failed LLVM prebuild does
     # not stop the release: the variants then build LLVM themselves.
     if: ${{ !cancelled() }}
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -419,21 +419,21 @@ jobs:
         run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev" "$GPU"
 
       # The live desktop's contract on the image: login screen gates and
-      # stages, isotope-not-live on every lock and tray line, the backup
+      # stages, sengu-not-live on every lock and tray line, the backup
       # timer, the autologin prerequisites, no live user in the image.
       - name: Check live desktop
         if: matrix.desktop != 'server'
         shell: bash
         run: test/live/check-live.sh "${DESKTOP}-desktop:dev"
 
-      # Isotope Welcome: the variant's build, the session line that starts it
+      # Sengu Welcome: the variant's build, the session line that starts it
       # at first login, its window rule; no cosmic-initial-setup on COSMIC.
-      - name: Check Isotope Welcome
+      - name: Check Sengu Welcome
         if: matrix.desktop != 'server'
         shell: bash
         run: test/welcome/check-welcome-image.sh "${DESKTOP}-desktop:dev" "$DESKTOP"
 
-      - name: Check Isotope System
+      - name: Check Sengu System
         if: matrix.desktop != 'server'
         shell: bash
         run: test/system/check-system-image.sh "${DESKTOP}-desktop:dev" "$DESKTOP"
@@ -457,7 +457,7 @@ jobs:
         shell: bash
         run: test/network/check-wwan.sh "${DESKTOP}-desktop:dev"
 
-      # Automatic updates: the daily timer is enabled and `isotope update
+      # Automatic updates: the daily timer is enabled and `sengu update
       # auto` is there; the setting is off on a new machine.
       - name: Check automatic updates
         shell: bash
@@ -476,7 +476,7 @@ jobs:
       # unit is enabled; then, privileged on this throwaway runner, the
       # ruleset loads next to Docker's tables, a published port still answers
       # from a LAN namespace, a host port is blocked, a reload keeps the same
-      # rules, and unload deletes only table inet isotope. SSH is a default
+      # rules, and unload deletes only table inet sengu. SSH is a default
       # on every image; the agent has no firewall.
       - name: Check the firewall
         shell: bash
@@ -488,13 +488,13 @@ jobs:
       # Programs built for glibc: the stand-in loader (static, at both paths),
       # glibc.conf's Ubuntu LTS, the AppImage rule and systemd-binfmt, no ELF
       # of the image naming ld-linux-x86-64.so.2, and Ubuntu's /usr/bin/true
-      # started on the image reaching `isotope glibc run --loader`. The server
+      # started on the image reaching `sengu glibc run --loader`. The server
       # (and the agent) must have none of it.
       - name: Check programs built for glibc
         shell: bash
         run: test/glibc/check-glibc.sh "${DESKTOP}-desktop:dev"
 
-      # The Isotope look: theme, icons, window buttons, panel and applets.
+      # The Sengu look: theme, icons, window buttons, panel and applets.
       - name: Check the look
         if: matrix.desktop != 'server'
         shell: bash
@@ -521,7 +521,7 @@ jobs:
         run: test/cosmic/check-effects.sh "${DESKTOP}-desktop:dev"
 
       # Apps: the daily user timer of automatic app updates and its link,
-      # `isotope apps`, the Isotope menu's Install apps entry; on the
+      # `sengu apps`, the Sengu menu's Install apps entry; on the
       # server, none of it.
       - name: Check apps
         shell: bash
@@ -562,7 +562,7 @@ jobs:
         shell: bash
         run: test/fingerprint/check-fingerprint.sh "${DESKTOP}-desktop:dev"
 
-      # Remote desktop: the user unit (never enabled) and `isotope
+      # Remote desktop: the user unit (never enabled) and `sengu
       # remote-desktop`; on the server, no unit.
       - name: Check remote desktop
         shell: bash
@@ -588,7 +588,7 @@ jobs:
           fi
 
           mkdir -p dist
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
           cp "${isos[0]}" "dist/$asset"
           cd dist
           sha256sum "$asset" > "$asset.sha256"
@@ -603,7 +603,7 @@ jobs:
 
           # Makefile: `IMAGE ?= $(DESKTOP)-desktop:dev`.
           image="${DESKTOP}-desktop:dev"
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
 
           docker run --rm \
             --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -616,7 +616,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
           ./scripts/release-manifest.sh "$DESKTOP" "$GPU" "$RELEASE_TAG" "${DESKTOP}-desktop:dev" \
             "dist/$asset" "dist/$asset.build.json"
 
@@ -651,8 +651,8 @@ jobs:
     name: Build ${{ matrix.desktop }} ISO (${{ matrix.gpu }})
     needs: [llvm, cosmic]
     if: ${{ !cancelled() }}
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 330
     permissions:
       contents: read
@@ -686,12 +686,12 @@ jobs:
   # It does not build the desktop again. It re-runs only the Dockerfile's
   # kairos stage, with TRUSTED_BOOT=true, on the image the build job pushed
   # (`make UKI_FROM=... uki-iso`), then signs the UKI with the project keys:
-  #   - the ISO isotope-<flavor>-uki-<tag>-amd64.iso, with its checksum, SBOM
+  #   - the ISO sengu-<flavor>-uki-<tag>-amd64.iso, with its checksum, SBOM
   #     and build manifest (trusted_boot: true), as the workflow artifact
   #     release-uki-<flavor>, which the release job publishes with the rest;
   #   - the UKI upgrade image <flavor>-uki-<tag>, which holds the signed EFI
   #     files that `kairos-agent upgrade` copies to the ESP of a Trusted Boot
-  #     system. isotope-update must pull it, never <flavor>-<tag>.
+  #     system. sengu-update must pull it, never <flavor>-<tag>.
   #
   # Secrets, all PEM or the binary .auth files base64-encoded, from
   # scripts/uki-release-keys.sh (`auroraboot genkey`) run once, offline:
@@ -791,7 +791,7 @@ jobs:
           mapfile -t isos < <(find "build/${DESKTOP}-desktop/uki-iso" -maxdepth 1 -type f -name '*-uki.iso')
           (( ${#isos[@]} == 1 )) || { echo "expected one UKI ISO, found ${#isos[@]}" >&2; exit 1; }
           mkdir -p dist
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
           cp "${isos[0]}" "dist/$asset"
           (cd dist && sha256sum "$asset" > "$asset.sha256")
 
@@ -799,7 +799,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
           docker run --rm \
             --volume /var/run/docker.sock:/var/run/docker.sock \
             "$SYFT_IMAGE" "docker:${DESKTOP}-desktop:uki" --output spdx-json \
@@ -810,14 +810,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="isotope-${LINE}-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-${LINE}-${RELEASE_TAG}-amd64.iso"
           TRUSTED_BOOT=true ./scripts/release-manifest.sh "$DESKTOP" "$GPU" "$RELEASE_TAG" \
             "${DESKTOP}-desktop:uki" "dist/$asset" "dist/$asset.build.json"
 
       # The same signed UKI as a container image for `kairos-agent upgrade`.
       # AuroraBoot writes it as a docker-archive without our labels, so it is
-      # wrapped once more to carry the io.kairos.isotope.* labels that
-      # isotope-update reads before it pulls.
+      # wrapped once more to carry the io.kairos.sengu.* labels that
+      # sengu-update reads before it pulls.
       - name: Build the UKI upgrade image
         shell: bash
         run: |
@@ -827,11 +827,11 @@ jobs:
             -v "$KEYS_DIR":/keys:ro "$(make -s print-aurora-image)" build-uki \
             --output-dir /output --output-type container --public-keys /keys \
             --tpm-pcr-private-key /keys/tpm2-pcr-private.pem --sb-key /keys/db.key --sb-cert /keys/db.pem \
-            --sdboot-in-source --boot-branding "Isotope" "docker:${DESKTOP}-desktop:uki"
+            --sdboot-in-source --boot-branding "Sengu" "docker:${DESKTOP}-desktop:uki"
           loaded="$(docker load -i "$out"/*.tar | sed -n 's/^Loaded image: //p' | tail -n1)"
           [ -n "$loaded" ] || { echo "no image in the UKI upgrade archive" >&2; exit 1; }
           rm -rf "$out"
-          printf 'FROM %s\nLABEL io.kairos.isotope.flavor=%s io.kairos.isotope.version=%s io.kairos.isotope.gpu=%s io.kairos.isotope.trusted-boot=true\n' \
+          printf 'FROM %s\nLABEL io.kairos.sengu.flavor=%s io.kairos.sengu.version=%s io.kairos.sengu.gpu=%s io.kairos.sengu.trusted-boot=true\n' \
             "$loaded" "$DESKTOP" "$RELEASE_TAG" "$GPU" | docker build -t "${IMAGE_REPO}:${LINE}-${RELEASE_TAG}" -
 
       # A UKI carries the whole OS image in its initramfs. A machine boots it
@@ -878,8 +878,8 @@ jobs:
     # failed LLVM prebuild does not stop it: it then compiles LLVM itself.
     needs: llvm
     if: ${{ !cancelled() }}
-    # A larger runner when the repository variable ISOTOPE_BIG_RUNNER names one.
-    runs-on: ${{ vars.ISOTOPE_BIG_RUNNER || 'ubuntu-24.04' }}
+    # A larger runner when the repository variable SENGU_BIG_RUNNER names one.
+    runs-on: ${{ vars.SENGU_BIG_RUNNER || 'ubuntu-24.04' }}
     permissions:
       contents: read
       packages: write
@@ -1038,7 +1038,7 @@ jobs:
           make VERSION="$RELEASE_TAG" agent-iso
 
       # Nothing of the network shares is left on the appliance: no polkit
-      # action, no udisks2 options, no Isotope System.
+      # action, no udisks2 options, no Sengu System.
       - name: Check the network shares are gone
         shell: bash
         run: test/shares/check-shares.sh "$AGENT_IMAGE"
@@ -1055,7 +1055,7 @@ jobs:
         shell: bash
         run: test/apps/check-apps.sh "$AGENT_IMAGE"
 
-      # Translations: the tray (isotope) keeps its catalogs.
+      # Translations: the tray (sengu) keeps its catalogs.
       - name: Check translations
         shell: bash
         run: test/i18n/check-i18n.sh "$AGENT_IMAGE"
@@ -1196,7 +1196,7 @@ jobs:
           fi
 
           mkdir -p dist
-          asset="isotope-agent-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-agent-${RELEASE_TAG}-amd64.iso"
           cp "${isos[0]}" "dist/$asset"
           cd dist
           sha256sum "$asset" > "$asset.sha256"
@@ -1206,7 +1206,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          asset="isotope-agent-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-agent-${RELEASE_TAG}-amd64.iso"
 
           docker run --rm \
             --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -1233,7 +1233,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="isotope-agent-${RELEASE_TAG}-amd64.iso"
+          asset="sengu-agent-${RELEASE_TAG}-amd64.iso"
           ./scripts/release-manifest.sh agent vm "$RELEASE_TAG" "$AGENT_IMAGE" \
             "dist/$asset" "dist/$asset.build.json"
 
@@ -1356,7 +1356,7 @@ jobs:
               and (if .trusted_boot then .gpu == "full" and .desktop_flavor != "agent" else true end)
               and (if .desktop_flavor == "agent" then .gpu == "vm" else true end)
               and (if .desktop_flavor == "server" then .gpu == "full" else true end)
-              and (.iso == "isotope-\(.desktop_flavor)\(if .trusted_boot then "-uki" elif .gpu == "vm" and .desktop_flavor != "agent" then "-vm" else "" end)-\(.release_tag)-amd64.iso")
+              and (.iso == "sengu-\(.desktop_flavor)\(if .trusted_boot then "-uki" elif .gpu == "vm" and .desktop_flavor != "agent" then "-vm" else "" end)-\(.release_tag)-amd64.iso")
               and (if .desktop_flavor == "i3" or .desktop_flavor == "agent"
                    then (.xlibre_version | type == "string" and length > 0)
                    else .xlibre_version == null end)
@@ -1390,7 +1390,7 @@ jobs:
             exit 1
           fi
 
-      # isotope-update on an installed system pulls without credentials. GHCR
+      # sengu-update on an installed system pulls without credentials. GHCR
       # creates a new package as private, and only the package settings can
       # make it public, so a release whose images need a login would publish
       # an upgrade nobody can install.

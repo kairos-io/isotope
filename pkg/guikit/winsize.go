@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// The opening size of a tool's window on a desktop. Isotope Welcome opens at
+// The opening size of a tool's window on a desktop. Sengu Welcome opens at
 // 1000x620 dp (the title bar included); the graphical installer in its
 // window mode opens at its own size (FitWindowSize). Neither goes below
 // 640x360: the page scrolls and the sidebar closes up, so the window does not
@@ -20,7 +20,7 @@ const (
 	reserveTop, reserveBottom, reserveSide = 40, 110, 24
 )
 
-// WindowSize is Isotope Welcome's opening size in dp for a screen of w x h
+// WindowSize is Sengu Welcome's opening size in dp for a screen of w x h
 // physical pixels at display scale s: FitWindowSize with the default size.
 func WindowSize(w, h int, s float64) (int, int) {
 	return FitWindowSize(w, h, s, DefaultWindowW, DefaultWindowH)

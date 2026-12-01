@@ -2,7 +2,7 @@
 # The checks are strings that the inner sh expands, on purpose.
 # shellcheck disable=SC2016
 # Check that a built desktop image's NetworkManager can do WireGuard, which
-# the Network page of Isotope System imports (Settings.AddConnection), and
+# the Network page of Sengu System imports (Settings.AddConnection), and
 # OpenConnect (company VPN): the NetworkManager-openconnect plugin, the
 # openconnect CLI the tray's secret agent logs in with, and vpnc-script.
 # NetworkManager runs in no container here: this checks nmcli, libnm and the
@@ -56,6 +56,6 @@ check "vpnc-script is installed and is openconnect's default" \
     'test -x /usr/share/vpnc-scripts/vpnc-script && openconnect --version 2>&1 | grep -q "/usr/share/vpnc-scripts/vpnc-script"'
 check "no OpenConnect headers or pkg-config files" \
     '! test -e /usr/include/openconnect.h && ! test -e /usr/lib/pkgconfig/openconnect.pc'
-# Isotope System reads wg-quick files itself, so wg(8) is not needed; the
+# Sengu System reads wg-quick files itself, so wg(8) is not needed; the
 # kernel module is the kernel's business and is built in.
 exit "$fail"

@@ -1,6 +1,6 @@
 // Package cosmicconfig reads and writes cosmic-config files, the one-key-
 // per-file store COSMIC apps keep under ~/.config/cosmic, and parses the RON
-// scalars in them. It is pure Go, so the isotope CLI can use it too.
+// scalars in them. It is pure Go, so the sengu CLI can use it too.
 package cosmicconfig
 
 import (

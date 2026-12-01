@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prove isotope-notify-key sends each key to the variant's notification server.
+# Prove sengu-notify-key sends each key to the variant's notification server.
 # Runs the script in an Alpine container, with fake makoctl, dunstctl,
 # noctalia and busctl that log their arguments.
 #
@@ -7,9 +7,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-exec docker run --rm -i -v "$root/rootfs/common/usr/bin:/isotope:ro" alpine:3.22 sh -eu <<'EOF'
+exec docker run --rm -i -v "$root/rootfs/common/usr/bin:/sengu:ro" alpine:3.22 sh -eu <<'EOF'
 log=/tmp/log
-mkdir -p /fake /etc/isotope
+mkdir -p /fake /etc/sengu
 for t in makoctl dunstctl noctalia; do
     printf '#!/bin/sh\necho "%s $*" >> %s\n' "$t" "$log" > /fake/$t
 done
@@ -39,36 +39,36 @@ check() { # name, command, expected log
     sh -c "$2" >/dev/null 2>&1 || true
     if [ "$(cat $log)" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got [$(cat $log)] want [$3]"; fail=1; fi
 }
-session() { echo "DESKTOP_NAME=$1" > /etc/isotope/session; }
+session() { echo "DESKTOP_NAME=$1" > /etc/sengu/session; }
 
 session Sway
-check "sway dismiss"      "/isotope/isotope-notify-key dismiss"     "makoctl dismiss"
-check "sway dismiss all"  "/isotope/isotope-notify-key dismiss-all" "makoctl dismiss --all"
-check "sway restore"      "/isotope/isotope-notify-key restore"     "makoctl restore"
-check "sway dnd on"       "/isotope/isotope-notify-key dnd"         "$(printf 'makoctl mode -t do-not-disturb\nmakoctl mode')"
-check "sway dnd off"      "/isotope/isotope-notify-key dnd"         "$(printf 'makoctl mode -t do-not-disturb\nmakoctl mode\nnotify Notifications on')"
+check "sway dismiss"      "/sengu/sengu-notify-key dismiss"     "makoctl dismiss"
+check "sway dismiss all"  "/sengu/sengu-notify-key dismiss-all" "makoctl dismiss --all"
+check "sway restore"      "/sengu/sengu-notify-key restore"     "makoctl restore"
+check "sway dnd on"       "/sengu/sengu-notify-key dnd"         "$(printf 'makoctl mode -t do-not-disturb\nmakoctl mode')"
+check "sway dnd off"      "/sengu/sengu-notify-key dnd"         "$(printf 'makoctl mode -t do-not-disturb\nmakoctl mode\nnotify Notifications on')"
 
 session i3
-check "i3 dismiss"        "/isotope/isotope-notify-key dismiss"     "dunstctl close"
-check "i3 dismiss all"    "/isotope/isotope-notify-key dismiss-all" "dunstctl close-all"
-check "i3 restore"        "/isotope/isotope-notify-key restore"     "dunstctl history-pop"
-check "i3 dnd on"         "/isotope/isotope-notify-key dnd"         "$(printf 'dunstctl set-paused toggle\ndunstctl is-paused')"
-check "i3 dnd off"        "/isotope/isotope-notify-key dnd"         "$(printf 'dunstctl set-paused toggle\ndunstctl is-paused\nnotify Notifications on')"
+check "i3 dismiss"        "/sengu/sengu-notify-key dismiss"     "dunstctl close"
+check "i3 dismiss all"    "/sengu/sengu-notify-key dismiss-all" "dunstctl close-all"
+check "i3 restore"        "/sengu/sengu-notify-key restore"     "dunstctl history-pop"
+check "i3 dnd on"         "/sengu/sengu-notify-key dnd"         "$(printf 'dunstctl set-paused toggle\ndunstctl is-paused')"
+check "i3 dnd off"        "/sengu/sengu-notify-key dnd"         "$(printf 'dunstctl set-paused toggle\ndunstctl is-paused\nnotify Notifications on')"
 
 session niri
-check "niri dismiss"      "/isotope/isotope-notify-key dismiss"     "noctalia msg notification-clear-active"
-check "niri restore"      "/isotope/isotope-notify-key restore"     "noctalia msg panel-toggle control-center notifications"
-check "niri dnd"          "/isotope/isotope-notify-key dnd"         "noctalia msg notification-dnd-toggle"
+check "niri dismiss"      "/sengu/sengu-notify-key dismiss"     "noctalia msg notification-clear-active"
+check "niri restore"      "/sengu/sengu-notify-key restore"     "noctalia msg panel-toggle control-center notifications"
+check "niri dnd"          "/sengu/sengu-notify-key dnd"         "noctalia msg notification-dnd-toggle"
 
 session COSMIC
 f=$HOME/.config/cosmic/com.system76.CosmicNotifications/v1/do_not_disturb
-check "cosmic dismiss is a no-op" "/isotope/isotope-notify-key dismiss" ""
-check "cosmic dnd on"     "/isotope/isotope-notify-key dnd"         ""
+check "cosmic dismiss is a no-op" "/sengu/sengu-notify-key dismiss" ""
+check "cosmic dnd on"     "/sengu/sengu-notify-key dnd"         ""
 [ "$(cat $f)" = true ] && echo "ok   cosmic dnd file is true" || { echo "FAIL cosmic dnd file: $(cat $f)"; fail=1; }
-check "cosmic dnd off"    "/isotope/isotope-notify-key dnd"         "notify Notifications on"
+check "cosmic dnd off"    "/sengu/sengu-notify-key dnd"         "notify Notifications on"
 [ "$(cat $f)" = false ] && echo "ok   cosmic dnd file is false" || { echo "FAIL cosmic dnd file: $(cat $f)"; fail=1; }
 
-if /isotope/isotope-notify-key bogus 2>/dev/null; then echo "FAIL unknown key accepted"; fail=1; else echo "ok   unknown key refused"; fi
+if /sengu/sengu-notify-key bogus 2>/dev/null; then echo "FAIL unknown key accepted"; fail=1; else echo "ok   unknown key refused"; fi
 
 exit $fail
 EOF
