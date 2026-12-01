@@ -54,6 +54,10 @@ def wordmark(xh, word=WORD, tracking=TRACKING):
         d.text((2 + x, asc), ch, font=f, fill=255, anchor="ls")
     box = im.getbbox(); im = im.crop(box)
     px = im.load()
+    # tx, ty: the box of a dot on a leading "i", drawn as the core. A word
+    # that does not start with an "i" has no dot, and the box is empty.
+    if not word.startswith("i"):
+        return im, asc - box[1], 0, 0
     tx = next(x for x in range(im.width) if not any(px[x, y] for y in range(im.height)))
     ty = next(y for y in range(im.height) if not any(px[x, y] for x in range(tx)))
     return im, asc - box[1], tx, ty

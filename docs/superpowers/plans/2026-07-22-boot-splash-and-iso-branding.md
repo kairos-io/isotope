@@ -421,7 +421,7 @@ Create `rootfs/usr/lib/dracut/modules.d/50hadron-splash/hadron-splash.service`. 
 
 ```ini
 [Unit]
-Description=Hadron desktop early boot splash (initramfs)
+Description=Sengu early boot splash (initramfs)
 # Run inside the initramfs with no implicit ordering deps, as early as the console
 # is usable. After udev has triggered, /dev/tty1 exists (console=tty1 is on the
 # cmdline). Start before initrd.target so the animation is already on screen while

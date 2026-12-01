@@ -1,6 +1,6 @@
 name: Follow Hadron releases
 
-# Rebuild and release Hadron Desktop whenever Hadron tags a new release.
+# Rebuild and release Sengu whenever Hadron tags a new release.
 #
 # Fully automatic by design: when kairos-io/hadron publishes a newer release,
 # this pins it (scripts/bump-hadron.sh), commits to main, tags the next patch
@@ -106,7 +106,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "chore: build on Hadron $HADRON" \
             -m "Hadron $PREVIOUS -> $HADRON: https://github.com/kairos-io/hadron/releases/tag/$HADRON"
-          git tag -a "$TAG" -m "Hadron Desktop $TAG (Hadron $HADRON)"
+          git tag -a "$TAG" -m "Sengu $TAG (Hadron $HADRON)"
           git push origin HEAD:main
           git push origin "$TAG"
 

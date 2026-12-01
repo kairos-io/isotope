@@ -222,7 +222,7 @@ before the disk step:
 
 > **Trusted Boot**
 >
-> This computer will only start Hadron Desktop releases signed by the Hadron
+> This computer will only start Sengu releases signed by the Hadron
 > project. Your files are encrypted, and the key is kept in this computer's
 > TPM chip: the disk cannot be read in another computer.
 >
@@ -230,7 +230,7 @@ before the disk step:
 >   way that changes the measurements, the disk may not unlock.
 > - Do not hold the power button to switch off: repeated hard power-offs can
 >   lock the TPM for a while.
-> - Hadron Desktop keeps its whole system in memory: this edition needs at
+> - Sengu keeps its whole system in memory: this edition needs at
 >   least 4 GB of RAM (8 GB for COSMIC).
 > - You cannot switch to another desktop or to the normal edition by an
 >   update. To leave Trusted Boot, reinstall from the normal ISO.

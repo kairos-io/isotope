@@ -2,7 +2,7 @@
 
 ## Intent
 
-A Hadron Desktop user cannot change `/usr`: it is the signed, immutable
+A Sengu user cannot change `/usr`: it is the signed, immutable
 image. Flatpak covers desktop apps, and Distrobox covers a mutable Linux in
 a container. Neither covers software that must run on the host: a VPN
 daemon (Tailscale), firmware updates (fwupd), a kernel module (ZFS), or a

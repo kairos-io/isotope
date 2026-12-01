@@ -106,7 +106,7 @@ label `COS_PERSISTENT_LUKS`. A container with a TPM, PCR or key server key
 is still refused: its key may come back, and erasing it would destroy data
 that can still be read.
 
-How a person uses it: GRUB, "Hadron Desktop recovery", press Enter at the
+How a person uses it: GRUB, "Sengu recovery", press Enter at the
 passphrase prompt, log in, `sudo kairos-agent reset --unattended` (or the
 "state reset (auto)" entry, which runs the same reset on tty1 with no login),
 type the new passphrase twice. `--unattended` only skips the 60 second

@@ -2,7 +2,7 @@
 
 ## Intent
 
-Hadron Desktop supports two disk encryption modes:
+Sengu supports two disk encryption modes:
 
 1. Normal edition: COS_PERSISTENT (which holds `/home` and `/var`) is a LUKS2
    container opened by a passphrase the user types at install and at every

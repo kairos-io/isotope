@@ -7,7 +7,7 @@ passphrase the user chooses. The machine asks for it at every boot. This is
 the classic laptop disk encryption: it protects a stolen laptop or disk that
 is switched off.
 
-Hadron Desktop has two encryption modes, and this is the one for the normal
+Sengu has two encryption modes, and this is the one for the normal
 edition:
 
 1. Normal edition (this note): LUKS2 with a passphrase, through kcrypt

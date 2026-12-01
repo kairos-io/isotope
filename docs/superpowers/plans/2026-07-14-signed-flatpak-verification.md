@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give every Hadron desktop flavor a pinned GPGME OpenPGP engine and a fail-closed, signed Flathub configuration, then use that shared trust path to finish the Cua Chromium fixture gate.
+**Goal:** Give every Sengu flavor a pinned GPGME OpenPGP engine and a fail-closed, signed Flathub configuration, then use that shared trust path to finish the Cua Chromium fixture gate.
 
 **Architecture:** Source-build the missing GnuPG dependency closure into one size-bounded runtime artifact copied by the common desktop target. Ship a checksummed Flathub descriptor and public key in that artifact, migrate each user's remote through an idempotent shell routine, and exercise the same files from the Cua system-wide fixture image.
 

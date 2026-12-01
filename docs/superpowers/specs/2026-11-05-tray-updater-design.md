@@ -109,7 +109,7 @@ desktop list only fill it in. `Inspect` then:
 2. Resolves the manifest and the digest, and checks for `linux/amd64`.
 3. Reads the image labels: `io.kairos.hadron-desktop.flavor`,
    `.version` and `.hadron-version` (new, added by the release). An image
-   without them is shown as "not a Hadron Desktop image" and can be installed
+   without them is shown as "not a Sengu image" and can be installed
    only from "Advanced…", after a second confirmation.
 4. Refuses `flavor=agent`. That image renames the owner account and locks the
    password.
@@ -172,7 +172,7 @@ and get the `polkitd` system user.
   kairos-agent starts (a refusal, the network, a moved tag) ends in error.
 - **Releases only, unless Advanced:** every image that is not trusted by name
   is refused without advanced mode, labelled or not: unlabelled as "not a
-  Hadron Desktop image", labelled as "not a published Hadron Desktop release".
+  Sengu image", labelled as "not a published Sengu release".
   The CLI always inspects without the override and asks the second question
   (default No, never answered by `--yes`) before it applies with it.
 - **update.conf:** `advanced=` is read without regard to case. true, yes, 1

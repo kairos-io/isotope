@@ -12,7 +12,7 @@ and unchanged in behavior.
 
 ## Context
 
-Hadron Desktop now builds two musl-based graphical variants: Sway/Wayland and
+Sengu now builds two musl-based graphical variants: Sway/Wayland and
 i3 on XLibre. We want a third, deliberately agent-enabled appliance that a
 human can boot in QEMU or on physical hardware, watch and operate locally, and
 also control from an external agent.
@@ -24,7 +24,7 @@ session would violate this requirement.
 
 The design was checked against:
 
-- Hadron Desktop `41d4d6b`, including the XLibre/i3 flavor merged on
+- Sengu `41d4d6b`, including the XLibre/i3 flavor merged on
   2026-07-14.
 - `trycua/cua` commit `3cadb5f82e7d2ed071a2082764276ec872a52135`,
   reviewed on 2026-07-14.

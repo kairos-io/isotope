@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A tray icon in sway, i3, COSMIC and niri that shows, installs and reboots into new Hadron Desktop releases, another release, another desktop variant, or (advanced) any OCI image, with installs allowed for `admin` only through polkit.
+**Goal:** A tray icon in sway, i3, COSMIC and niri that shows, installs and reboots into new Sengu releases, another release, another desktop variant, or (advanced) any OCI image, with installs allowed for `admin` only through polkit.
 
 **Architecture:** One Go module (`update/`, package `main`, one binary `hadron-update`) gains a root D-Bus service (`hadron-update daemon`, bus name `io.kairos.HadronUpdate1`, D-Bus activated) and a session tray (`hadron-update tray`). The daemon owns every network call, the job, the pin and the reboot; the tray and the CLI are clients. The daemon logic sits behind small interfaces so it is unit-tested without root, D-Bus or a network.
 
