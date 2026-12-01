@@ -49,7 +49,7 @@ func TestClassifyTrustedByNameRejectsLookalikes(t *testing.T) {
 		rel.ImageRepo + ":niri-gpu-v0.0.4",    // not a line
 		rel.ImageRepo + ":vm-niri-v0.0.4",     // line first
 		rel.ImageRepo + ":niri-vm-vm-v0.0.4",  // line twice
-		"ghcr.io/evil/sengu:niri-v0.0.4",    // other repo
+		"ghcr.io/evil/sengu:niri-v0.0.4",      // other repo
 		rel.ImageRepo + "@sha256:" + hex64,    // digest only
 	} {
 		if _, err := Classify(policyInfo(t, ref, nil), rel, pub); !errors.Is(err, ErrNotSengu) {

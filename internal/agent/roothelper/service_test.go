@@ -246,7 +246,7 @@ func TestMissingTokenRejected(t *testing.T) {
 func TestForgedScopeStillRequiresBearer(t *testing.T) {
 	_, v := adminCreds(t)
 	forged := []string{
-		"Bearer sengu:admin",          // the scope string, not a bearer
+		"Bearer sengu:admin",            // the scope string, not a bearer
 		"Bearer admin",                  // a bare claim
 		"Bearer true",                   // a boolean-ish claim
 		"admin",                         // no scheme, a bare claim

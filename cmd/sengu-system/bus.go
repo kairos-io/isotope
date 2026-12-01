@@ -77,7 +77,7 @@ func (s Status) Busy() bool {
 // InspectInfo is what the daemon says about an image before an install.
 type InspectInfo struct {
 	Ref, Digest, Flavor, Version, GPU string
-	Trusted, Sengu                  bool
+	Trusted, Sengu                    bool
 	Refusal                           string
 	Overridable                       bool
 }

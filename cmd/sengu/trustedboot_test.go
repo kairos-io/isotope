@@ -102,7 +102,7 @@ func TestClassifyTrustedBootRejectsUKILookalikes(t *testing.T) {
 		rel.ImageRepo + ":sway-uki-uki-v0.0.4",             // line twice
 		rel.ImageRepo + ":sway-vm-uki-v0.0.4",              // two lines
 		rel.ImageRepo + ":uki-sway-v0.0.4",                 // line first
-		"ghcr.io/evil/sengu:sway-uki-v0.0.4",             // other repo
+		"ghcr.io/evil/sengu:sway-uki-v0.0.4",               // other repo
 		rel.ImageRepo + ":sway-uki-v0.0.4@sha256:" + hex64, // resolved by digest
 	} {
 		if v, err := Classify(policyInfo(t, ref, nil), rel, pub); err == nil {

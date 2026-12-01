@@ -335,12 +335,12 @@ func TestBackupTargetInsideHomeIsExcluded(t *testing.T) {
 func TestTargets(t *testing.T) {
 	for in, want := range map[string]string{
 		"/run/media/anna/Disk/sengu/": "/run/media/anna/Disk/sengu",
-		"local:/mnt/backup":             "/mnt/backup",
-		"sftp:nas:/srv/backup":          "sftp:nas:/srv/backup",
-		"s3:s3.amazonaws.com/bucket":    "s3:s3.amazonaws.com/bucket",
-		"Backup":                        "",
-		"./usb":                         "",
-		"nas:/srv/backup":               "",
+		"local:/mnt/backup":           "/mnt/backup",
+		"sftp:nas:/srv/backup":        "sftp:nas:/srv/backup",
+		"s3:s3.amazonaws.com/bucket":  "s3:s3.amazonaws.com/bucket",
+		"Backup":                      "",
+		"./usb":                       "",
+		"nas:/srv/backup":             "",
 	} {
 		got, err := normalizeTarget(in)
 		if (want == "") != (err != nil) || got != want {

@@ -61,7 +61,7 @@ const usbMountinfo = `22 1 0:20 / / rw - overlay overlay rw
 
 func TestNormalizeTargetAcceptsUUID(t *testing.T) {
 	for in, want := range map[string]string{
-		"uuid:1234-ABCD/sengu-backup": "uuid:1234-ABCD/sengu-backup",
+		"uuid:1234-ABCD/sengu-backup":   "uuid:1234-ABCD/sengu-backup",
 		"uuid:1234-ABCD/a/b/":           "uuid:1234-ABCD/a/b",
 		"uuid:1234-ABCD//a":             "uuid:1234-ABCD/a",
 		"uuid:":                         "",
@@ -453,13 +453,13 @@ func TestBackupStatusSaysKindAndLabel(t *testing.T) {
 	fakeByUUID(t, map[string]string{"1234-ABCD": "/dev/sdb1"})
 	for target, kind := range map[string]string{
 		"uuid:1234-ABCD/sengu-backup":       "disk",
-		"/mnt/backup":                         "dir",
+		"/mnt/backup":                       "dir",
 		"rest:https://nas:8000/sengu":       "rest",
 		"s3:https://s3.example.com/b/sengu": "s3",
 		"sftp://u@nas:2222//srv/sengu":      "sftp",
 		"sftp:u@nas:/srv/sengu":             "sftp",
-		"b2:bucket:path":                      "other",
-		"":                                    "",
+		"b2:bucket:path":                    "other",
+		"":                                  "",
 	} {
 		saveBackupConfig(p, backupConfig{Target: target, Label: "My USB", Schedule: "off"})
 		m, err := backupStatusDict(p)
@@ -492,9 +492,9 @@ func TestOldSFTPTargetKeepsRootsSSH(t *testing.T) {
 	for target, want := range map[string]bool{
 		"sftp:anna@oldnas:/srv/sengu":     false,
 		"sftp:anna@nas:/srv/sengu":        false, // port 22, the key is for 2222
-		"sftp://anna@nas:2222//srv/x":       true,
-		"sftp://anna@oldnas:2222//srv/x":    false,
-		"sftp://anna@[nas]:2222//srv/x":     true,
+		"sftp://anna@nas:2222//srv/x":     true,
+		"sftp://anna@oldnas:2222//srv/x":  false,
+		"sftp://anna@[nas]:2222//srv/x":   true,
 		"rest:https://nas:2222/srv/sengu": false,
 	} {
 		c, err := resticCmd(p, target, "/pw", "snapshots")

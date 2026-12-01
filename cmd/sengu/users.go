@@ -322,9 +322,9 @@ type overrideUser struct {
 
 // oemFile is usersOEM as yip reads it.
 type oemFile struct {
-	Name         string     `yaml:"name"`
+	Name       string     `yaml:"name"`
 	SenguUsers usersState `yaml:"sengu_users"`
-	Stages       oemStages  `yaml:"stages"`
+	Stages     oemStages  `yaml:"stages"`
 }
 
 type oemStages struct {

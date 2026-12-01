@@ -81,7 +81,7 @@ type Verdict struct {
 	// installed like one of another flavor: allowed, and the CLI says so.
 	GPU     string
 	Trusted bool // named like a release published in the release repo
-	Sengu bool // trusted, or labelled as a desktop image
+	Sengu   bool // trusted, or labelled as a desktop image
 }
 
 // Classify decides whether info may be installed. The agent check runs first

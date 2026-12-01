@@ -42,7 +42,7 @@ import (
 // hadronLayersCatalog, the catalog Kairos itself defaults to, so a name both
 // publish installs Sengu's build.
 const (
-	senguCatalog      = "https://sengu.io/extensions.json"
+	senguCatalog        = "https://sengu.io/extensions.json"
 	hadronLayersCatalog = "https://kairos-io.github.io/hadron-layers/releases.json"
 )
 

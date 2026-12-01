@@ -759,7 +759,7 @@ func (a busAPI) Inspect(ref string, advanced bool) (map[string]dbus.Variant, *db
 		"version":     dbus.MakeVariant(v.Version),
 		"gpu":         dbus.MakeVariant(v.GPU),
 		"trusted":     dbus.MakeVariant(v.Trusted),
-		"sengu":     dbus.MakeVariant(v.Sengu),
+		"sengu":       dbus.MakeVariant(v.Sengu),
 		"refusal":     dbus.MakeVariant(refusal),
 		"overridable": dbus.MakeVariant(overridable),
 	}, nil
