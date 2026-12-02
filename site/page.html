@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#14120f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+{{font_preload}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top top--guide">
+  <a class="brand" href="index.html" aria-label="Sengu, home">
+    <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="8" y="30" width="38" height="38" fill="#d9a35b"/>
+      <rect x="54" y="30" width="38" height="38" fill="none" stroke="#efe6d4" stroke-width="4"/>
+      <path d="M8 20H92" stroke="#efe6d4" stroke-width="4"/>
+    </svg>
+    <span class="brand-word">sengu</span>
+  </a>
+  <nav aria-label="Site">
+    <ul class="nav">
+      <li class="nav-wide"><a href="under-the-hood.html" aria-current="page">Under the hood</a></li>
+      <li><a href="guide/">User guide</a></li>
+      <li class="nav-wide"><a href="{{repo_url}}">GitHub</a></li>
+      <li><a class="nav-cta" href="index.html#download">Download</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main" class="wrap page">
+  <article class="prose">
+{{content}}
+  </article>
+  <p class="guide-source">Something wrong or missing on this page? <a href="{{source}}">Change it on GitHub</a>.</p>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="foot-licence">Sengu, built on Hadron, by Kairos. Sengu is licensed under the <a href="LICENSE.txt">Apache License 2.0</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

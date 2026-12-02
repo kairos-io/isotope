@@ -125,3 +125,51 @@ site.
 - `pages.yml` on pull requests: the build, the link check, the catalog check
   (the catalog script reads the public registry, so it works on a PR).
 - `actionlint` on the changed workflows.
+
+## Update, December 2026: the page for "people who have other hobbies"
+
+The page was rewritten for the tagline's audience: people who want to use a
+computer, not learn how it works. What changed from the text above:
+
+- **Order.** Hero, "Less to look after" (three plain facts), "Updates you can
+  undo", the desktops with COSMIC first, "What comes with it", Download, and
+  last "Under the hood", which holds what only a technical reader wants: the
+  Sengu, Hadron and Kairos layers, the `sengu` commands, Sengu Server and
+  programs built for glibc.
+- **Words.** The plain vocabulary: "the system you use", "the previous
+  system", "go back". No A and B, no "fallback", no "rollback" outside the
+  command name. The page promises only what the code does: an update is
+  installed beside the system you use and starts at the next restart; one
+  previous system is kept; the computer goes back by itself only when the new
+  system does not start.
+- **The update story.** One stage plays the boot splash's update story
+  (`splash/README.md`) in a loop, in CSS alone: the update appears beside the
+  system you use, then both go one place to the right, and the system you used
+  empties into the open slot. Three steps beside it light up in time. A
+  checkbox pauses it. With `prefers-reduced-motion`, the stage is not shown
+  and each step has a still picture instead, so the story reads without
+  motion. The pictures are hidden from screen readers; the steps carry the
+  text.
+- **Download.** One recommended download, COSMIC for PCs and laptops, then
+  three steps. Every other ISO and the Trusted Boot edition are in a
+  `<details>` list under it. The picker and `site/app.js` are gone: the page
+  has no JavaScript.
+- **Sengu Desktop.** The page presents one product, Sengu Desktop. It is the
+  COSMIC image, and the page says so only where such details belong: on the
+  "Under the hood" page and in the licence line. niri, Sway and i3 are one
+  smaller block under it. Nothing in the product or the release pipeline is
+  renamed: the files and images are still `sengu-cosmic-...`.
+- **Under the hood is a page.** `site/under-the-hood.md`, rendered by
+  `build.py` with the guide's renderer into `under-the-hood.html`
+  (`site/page.html`). The front page keeps a short pointer to it. Every
+  statement there comes from the code or the repository's documents; keep it
+  so when a part changes.
+- **The update before the restart** is a whole amber frame, half filled. An
+  earlier dashed frame looked unfinished at its corners.
+- **The update story is a tape.** Boxes only move; nothing fills or empties.
+  Amber is the system that runs. A new box falls in on the left, the tape goes
+  one place to the right and the old previous system falls off (this is the
+  install), and at the restart the amber goes to the new box. The recovery
+  system stands apart and never moves. This replaces the stage described
+  above. The section is "A working system, always kept": three systems, not
+  an undo.

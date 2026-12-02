@@ -14,7 +14,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, .brand-word, .stack-name, .more dt {
+h1, h2, h3, .brand-word {
   font-family: Urbanist, Inter, system-ui, sans-serif;
   font-weight: 600;
   color: var(--text);
@@ -143,67 +143,162 @@ kbd {
 
 /* --- bands ----------------------------------------------------------- */
 
-.band { padding: clamp(64px, 8vw, 112px) 0; }
+.band { padding: clamp(64px, 9vw, 128px) 0; }
 .band + .band { border-top: 1px solid var(--overlay); }
-.section-lede { max-width: 40rem; margin: 1rem 0 0; font-size: 1.125rem; }
+/* Every section starts under a line, as the two slots of the mark do. */
+.band h2::before {
+  content: ""; display: block; width: 64px; height: 4px; margin-bottom: 28px; background: var(--brand-glow);
+}
+.section-lede { max-width: 40rem; margin: 1.1rem 0 0; font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem); }
 .fine { font-size: 0.9375rem; color: var(--dim); max-width: 46rem; }
 .fine code { color: var(--subtext); }
+.fine a { color: var(--subtext); }
 
-/* What it is */
-.what { padding-top: clamp(40px, 6vw, 72px); border-top: 0; }
-.what-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: center; }
-.what h2 { margin-bottom: 0.6em; }
-.what p { max-width: 34rem; }
-.stack { margin: 0; display: grid; gap: 10px; }
-.stack-layer {
-  display: grid; grid-template-columns: 7.5rem 1fr; gap: 16px; align-items: baseline;
-  padding: 18px 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--base);
+/* Three short things side by side: a heading and one paragraph each. */
+.facts { list-style: none; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px clamp(28px, 4vw, 56px); }
+.facts li { border-top: 1px solid var(--border); padding-top: 20px; }
+.facts h3 { margin-bottom: 0.5rem; }
+.facts p { max-width: 30rem; }
+
+.less { border-top: 0; padding-top: clamp(40px, 6vw, 72px); }
+
+/* --- updates --------------------------------------------------------- */
+
+/* The update story. Without motion it is three stills, one in each step.
+   With motion the stills are hidden and one stage plays the same story in a
+   loop, as a tape of boxes that only move: a new box falls in on the left,
+   the tape goes one place to the right and the oldest box falls off, and at
+   the restart the light goes to the new box. Amber is the system that runs.
+   The recovery system stands apart and never moves. The steps light up in
+   time with it. */
+.upd {
+  --t: 14s;
+  position: relative; margin: clamp(36px, 5vw, 56px) 0 0; padding: clamp(18px, 3vw, 40px);
+  background: var(--base); border: 1px solid var(--overlay); border-radius: 16px;
 }
-.stack-name { font-size: 1.3rem; }
-.stack-job { font-size: 0.95rem; color: var(--dim); }
-/* Sengu sits on top: the filled slot. */
-.stack-layer--sengu { border-color: var(--brand-deep); box-shadow: inset 4px 0 0 var(--brand); }
-.stack-layer--sengu .stack-name { color: var(--brand); }
-.stack-layer--sengu .stack-job { color: var(--subtext); }
+.upd-pause, .upd-toggle, .upd-stage { display: none; }
+.upd-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px clamp(20px, 3vw, 40px); counter-reset: step; }
+.upd-steps li { counter-increment: step; }
+.upd-steps h3 { font-size: 1.25rem; margin: 0.9rem 0 0.4rem; }
+.upd-steps h3::before { content: counter(step); display: inline-block; min-width: 1.4em; color: var(--brand); }
+.upd-steps p { font-size: 1rem; }
+.upd-fig { display: block; width: 100%; max-width: 340px; height: auto; }
+.upd svg text { font: 600 6.6px Inter, system-ui, sans-serif; fill: var(--subtext); text-anchor: middle; }
+.u-line { fill: none; stroke: var(--brand-glow); stroke-width: 4; }
+.u-open { fill: none; stroke: var(--brand-glow); stroke-width: 4; }
+.u-amber { fill: var(--brand); }
+.u-rec { fill: none; stroke: var(--dim); stroke-width: 4; }
+.u-chev { fill: none; stroke: var(--subtext); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Updates */
-.ab { list-style: none; margin: 3rem 0 2.5rem; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; counter-reset: ab; }
-.ab li { counter-increment: ab; }
-.ab h3 { font-size: 1.15rem; margin: 1rem 0 0.35rem; }
-.ab h3::before { content: counter(ab) "  "; color: var(--dim); white-space: pre; }
-.ab p { font-size: 0.975rem; }
-.ab-fig { width: 100%; max-width: 200px; height: auto; overflow: visible; }
-/* Each figure is the mark in one state: the system you run is the filled
-   slot, the other slot is open, and an update is written into the open one. */
-.ab-fig .rail { fill: none; stroke: var(--subtext); stroke-width: 3; }
-.ab-fig .slot { fill: none; stroke: var(--subtext); stroke-width: 3; }
-.ab-fig .slot.on { fill: var(--brand); stroke: var(--brand); }
-.ab-fig .slot.new { stroke: var(--brand); stroke-dasharray: 5 4; }
-.ab-fig text { font: 600 16px Urbanist, Inter, sans-serif; fill: var(--text); text-anchor: middle; }
-.ab-fig text.on { fill: var(--on-accent); }
-.ab-fig .back { fill: none; stroke: var(--subtext); stroke-width: 2; stroke-linecap: square; }
+@media (prefers-reduced-motion: no-preference) {
+  .upd { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px clamp(24px, 4vw, 64px); align-items: center; }
+  .upd-fig { display: none; }
+  .upd-stage { display: block; grid-row: 1 / span 2; }
+  .upd-stage svg { display: block; width: 100%; height: auto; }
+  .upd-steps { grid-template-columns: 1fr; gap: 6px; grid-column: 2; grid-row: 1; align-self: end; }
+  .upd-steps li { padding: 14px 0 14px 20px; border-left: 3px solid var(--overlay); animation: var(--t) linear infinite both; }
+  .upd-steps h3 { margin-top: 0; animation: inherit; }
+  .upd-steps li:nth-child(1), .upd-steps li:nth-child(1) h3 { animation-name: step-1; }
+  .upd-steps li:nth-child(2), .upd-steps li:nth-child(2) h3 { animation-name: step-2; }
+  .upd-steps li:nth-child(3), .upd-steps li:nth-child(3) h3 { animation-name: step-3; }
 
-.term {
-  margin: 0 0 1.25rem; padding: 20px 22px; overflow-x: auto;
-  background: var(--base); border: 1px solid var(--border); border-radius: 10px;
-  line-height: 1.75; font-size: 0.9375rem;
+  /* A real checkbox, so it works with the keyboard and without JavaScript. */
+  .upd-pause { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .upd-toggle {
+    display: inline-flex; grid-column: 2; grid-row: 2; justify-self: start; align-self: start; align-items: center; gap: 8px; cursor: pointer;
+    margin-left: 23px; min-height: 40px; padding: 0 1.1em; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--subtext); font-size: 0.875rem; font-weight: 600;
+  }
+  .upd-toggle:hover { border-color: var(--dim); color: var(--text); }
+  .upd-toggle::before { content: ""; width: 9px; height: 10px; border-inline: 3px solid currentColor; }
+  .upd-pause:checked ~ .upd-toggle::before { width: 0; height: 0; border: 5px solid transparent; border-left: 9px solid currentColor; border-right: 0; }
+  .upd-pause:focus-visible ~ .upd-toggle { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .when-paused, .upd-pause:checked ~ .upd-toggle .when-playing { display: none; }
+  .upd-pause:checked ~ .upd-toggle .when-paused { display: inline; }
+  .upd-pause:checked ~ .upd-stage *, .upd-pause:checked ~ .upd-steps li, .upd-pause:checked ~ .upd-steps h3 { animation-play-state: paused; }
+
+  .upd-stage svg * { animation: var(--t) linear infinite both; }
+  .upd-stage .u-new { animation-name: u-new; }
+  .upd-stage .u-run { animation-name: u-run; }
+  .upd-stage .u-prev { animation-name: u-prev; }
+  .upd-stage .u-prev-lab { animation-name: u-prev-lab; }
+  .upd-stage .u-next, .upd-stage .u-new-lit { animation-name: u-on; }
+  .upd-stage .u-new-edge { animation-name: u-off; }
+  .upd-stage .u-run-lab, .upd-stage .u-new-lab { animation-name: u-lab-off; }
+  .upd-stage .u-next-lab, .upd-stage .u-new-lab2 { animation-name: u-lab-on; }
 }
-.term code { font-size: inherit; }
-.term .c { color: var(--text); }
-.term .c::before { content: "$ "; color: var(--brand); }
-.term .d { color: var(--dim); }
 
-/* Desktops */
-.desk-list { list-style: none; margin: 3rem 0 2rem; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
-.desk { --desk: var(--accent); }
-.desk--niri { --desk: var(--violet); }
-.desk--sway { --desk: var(--text); }
-.desk--i3 { --desk: var(--success); }
-.desk h3 { color: var(--desk); margin: 1rem 0 0.4rem; }
-.desk p { font-size: 0.975rem; }
+/* The loop is 14 s. 0 to 2.5 s: today. 2.5 s: the new system falls in on the
+   left. 5 s: the tape goes one place to the right, and the old previous
+   system falls off; all this is the install, before any restart. 9 s: the
+   restart; no box moves, the amber goes to the new system. Then it rests on
+   the mark, which is also the first frame, so the loop has no seam. A label
+   is gone before another comes in at its place. */
+@keyframes u-new {
+  0%, 17.8% { opacity: 0; transform: translateY(-34px); }
+  23.6%, 35.7% { opacity: 1; transform: none; }
+  44.3%, 100% { opacity: 1; transform: translateX(46px); }
+}
+@keyframes u-run {
+  0%, 35.7% { opacity: 1; transform: none; }
+  44.3%, 64.3% { opacity: 1; transform: translateX(46px); }
+  68.6%, 100% { opacity: 0; transform: translateX(46px); }
+}
+@keyframes u-prev {
+  0%, 35.7% { opacity: 1; transform: none; }
+  42%, 100% { opacity: 0; transform: translate(8px, 30px); }
+}
+@keyframes u-prev-lab { 0%, 35.7% { opacity: 1; } 37%, 100% { opacity: 0; } }
+@keyframes u-on { 0%, 64.3% { opacity: 0; } 68.6%, 100% { opacity: 1; } }
+@keyframes u-off { 0%, 64.3% { opacity: 1; } 68.6%, 100% { opacity: 0; } }
+@keyframes u-lab-off { 0%, 64.3% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes u-lab-on { 0%, 67% { opacity: 0; } 69%, 100% { opacity: 1; } }
+@keyframes step-1 {
+  0%, 16.8% { border-color: var(--brand); color: var(--subtext); }
+  18.8%, 98% { border-color: var(--overlay); color: var(--dim); }
+  100% { border-color: var(--brand); color: var(--subtext); }
+}
+@keyframes step-2 {
+  0%, 16.8% { border-color: var(--overlay); color: var(--dim); }
+  18.8%, 63.3% { border-color: var(--brand); color: var(--subtext); }
+  65.3%, 100% { border-color: var(--overlay); color: var(--dim); }
+}
+@keyframes step-3 {
+  0%, 63.3% { border-color: var(--overlay); color: var(--dim); }
+  65.3%, 98% { border-color: var(--brand); color: var(--subtext); }
+  100% { border-color: var(--overlay); color: var(--dim); }
+}
+
+/* What an update does not touch: the selling point, so it stands out. */
+.keep {
+  margin: 28px 0 0; padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--brand-deep); border-radius: 16px; background: var(--base);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+.keep h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.5rem; letter-spacing: -0.015em; }
+.keep p { max-width: 44rem; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); }
+
+.facts--ifs { grid-template-columns: repeat(2, 1fr); }
+.facts--ifs { margin-bottom: 2rem; }
+
+/* --- the desktop ----------------------------------------------------- */
+
+/* One product, Sengu Desktop, and under it a smaller block for the three
+   other desktops. */
+.desk-main { margin-top: clamp(36px, 5vw, 56px); display: grid; grid-template-columns: 7fr 5fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+.desk-main .section-lede { margin-top: 0; color: var(--text); }
+.desk-main p + p { margin-top: 1rem; }
+.desk-main .desk-fig { --desk: var(--brand); }
+.alt { margin-top: clamp(48px, 6vw, 80px); padding-top: 24px; border-top: 1px solid var(--border); }
+.alt > p { max-width: 44rem; }
+.alt h3 { margin-bottom: 0.5rem; }
+.desk-list { list-style: none; margin: 28px 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 15rem)); gap: 28px; }
+.desk { --desk: var(--subtext); }
+.desk h4 { margin: 0.8rem 0 0.25rem; font: 600 1.125rem/1.2 Urbanist, Inter, sans-serif; color: var(--text); }
+.desk p { font-size: 0.9375rem; color: var(--dim); }
 .desk-fig { width: 100%; height: auto; display: block; border-radius: 8px; }
 .desk-fig .scr { fill: var(--base); stroke: var(--border); }
-.desk-fig .bar { fill: var(--crust); }
+.desk-fig .bar { fill: var(--overlay); }
 .desk-fig .win { fill: var(--surface); stroke: var(--muted); }
 .desk-fig .win-focus { fill: var(--overlay); stroke: var(--desk); stroke-width: 2; }
 .desk-fig .win-title { fill: var(--desk); opacity: 0.35; }
@@ -211,7 +306,8 @@ kbd {
 .desk-fig .dot { fill: var(--desk); }
 .switch { color: var(--dim); }
 
-/* Features */
+/* --- what comes with it ---------------------------------------------- */
+
 .show {
   display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center;
   margin-top: clamp(40px, 5vw, 72px);
@@ -220,56 +316,39 @@ kbd {
 .show--flip .show-text { order: 2; }
 .show h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.6rem; letter-spacing: -0.015em; }
 .shot { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--border); background: var(--base); }
+.facts--more { margin-top: clamp(56px, 7vw, 96px); }
 
-.more {
-  margin: clamp(64px, 8vw, 104px) 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 40px 56px;
-}
-.more > div { border-top: 1px solid var(--border); padding-top: 20px; }
-.more dt { font-size: 1.35rem; margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.more dd { margin: 0; }
-.more dd p { margin-bottom: 0.8rem; }
-.more dd code {
-  display: inline-block; padding: 0.3em 0.6em; border-radius: 6px;
-  background: var(--base); border: 1px solid var(--overlay); color: var(--subtext);
-}
-.soon {
-  font: 600 0.8rem/1 Inter, sans-serif; color: var(--violet);
-  border: 1px solid currentColor; border-radius: 999px; padding: 0.35em 0.7em;
-}
+/* --- download -------------------------------------------------------- */
 
-/* Server */
-.server-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: center; }
-.server h2 { margin-bottom: 0.6em; }
-.server .term { margin: 0; }
-
-/* Download */
 .download { background: var(--base); }
-.download .section-lede { color: var(--dim); }
+.download .section-lede { color: var(--dim); font-size: 1.0625rem; }
 .download .section-lede a { color: var(--subtext); }
 
-.picker {
-  margin: 2.5rem 0 3rem; padding: clamp(20px, 3vw, 32px);
-  display: grid; grid-template-columns: 1fr 1fr 0.9fr; gap: 28px 36px;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--crust);
+/* The one download for a visitor who does not want to choose. */
+.rec {
+  margin: 2.5rem 0 0; padding: clamp(20px, 3vw, 36px);
+  display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; align-items: center;
+  border: 1px solid var(--brand-deep); border-radius: 16px; background: var(--crust);
+  box-shadow: inset 4px 0 0 var(--brand);
 }
-.picker[hidden] { display: none; }
-.picker h3 { grid-column: 1 / -1; }
-.picker fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.picker fieldset:disabled { opacity: 0.4; }
-.picker legend { padding: 0; margin-bottom: 0.6rem; color: var(--text); font-weight: 600; }
-.picker label {
-  display: flex; gap: 12px; align-items: flex-start;
-  padding: 10px 12px; margin-bottom: 6px; border: 1px solid transparent; border-radius: 8px;
-  cursor: pointer; font-size: 0.9375rem; color: var(--dim);
-}
-.picker label:hover { background: var(--base); }
-.picker label:has(input:checked) { border-color: var(--brand-deep); background: rgb(217 163 91 / 0.07); }
-.picker label b { display: block; color: var(--text); font-weight: 600; }
-.picker input { accent-color: var(--brand); margin-top: 0.3em; width: 1.05em; height: 1.05em; flex: none; }
-.pick { align-self: center; }
-.pick-label { color: var(--dim); font-size: 0.9375rem; margin-bottom: 0.5rem; }
-.pick-button { width: 100%; }
-.pick-file { margin-top: 0.75rem; font-size: 0.875rem; color: var(--subtext); overflow-wrap: anywhere; }
+.rec-kicker { margin: 0 0 0.5rem; color: var(--brand); font-weight: 600; }
+.rec h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.4rem; letter-spacing: -0.015em; }
+.rec-get .button { width: 100%; min-width: 15rem; min-height: 56px; font-size: 1.125rem; }
+.rec-file { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--dim); overflow-wrap: anywhere; max-width: 22rem; }
+.rec-file a { color: var(--subtext); }
+
+.steps { list-style: none; margin: 2.5rem 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px clamp(24px, 4vw, 56px); counter-reset: step; }
+.steps li { counter-increment: step; border-top: 1px solid var(--border); padding-top: 16px; font-size: 1rem; }
+.steps li::before { content: counter(step); display: block; margin-bottom: 0.25rem; font: 600 1.25rem/1.2 Urbanist, Inter, sans-serif; color: var(--brand); }
+.steps b { display: block; color: var(--text); font-weight: 600; }
+.need { max-width: 46rem; color: var(--dim); font-size: 0.9375rem; }
+.need a { color: var(--subtext); }
+
+.all { margin-top: 2.5rem; border-top: 1px solid var(--border); }
+.all summary { padding: 18px 0; cursor: pointer; color: var(--text); font-weight: 600; font-size: 1.125rem; }
+.all summary:hover { color: var(--brand); }
+.all[open] summary { margin-bottom: 8px; }
+.all .fine { margin-top: 1.25rem; }
 
 .matrix-head, .dl-row {
   display: grid; grid-template-columns: 9rem 1fr; gap: 20px; align-items: start;
@@ -295,11 +374,10 @@ kbd {
 .dl-sum a { color: var(--subtext); }
 .dl-hash { color: var(--dim); font-size: 0.95em; }
 .dl-note { align-self: center; color: var(--dim); font-size: 0.9375rem; margin: 0; }
-.dl.is-picked .dl-button { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
 
 /* Trusted Boot: its own block under the matrix, three columns of buttons. */
 .trusted {
-  margin-top: 40px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  margin-top: 32px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
   background: var(--surface);
 }
 .trusted-title { font-size: 1.3rem; margin-bottom: 0.5rem; }
@@ -308,11 +386,27 @@ kbd {
 .trusted-notes li { margin: 0.25rem 0; }
 .trusted-cells { grid-template-columns: repeat(3, 1fr); }
 
-.steps { margin: 3rem 0 1.5rem; padding-left: 1.4em; display: grid; gap: 0.6rem; max-width: 52rem; }
-.steps li::marker { color: var(--dim); font-weight: 600; }
-.steps b { color: var(--text); font-weight: 600; }
+/* --- under the hood -------------------------------------------------- */
 
-/* Footer */
+/* On the front page: a pointer to under-the-hood.html, and no more. */
+.inside-row { display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; align-items: end; }
+/* The page itself (site/page.html) is prose, as a guide page is. */
+.page { padding: clamp(28px, 4vw, 56px) 0 72px; }
+.page .prose { max-width: 48rem; }
+.page .term .c::before { content: none; }
+
+.term {
+  margin: 0 0 1.25rem; padding: 20px 22px; overflow-x: auto;
+  background: var(--base); border: 1px solid var(--border); border-radius: 10px;
+  line-height: 1.75; font-size: 0.9375rem;
+}
+.term code { font-size: inherit; }
+.term .c { color: var(--text); }
+.term .c::before { content: "$ "; color: var(--brand); }
+.term .d { color: var(--dim); }
+
+/* --- footer ---------------------------------------------------------- */
+
 .foot { padding: 56px 0 64px; border-top: 1px solid var(--overlay); font-size: 0.9375rem; }
 .foot-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px 48px; }
 .foot-brand { display: flex; gap: 14px; align-items: flex-start; }
@@ -324,10 +418,16 @@ kbd {
 
 /* --- narrower screens ------------------------------------------------ */
 
-@media (max-width: 1000px) {
-  .ab, .desk-list { grid-template-columns: repeat(2, 1fr); }
-  .picker { grid-template-columns: 1fr 1fr; }
-  .pick { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+  .trusted-cells { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 860px) {
+  .upd, .rec { grid-template-columns: 1fr; }
+  .upd-stage { grid-row: 1; }
+  .upd-steps { grid-column: 1; grid-row: 2; }
+  .upd-toggle { grid-column: 1; grid-row: 3; margin-left: 23px; }
+  .rec-get .button { min-width: 0; }
+  .rec-file { max-width: none; }
 }
 @media (max-width: 760px) {
   body { font-size: 1rem; }
@@ -335,10 +435,16 @@ kbd {
   .hero-inner { grid-template-columns: 1fr; }
   .hero-mark { order: -1; width: clamp(120px, 34vw, 180px); }
   .actions .button { flex: 1 1 auto; }
-  .what-grid, .server-grid, .show, .more, .foot-grid { grid-template-columns: 1fr; }
+  .facts, .steps, .show, .foot-grid { grid-template-columns: 1fr; }
+  .upd-steps { grid-template-columns: 1fr; }
+  .upd-fig { max-width: 300px; }
   .show--flip .show-text { order: 0; }
-  .stack-layer { grid-template-columns: 1fr; gap: 2px; }
-  .picker { grid-template-columns: 1fr; }
+  .desk-main, .inside-row { grid-template-columns: 1fr; }
+  .desk-list { grid-template-columns: 1fr; gap: 24px; }
+  .desk { display: grid; grid-template-columns: 2fr 3fr; gap: 0 16px; align-items: center; }
+  .desk .desk-fig { grid-row: 1 / span 2; }
+  .desk h4 { align-self: end; margin-top: 0; }
+  .desk p { align-self: start; }
   .matrix-head { display: none; }
   .dl-row { grid-template-columns: 1fr; gap: 10px; }
   .dl-row-title { padding-top: 0; }
@@ -346,13 +452,10 @@ kbd {
   .trusted { padding: 18px; }
   .foot-links { grid-template-columns: repeat(2, auto); }
 }
-@media (max-width: 1100px) {
-  .trusted-cells { grid-template-columns: repeat(2, 1fr); }
-}
 @media (max-width: 520px) {
-  .ab, .desk-list { gap: 28px 16px; }
-  .ab h3, .desk h3 { font-size: 1.05rem; }
-  .ab p, .desk p { font-size: 0.875rem; }
+  .band h2::before { width: 48px; margin-bottom: 20px; }
+  .upd { padding: 14px 14px 18px; }
+  .upd svg text { font-size: 7.4px; }
   .lede { font-size: 1.0625rem; }
   .term { font-size: 0.8125rem; padding: 16px; }
 }

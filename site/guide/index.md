@@ -30,7 +30,7 @@ This guide tells you how to install Sengu and how to use it every day. Each page
 
 ## When something goes wrong
 
-- [Go back to the previous version](rollback.md): restart into the system you had before the last update.
+- [Go back to the previous system](rollback.md): restart into the system you had before the last update.
 - [Get help](help.md): the shortcut sheet, the commands, and how to report a problem.
 
 ## Words in this guide

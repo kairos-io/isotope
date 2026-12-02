@@ -17,7 +17,7 @@ The new desktop starts at the next restart. Sengu installs the newest release of
 
 In a terminal, use `sengu switch niri`. Use `cosmic`, `niri`, `sway` or `i3`.
 
-If you do not like the new desktop, you can [go back to the previous version](rollback.md), or switch again.
+If you do not like the new desktop, you can [go back to the previous system](rollback.md), or switch again.
 
 ## The image
 
