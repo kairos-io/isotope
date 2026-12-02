@@ -24,8 +24,8 @@ type Release struct {
 	HadronVersion string // the Hadron base release, e.g. v0.6.3
 	ImageRepo     string // e.g. ghcr.io/kairos-io/sengu
 	GitHubRepo    string // e.g. kairos-io/sengu
-	// GPU is the image line: GPUFull or GPUVM. Releases up to v0.0.7 wrote
-	// no GPU key; Load reads them as GPUFull (see Line).
+	// GPU is the image the system was built as: GPUFull or GPUVM. Releases
+	// up to v0.0.7 wrote no GPU key. Line says which image it upgrades to.
 	GPU string
 	// TrustedBoot is set on a Trusted Boot (UKI) image, whose release file
 	// says TRUSTED_BOOT=true. Images built before the key was written have
@@ -33,11 +33,13 @@ type Release struct {
 	TrustedBoot bool
 }
 
-// The two image lines a desktop flavor is released in. Each release pushes
-// <flavor>-<tag> (full: Mesa's Intel and AMD drivers and linux-firmware, for
-// real machines) and <flavor>-vm-<tag> (virtual GPUs and llvmpipe only, and
-// no firmware: smaller, for virtual machines). The agent and the server
-// edition have one line each, agent-<tag> and server-<tag>.
+// The image lines. A desktop and the server are released in one line,
+// <flavor>-<tag> (GPUFull: Mesa's hardware drivers and llvmpipe, and
+// linux-firmware), for real machines and virtual machines alike. The agent
+// is built as GPUVM (virtual GPUs and llvmpipe only, no firmware) and is
+// released as agent-<tag>. Releases up to v0.3.3 also had a vm line for each
+// desktop, <flavor>-vm-<tag>; a desktop installed from it now upgrades to
+// <flavor>-<tag> (see Line).
 const (
 	GPUFull = "full"
 	GPUVM   = "vm"
@@ -56,29 +58,37 @@ const (
 	FlavorServer = "server"
 )
 
-// Line is the image line this system upgrades along. A release file without a
-// GPU key comes from v0.0.7 or earlier: those were GPU=vm images, but their
-// own sengu-update can only pull <flavor>-<tag>, which is the full line now,
-// and the full image runs in a VM too. So they are on the full line. A
-// Trusted Boot system is on the uki line whatever its GPU key says.
+// Line is the image line this system upgrades along. Every desktop is on the
+// full line, whatever its GPU key says: a desktop installed from a vm ISO
+// (up to v0.3.3) or from v0.0.7 or earlier (no GPU key) upgrades to
+// <flavor>-<tag>, which runs in a VM too, and its release file then says
+// GPU=full. Only the agent is on the vm line. A Trusted Boot system is on
+// the uki line whatever its GPU key says.
 func (r Release) Line() string {
 	if r.TrustedBoot {
 		return LineUKI
 	}
-	if r.GPU == GPUVM {
+	if r.GPU == GPUVM && r.Flavor == FlavorAgent {
 		return GPUVM
 	}
 	return GPUFull
 }
 
+// Image is the image line the running system was installed from: Line, but
+// GPUVM for a desktop installed from a vm ISO that has not upgraded yet.
+func (r Release) Image() string {
+	if r.GPU == GPUVM && !r.TrustedBoot {
+		return GPUVM
+	}
+	return r.Line()
+}
+
 // LineTag is the image tag release.yml pushes for a flavor, line and release.
-// The uki line includes the server edition; the agent has no uki line.
+// The uki line includes the server edition; the agent has no uki line. Every
+// other line is <flavor>-<tag>.
 func LineTag(flavor, line, tag string) string {
 	if line == LineUKI && flavor != FlavorAgent {
 		return flavor + "-" + LineUKI + "-" + tag
-	}
-	if line == GPUVM && flavor != FlavorAgent && flavor != FlavorServer {
-		return flavor + "-" + GPUVM + "-" + tag
 	}
 	return flavor + "-" + tag
 }

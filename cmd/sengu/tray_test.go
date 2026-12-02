@@ -410,14 +410,13 @@ func TestTrayClicks(t *testing.T) {
 	f := &trayFake{st: Status{State: StateRebootPending, Installed: "v0.1.0"}}
 	h := startTray(t, dialFake(f), time.Hour, time.Hour)
 	h.ui.waitView(t, "reboot", func(v trayView) bool { return v.Icon == "reboot" })
-	for _, id := range []string{"install-latest", "releases/v0.2.0", "switch/i3", "gpu/vm", "advanced", "cancel"} {
+	for _, id := range []string{"install-latest", "releases/v0.2.0", "switch/i3", "advanced", "cancel"} {
 		h.app.clicks <- id
 	}
 	want := [][]string{
 		{"upgrade", "--pause-on-error"},
 		{"upgrade", "--pause-on-error", "--version", "v0.2.0"},
 		{"switch", "i3", "--pause-on-error"},
-		{"switch", "--gpu", "vm", "--pause-on-error"},
 		{"upgrade", "--pause-on-error", "--image", "-"},
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -459,7 +458,7 @@ func TestTrayOpensSenguSystem(t *testing.T) {
 	h.ui.waitView(t, "the system item", func(v trayView) bool {
 		return v.Icon == "busy" && len(v.Menu) > 0 && v.Menu[len(v.Menu)-1].ID == "system"
 	})
-	ids := []string{"install-latest", "releases/v0.2.0", "advanced", "switch/i3", "gpu/vm", "extensions", "recovery", "system"}
+	ids := []string{"install-latest", "releases/v0.2.0", "advanced", "switch/i3", "extensions", "recovery", "system"}
 	for _, id := range ids {
 		h.app.clicks <- id
 	}
@@ -477,7 +476,7 @@ func TestTrayOpensSenguSystem(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []string{"updates", "updates", "updates", "desktop", "desktop", "extensions", "security", "updates"}
+	want := []string{"updates", "updates", "updates", "desktop", "extensions", "security", "updates"}
 	if !reflect.DeepEqual(pages, want) {
 		t.Fatalf("pages %q, want %q", pages, want)
 	}
@@ -492,7 +491,7 @@ func TestTrayOpensSenguSystem(t *testing.T) {
 func TestSystemPage(t *testing.T) {
 	for id, want := range map[string]string{
 		"install-latest": "updates", "releases/v1.0.0": "updates", "advanced": "updates",
-		"switch/niri": "desktop", "gpu/full": "desktop", "extensions": "extensions",
+		"switch/niri": "desktop", "extensions": "extensions",
 		"recovery": "security", "system": "updates",
 	} {
 		if got, ok := systemPage(id); !ok || got != want {

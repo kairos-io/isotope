@@ -1805,7 +1805,7 @@ msgid "This is not a Sengu image. Install it anyway?"
 msgstr ""
 
 #: cmd/sengu-system/model.go
-msgid "This is the virtual machine image: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working. Later upgrades stay on the virtual machine image."
+msgid "This is a virtual machine image of an older release: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working."
 msgstr ""
 
 #: cmd/sengu-system/model.go
@@ -3079,11 +3079,6 @@ msgid "the %s desktop"
 msgstr ""
 
 #: cmd/sengu-system/page_desktop.go
-#, go-format
-msgid "the %s image"
-msgstr ""
-
-#: cmd/sengu-system/page_desktop.go
 msgid "Cannot switch"
 msgstr ""
 
@@ -3098,7 +3093,7 @@ msgid "No release was found."
 msgstr ""
 
 #: cmd/sengu-system/page_desktop.go
-msgid "Sengu comes with four desktops, each in a hardware and a virtual machine image. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot."
+msgid "Sengu comes with four desktops. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot."
 msgstr ""
 
 #: cmd/sengu-system/page_desktop.go
@@ -3136,19 +3131,6 @@ msgstr ""
 
 #: cmd/sengu-system/page_desktop.go
 msgid "Running"
-msgstr ""
-
-#: cmd/sengu-system/page_desktop.go
-#: cmd/sengu-system/page_other.go
-msgid "Image"
-msgstr ""
-
-#: cmd/sengu-system/page_desktop.go
-msgid "Switch to the virtual machine image"
-msgstr ""
-
-#: cmd/sengu-system/page_desktop.go
-msgid "Switch to the hardware image"
 msgstr ""
 
 #: cmd/sengu-system/page_desktop.go
@@ -3907,6 +3889,10 @@ msgstr ""
 
 #: cmd/sengu-system/page_other.go
 msgid "Built on Hadron"
+msgstr ""
+
+#: cmd/sengu-system/page_other.go
+msgid "Image"
 msgstr ""
 
 #: cmd/sengu-system/page_other.go

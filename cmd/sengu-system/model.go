@@ -196,7 +196,7 @@ func overrideQuestion(info InspectInfo, advanced bool) string {
 // lineWarning says what installing an image of line changes (cmd/sengu/main.go).
 func lineWarning(line string) string {
 	if line == isorelease.GPUVM {
-		return i18n.T("This is the virtual machine image: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working. Later upgrades stay on the virtual machine image.")
+		return i18n.T("This is a virtual machine image of an older release: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working.")
 	}
 	return i18n.T("This is the hardware image: it adds Intel and AMD GPU drivers and firmware, about 600 MB more. Later upgrades stay on the hardware image.")
 }

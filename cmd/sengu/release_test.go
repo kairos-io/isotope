@@ -80,21 +80,21 @@ func TestLoadReleaseRejectsMissingKeys(t *testing.T) {
 	}
 }
 
-// The line decides the image an upgrade pulls. A release file without a GPU
-// key (v0.0.7 and earlier) follows the full line, the tag its own updater
-// already pulls; the agent has one line whatever the key says.
+// The line decides the image an upgrade pulls. Every desktop follows the full
+// line: one without a GPU key (v0.0.7 and earlier) or installed from a vm ISO
+// (up to v0.3.3) too. The agent has one line whatever the key says.
 func TestReleaseLines(t *testing.T) {
 	cases := []struct {
 		flavor, gpu, line, image string
 	}{
 		{"sway", "", gpuFull, "ghcr.io/kairos-io/sengu:sway-v0.2.0"},
 		{"sway", "full", gpuFull, "ghcr.io/kairos-io/sengu:sway-v0.2.0"},
-		{"sway", "vm", gpuVM, "ghcr.io/kairos-io/sengu:sway-vm-v0.2.0"},
-		{"cosmic", "vm", gpuVM, "ghcr.io/kairos-io/sengu:cosmic-vm-v0.2.0"},
+		{"sway", "vm", gpuFull, "ghcr.io/kairos-io/sengu:sway-v0.2.0"},
+		{"cosmic", "vm", gpuFull, "ghcr.io/kairos-io/sengu:cosmic-v0.2.0"},
 		{"agent", "vm", gpuVM, "ghcr.io/kairos-io/sengu:agent-v0.2.0"},
 		{"agent", "", gpuFull, "ghcr.io/kairos-io/sengu:agent-v0.2.0"},
 		{"server", "full", gpuFull, "ghcr.io/kairos-io/sengu:server-v0.2.0"},
-		{"server", "vm", gpuVM, "ghcr.io/kairos-io/sengu:server-v0.2.0"},
+		{"server", "vm", gpuFull, "ghcr.io/kairos-io/sengu:server-v0.2.0"},
 	}
 	for _, c := range cases {
 		body := strings.Replace(goodRelease, "FLAVOR=sway", "FLAVOR="+c.flavor, 1)

@@ -29,7 +29,7 @@ ARG BASE_IMAGE=ghcr.io/kairos-io/hadron:main
 # renovate: datasource=docker depName=ghcr.io/kairos-io/hadron-layers/smartmontools
 ARG SMARTMONTOOLS_LAYER_VERSION=7.5
 # The QEMU guest agent comes from its hadron-layers layer (statically linked,
-# files under /usr only), on the vm image line only: see the guest-tools stages.
+# files under /usr only), on every desktop image: see the guest-tools stage.
 # renovate: datasource=docker depName=ghcr.io/kairos-io/hadron-layers/qemu-guest-agent
 ARG QEMU_GUEST_AGENT_LAYER_VERSION=11.1.3
 # The image of the glibc container (`sengu glibc`, the Distrobox named
@@ -472,17 +472,13 @@ RUN mkdir -p /intel-media-driver
 
 FROM intel-media-driver-${GPU} AS intel-media-driver
 
-# Guest tools, GPU=vm only: qemu-ga, qemu-guest-agent.service and the udev rule
-# that starts the unit when the host presents the org.qemu.guest_agent.0 virtio
-# port. The unit is not enabled (no wants link): the port exists only in a QEMU
-# VM, so on real hardware the agent never starts. GPU=full (real hardware) gets
-# none of it. Copied in desktop-default, so the agent image (built on i3 vm)
-# has it too; the server has no vm line.
-FROM ghcr.io/kairos-io/hadron-layers/qemu-guest-agent:${QEMU_GUEST_AGENT_LAYER_VERSION} AS guest-tools-vm
-
-FROM scratch AS guest-tools-full
-
-FROM guest-tools-${GPU} AS guest-tools
+# Guest tools, on every line: qemu-ga, qemu-guest-agent.service and the udev
+# rule that starts the unit when the host presents the org.qemu.guest_agent.0
+# virtio port. The unit is not enabled (no wants link): the port exists only in
+# a QEMU VM, so on real hardware the agent never starts. Copied in
+# desktop-default, so every desktop and the agent image (built on i3) have it;
+# the server does not.
+FROM ghcr.io/kairos-io/hadron-layers/qemu-guest-agent:${QEMU_GUEST_AGENT_LAYER_VERSION} AS guest-tools
 
 
 FROM toolchain AS mesa
@@ -7134,7 +7130,7 @@ COPY --from=desktop-rootfs / /
 # their cache keys; all four desktops (and the agent, built on the i3 image)
 # take it from this one place.
 COPY --from=intel-media-driver /intel-media-driver /
-# QEMU guest agent (GPU=vm; empty on full). Not enabled: the udev rule starts it.
+# QEMU guest agent. Not enabled: the udev rule starts it.
 COPY --from=guest-tools / /
 # Runtime libraries provided by the toolchain but not the base image
 COPY --from=toolchain /usr/lib/libffi.so* /usr/lib/

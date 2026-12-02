@@ -1,6 +1,6 @@
 # Desktop and image
 
-You can change an installed computer to another desktop, or to another image. Your files and your apps stay. Only an administrator can do this.
+You can change an installed computer to another desktop. Your files and your apps stay. Only an administrator can do this.
 
 Open the page: press [[Super+Escape]], choose **System**, then choose **Desktop & image**.
 
@@ -19,21 +19,11 @@ In a terminal, use `sengu switch niri`. Use `cosmic`, `niri`, `sway` or `i3`.
 
 If you do not like the new desktop, you can [go back to the previous version](rollback.md), or switch again.
 
-## Change the image
+## The image
 
-Each desktop has two images:
+Each desktop has one image. It has the graphics drivers for Intel, AMD and NVIDIA cards, the firmware for Wi-Fi, Bluetooth and sound, and the drivers for virtual machines.
 
-| Image | For |
-|---|---|
-| Hardware | PCs and laptops. It has the graphics drivers for Intel, AMD and NVIDIA cards, and the firmware for Wi-Fi, Bluetooth and sound. |
-| Virtual machine | Virtual machines. It has no hardware drivers and no firmware. |
-
-If you installed the virtual machine image on a real computer, the screen is drawn in software and can be slow. A notification then tells you to change to the hardware image.
-
-1. Under **Image**, click **Switch to the hardware image** or **Switch to the virtual machine image**.
-2. Confirm, then restart when the installation is done.
-
-In a terminal, use `sengu switch --gpu full` for the hardware image, or `sengu switch --gpu vm`.
+Releases up to v0.3.3 also had a virtual machine image, without hardware drivers. A computer installed from it changes to the standard image at its next update. Until then, on a real computer the screen is drawn in software and can be slow.
 
 ## The Trusted Boot edition
 

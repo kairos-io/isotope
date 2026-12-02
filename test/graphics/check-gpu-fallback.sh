@@ -147,8 +147,8 @@ text=$(note --print)
 check "notice: titled Software rendering" test "$(printf '%s\n' "$text" | head -n1)" = "Software rendering"
 check "notice: names the kernel driver" has '.*GPU (radeon), so the processor draws the screen.*' "$text"
 printf 'FLAVOR=sway\nGPU=vm\n' > "$t/release"
-check "notice: the vm image line on a real GPU points to the standard image" \
-    has '.*image is for virtual machines.*standard image in Sengu System, Desktop & image.*' "$(note --print)"
+check "notice: a vm image on a real GPU points to the next update" \
+    has '.*image is for virtual machines.*next update in Sengu System, Updates.*standard image.*' "$(note --print)"
 printf 'FLAVOR=sway\nGPU=full\n' > "$t/release"
 echo "firmware simple-framebuffer: software (llvmpipe)" > "$marker"
 check "notice: the firmware framebuffer gets the nomodeset text" has '.*nomodeset.*' "$(note --print)"

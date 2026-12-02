@@ -23,9 +23,8 @@ env:
   # is never floated to a moving tag such as `latest`.
   SYFT_IMAGE: anchore/syft:v1.29.0
   # Upgradable images. sengu-update on an installed system pulls
-  # $IMAGE_REPO:<flavor>-<tag> (GPU=full, the standard images for real
-  # machines) or $IMAGE_REPO:<flavor>-vm-<tag> (GPU=vm, for virtual machines),
-  # by the GPU line in /etc/sengu/release, and only for a
+  # $IMAGE_REPO:<flavor>-<tag> (GPU=full, for real and virtual machines),
+  # <flavor>-uki-<tag> on Trusted Boot, or agent-<tag>, and only for a
   # published release that carries an uploaded .build.json manifest
   # (cmd/sengu/github.go), so an image pushed here is invisible to users until
   # the release job below has verified and uploaded every asset.
@@ -39,7 +38,7 @@ env:
   # ISO build and the gates on the exact same tag.
   AGENT_IMAGE: agent-desktop:dev
   # Registry build cache (see CACHE_REF in the Makefile). Each image reads and
-  # writes $CACHE_REF-<flavor> (vm line) or $CACHE_REF-<flavor>-full, so the
+  # writes $CACHE_REF-<flavor>-full (the agent's i3 base: $CACHE_REF-i3), so the
   # next release only rebuilds the stages that changed. Pull requests read the same refs (agent-gates.yml).
   CACHE_REF: ghcr.io/${{ github.repository }}:buildcache
   CACHE_PUSH: "true"
@@ -169,10 +168,9 @@ jobs:
   # by a hash of everything it is built from (`make print-stage-key`), so a
   # release rebuilds a half only when its inputs changed. The cosmic build job
   # then uses them in place of compiling COSMIC. From Mesa, COSMIC links only
-  # libgbm.so.1, which is the same on every GPU line, so each half is built
-  # once, on the full line, and both lines use it: the Makefile keys and
-  # builds the halves with GPU=full whatever GPU says, and
-  # test/cosmic/check-cosmic-libs.sh proves they resolve in each image.
+  # libgbm.so.1. The halves are built on the full line: the Makefile keys and
+  # builds them with GPU=full whatever GPU says, and
+  # test/cosmic/check-cosmic-libs.sh proves they resolve in the image.
   cosmic:
     name: Prebuild COSMIC ${{ matrix.part }}
     needs: llvm
@@ -260,12 +258,14 @@ jobs:
           make DESKTOP=cosmic GPU="$GPU" stage-image
           scripts/retry.sh 5 15 docker push "$STAGE_OUT"
 
-  # Every flavor in two lines. full (GPU=full FIRMWARE=true) is the standard
-  # one: Mesa's Intel (iris, crocus, i915), AMD (radeonsi, r600, r300) and
-  # NVIDIA (nouveau) drivers, their Vulkan and VA-API drivers and
-  # linux-firmware for real
-  # Intel, AMD and NVIDIA machines, with llvmpipe for VMs too. vm (GPU=vm) has
-  # only the virtual and software drivers and no firmware: smaller, for VMs.
+  # Every desktop in one line, GPU=full FIRMWARE=true: Mesa's Intel (iris,
+  # crocus, i915), AMD (radeonsi, r600, r300) and NVIDIA (nouveau) drivers,
+  # their Vulkan and VA-API drivers and linux-firmware for real machines, and
+  # the virtual and software drivers (virgl, svga, llvmpipe) and the QEMU
+  # guest agent for virtual machines. Releases up to v0.3.3 also had a vm line
+  # (GPU=vm), <flavor>-vm-<tag>; the push step below still tags each desktop
+  # image under that name, so those systems upgrade onto this line. Only the
+  # agent is built GPU=vm (build-agent).
   # The server edition (no desktop) has one line, server-<tag>; it is GPU=full
   # only to name that line, and takes network card firmware instead of the
   # desktop set.
@@ -296,7 +296,6 @@ jobs:
           - niri
         gpu:
           - full
-          - vm
         include:
           - desktop: server
             gpu: full
@@ -304,9 +303,8 @@ jobs:
       DESKTOP: ${{ matrix.desktop }}
       GPU: ${{ matrix.gpu }}
       FIRMWARE: ${{ matrix.gpu == 'full' && 'true' || 'false' }}
-      # The name of the line in asset names and image tags: <flavor>-<tag>
-      # for full, <flavor>-vm-<tag> for vm.
-      LINE: ${{ matrix.desktop }}${{ matrix.gpu == 'vm' && '-vm' || '' }}
+      # The name of the line in asset names and image tags: <flavor>-<tag>.
+      LINE: ${{ matrix.desktop }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       LLVM_IMAGE: ${{ needs.llvm.result == 'success' && needs.llvm.outputs.image || '' }}
 
@@ -397,8 +395,8 @@ jobs:
         shell: bash
         run: test/graphics/check-desktop-gl.sh "${DESKTOP}-desktop:dev"
 
-      # The COSMIC halves are the full line's on every line: each binary must
-      # find its libraries and symbols in this image.
+      # Each binary of the prebuilt COSMIC halves must find its libraries and
+      # symbols in this image.
       - name: Check the COSMIC libraries
         if: matrix.desktop == 'cosmic'
         shell: bash
@@ -412,11 +410,11 @@ jobs:
         shell: bash
         run: test/boot-ux/check-boot-units.sh "${DESKTOP}-desktop:dev"
 
-      # The QEMU guest agent is on the vm line only.
+      # The QEMU guest agent, for desktops run in a virtual machine.
       - name: Check guest agent
         if: matrix.desktop != 'server'
         shell: bash
-        run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev" "$GPU"
+        run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev"
 
       # The live desktop's contract on the image: login screen gates and
       # stages, sengu-not-live on every lock and tray line, the backup
@@ -655,6 +653,20 @@ jobs:
           # tag: a tag can move after signing, a digest cannot.
           digest="$(scripts/push-image.sh "$target")"
           scripts/retry.sh 5 15 cosign sign --yes "${IMAGE_REPO}@${digest}"
+          # A desktop installed from a vm ISO (up to v0.3.3) runs an updater
+          # that pulls <flavor>-vm-<tag>. The same image under that tag (same
+          # digest, so the signature above covers it) moves it onto this line:
+          # the image's release file says GPU=full, so its next upgrade pulls
+          # <flavor>-<tag>.
+          if [[ "$DESKTOP" != server ]]; then
+            vm_target="${IMAGE_REPO}:${DESKTOP}-vm-${RELEASE_TAG}"
+            docker tag "${DESKTOP}-desktop:dev" "$vm_target"
+            vm_digest="$(scripts/push-image.sh "$vm_target")"
+            if [[ "$vm_digest" != "$digest" ]]; then
+              echo "$vm_target is $vm_digest, not $digest" >&2
+              exit 1
+            fi
+          fi
 
       - name: Upload ${{ matrix.desktop }} (${{ matrix.gpu }}) workflow artifact
         uses: actions/upload-artifact@v7
@@ -665,7 +677,7 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # COSMIC in both lines: the build job's steps, after the COSMIC prebuilds.
+  # COSMIC: the build job's steps, after the COSMIC prebuilds.
   # Only this job waits for them; the other variants start as soon as LLVM is
   # there. A failed prebuild does not stop the release: the build then
   # compiles that half itself, which may not fit in this job's budget.
@@ -687,20 +699,19 @@ jobs:
           - cosmic
         gpu:
           - full
-          - vm
     # The same environment as the build job.
     env:
       DESKTOP: ${{ matrix.desktop }}
       GPU: ${{ matrix.gpu }}
       FIRMWARE: ${{ matrix.gpu == 'full' && 'true' || 'false' }}
-      LINE: ${{ matrix.desktop }}${{ matrix.gpu == 'vm' && '-vm' || '' }}
+      LINE: ${{ matrix.desktop }}
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       LLVM_IMAGE: ${{ needs.llvm.result == 'success' && needs.llvm.outputs.image || '' }}
     steps: *build-steps
 
-  # Trusted Boot edition: every full line (sway, i3, cosmic, niri) and the
-  # server, because Trusted Boot is for real machines with a TPM. Not the vm
-  # lines and not the agent. Off until the repository variable
+  # Trusted Boot edition: every desktop (sway, i3, cosmic, niri) and the
+  # server, because Trusted Boot is for real machines with a TPM. Not the
+  # agent. Off until the repository variable
   # TRUSTED_BOOT_RELEASE is "true" and the signing keys below are set; see
   # docs/TRUSTED_BOOT_KEYS.md and
   # docs/superpowers/specs/2026-11-07-trusted-boot-edition-design.md.
@@ -1116,7 +1127,7 @@ jobs:
       # agent too.
       - name: Check guest agent
         shell: bash
-        run: test/vm/check-guest-agent.sh "$AGENT_IMAGE" vm
+        run: test/vm/check-guest-agent.sh "$AGENT_IMAGE"
 
       # No automatic updates either: Dockerfile.agent removes the timer and
       # the unit with the update service.
@@ -1337,10 +1348,10 @@ jobs:
           sboms=(release/*.spdx.json)
           manifests=(release/*.build.json)
 
-          # Four flavors in two lines each, the server edition and the agent,
-          # and with Trusted Boot on, a UKI ISO of each full line and the server.
-          want=10
-          [[ "$TRUSTED_BOOT_RELEASE" == true ]] && want=15
+          # Four desktops, the server edition and the agent, and with Trusted
+          # Boot on, a UKI ISO of each desktop and the server.
+          want=6
+          [[ "$TRUSTED_BOOT_RELEASE" == true ]] && want=11
           if (( ${#isos[@]} != want \
              || ${#checksums[@]} != want \
              || ${#sboms[@]} != want \
@@ -1384,9 +1395,8 @@ jobs:
               and (.firmware == (.gpu == "full"))
               and (.trusted_boot | type == "boolean")
               and (if .trusted_boot then .gpu == "full" and .desktop_flavor != "agent" else true end)
-              and (if .desktop_flavor == "agent" then .gpu == "vm" else true end)
-              and (if .desktop_flavor == "server" then .gpu == "full" else true end)
-              and (.iso == "sengu-\(.desktop_flavor)\(if .trusted_boot then "-uki" elif .gpu == "vm" and .desktop_flavor != "agent" then "-vm" else "" end)-\(.release_tag)-amd64.iso")
+              and (if .desktop_flavor == "agent" then .gpu == "vm" else .gpu == "full" end)
+              and (.iso == "sengu-\(.desktop_flavor)\(if .trusted_boot then "-uki" else "" end)-\(.release_tag)-amd64.iso")
               and (if .desktop_flavor == "i3" or .desktop_flavor == "agent"
                    then (.xlibre_version | type == "string" and length > 0)
                    else .xlibre_version == null end)
@@ -1410,7 +1420,7 @@ jobs:
           # Exactly one manifest per flavor and line, so a duplicated build
           # cannot pass the count check while one is missing.
           lines="$(jq -r '"\(.desktop_flavor)/\(.gpu)\(if .trusted_boot then "/uki" else "" end)"' ./*.build.json | sort | tr '\n' ' ')"
-          expected="agent/vm cosmic/full cosmic/vm i3/full i3/vm niri/full niri/vm server/full sway/full sway/vm"
+          expected="agent/vm cosmic/full i3/full niri/full server/full sway/full"
           if [[ "$TRUSTED_BOOT_RELEASE" == true ]]; then
             expected+=" cosmic/full/uki i3/full/uki niri/full/uki server/full/uki sway/full/uki"
           fi
@@ -1436,6 +1446,8 @@ jobs:
             echo "https://github.com/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${name#*/}/settings" >&2
             exit 1
           fi
+          # <flavor>-vm-<tag> is the same image as <flavor>-<tag>, for the
+          # systems installed from a vm ISO (see the build job).
           lines=(sway i3 cosmic niri sway-vm i3-vm cosmic-vm niri-vm server agent)
           [[ "$TRUSTED_BOOT_RELEASE" == true ]] && lines+=(sway-uki i3-uki cosmic-uki niri-uki server-uki)
           for line in "${lines[@]}"; do

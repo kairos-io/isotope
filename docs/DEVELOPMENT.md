@@ -83,16 +83,15 @@ kairos-init from the Kairos monorepo (`ghcr.io/kairos-io/kairos/kairos-init:mast
   portal's Settings interface. On Sway, i3 and niri the GTK portal reads it
   from a GSettings vendor override (`color-scheme='prefer-dark'`, GTK3 theme
   `Adwaita-dark`); on COSMIC the COSMIC portal reports COSMIC's own theme.
-- **Two images per desktop:** the standard one, for desktops and laptops, has
-  Mesa's Intel (`iris`, `crocus`, `i915`), AMD (`radeonsi`, `r600`, `r300`)
+- **One image per desktop,** for PCs, laptops and virtual machines: Mesa's
+  Intel (`iris`, `crocus`, `i915`), AMD (`radeonsi`, `r600`, `r300`)
   and NVIDIA (`nouveau`) GL drivers, their Vulkan drivers (`anv`, `hasvk`,
   `radv`, NVK) and VA-API video drivers, a
   chosen part of `linux-firmware`, Intel SOF audio firmware and CPU microcode
-  (`GPU=full FIRMWARE=true`). The VM one has only
-  `llvmpipe`, `virgl` and the other virtual drivers (Vulkan: `lavapipe`
-  and venus), and no firmware
-  (`GPU=vm`, the default of a local build). Both run in a VM; the VM one is
-  smaller. See [Releases](#releases).
+  (`GPU=full FIRMWARE=true`), and `llvmpipe`, `virgl` and the other virtual
+  drivers. A local build defaults to `GPU=vm`: only the virtual drivers
+  (Vulkan: `lavapipe` and venus) and no firmware, which builds faster; the
+  agent appliance is released that way. See [Releases](#releases).
 
 ## Build
 
@@ -144,8 +143,7 @@ kept under `build/sway-desktop/` and `build/i3-desktop/`.
   sengu                        # installed vs latest release (same as `status`)
   sengu upgrade                # install the latest; asks, then offers a reboot
   sengu upgrade --version v0.1.2   # a specific release (also rolls back)
-  sengu switch <flavor>        # move to another flavor's image line
-  sengu switch --gpu vm        # move to the VM image (--gpu full: back)
+  sengu switch <flavor>        # move to another desktop
   sengu reboot                 # reboot into the installed upgrade
   sengu rollback               # boot the previous system once (no download)
   ```
@@ -233,12 +231,13 @@ git tag -a v1.0.0 -m "Sengu v1.0.0"
 git push origin v1.0.0
 ```
 
-Every desktop flavor is released in two lines:
-
-| Line | Build | ISO and upgrade image | For |
-| --- | --- | --- | --- |
-| full | `GPU=full FIRMWARE=true` | `sengu-<flavor>-<tag>-amd64.iso`, `:<flavor>-<tag>` | desktops and laptops: Intel and AMD GPU drivers, Wi-Fi, Bluetooth, GPU and audio firmware, CPU microcode. Also runs in a VM (llvmpipe, virgl) |
-| vm | `GPU=vm` | `sengu-<flavor>-vm-<tag>-amd64.iso`, `:<flavor>-vm-<tag>` | virtual machines: about 0.4 GB smaller, no hardware GPU, Vulkan or VA-API drivers, no firmware |
+Every desktop flavor is released in one line, built with
+`GPU=full FIRMWARE=true`: `sengu-<flavor>-<tag>-amd64.iso` and
+`:<flavor>-<tag>`. It has the Intel, AMD and NVIDIA GPU drivers, Wi-Fi,
+Bluetooth, GPU and audio firmware and CPU microcode for real machines, and
+the virtual drivers (llvmpipe, virgl, svga) and the QEMU guest agent for
+virtual machines. Releases up to v0.3.3 also had a vm line
+(`sengu-<flavor>-vm-<tag>-amd64.iso`, `:<flavor>-vm-<tag>`).
 
 The agent is a VM appliance and has one line, built with `GPU=vm`:
 `sengu-agent-<tag>-amd64.iso` and `:agent-<tag>`.
@@ -254,21 +253,24 @@ Every release also pushes the upgrade images above to
 `ghcr.io/kairos-io/sengu` (the agent image only after all five
 gates pass). `sengu-update` installs those; it only considers tags GitHub
 reports as the latest *published* release. An installed system stays on its
-line: `/etc/sengu/release` records `GPU=full` or `GPU=vm`, and upgrades
-pull the image of that line. Systems installed from v0.0.7 or earlier have no
-`GPU` key and follow the full line (their own updater already pulls
-`<flavor>-<tag>`). `sengu-update switch --gpu vm|full` or the tray menu moves a
-system to the other line. Each pushed image is signed with cosign (keyless, by
+line: a desktop upgrades to `<flavor>-<tag>` whatever `/etc/sengu/release`
+says in `GPU` (`isorelease.Release.Line`); only the agent is on the vm line.
+A desktop installed from a vm ISO (up to v0.3.3) says `GPU=vm`: its own
+updater pulls `<flavor>-vm-<tag>`, which every release still pushes as the
+same image as `<flavor>-<tag>`, so its first upgrade installs the full image
+and later ones follow `<flavor>-<tag>`. Systems installed from v0.0.7 or
+earlier have no `GPU` key and follow the full line too. Each pushed image is signed with cosign (keyless, by
 digest) and labelled with its flavor, line and release tag;
 `scripts/release-manifest.sh` fails the release if they disagree.
 
-Each release carries forty files — ten ISOs (four flavors in two lines, the
+Each release carries twenty-four files — six ISOs (four desktops, the
 server edition and the agent), and for every ISO a checksum, an SPDX SBOM, and a build
-manifest:
+manifest (with Trusted Boot on, five more ISOs: a UKI ISO of each desktop and the
+server):
 
 | Asset | Contents |
 | --- | --- |
-| `sengu-<flavor>[-vm]-<tag>-amd64.iso` | the bootable installer |
+| `sengu-<flavor>-<tag>-amd64.iso` | the bootable installer |
 | `….iso.sha256` | its SHA-256, in `sha256sum --check` format |
 | `….iso.spdx.json` | SPDX JSON SBOM of the OCI image the ISO wraps, produced by `anchore/syft:v1.29.0` |
 | `….iso.build.json` | the build manifest described below |

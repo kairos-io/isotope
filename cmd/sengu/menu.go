@@ -129,16 +129,6 @@ func BuildMenu(st Status, releases []Latest, flavor, line string) []MenuItem {
 		sw = append(sw, MenuItem{ID: "switch/" + f, Label: flavorLabels[f], Enabled: can})
 	}
 	menu = append(menu, MenuItem{ID: "switch", Label: i18n.T("Switch desktop"), Enabled: can, Children: sw})
-	// The other image line, the way the switch above offers the other
-	// desktops: a terminal shows what changes and asks. Trusted Boot has
-	// one line, the signed UKI, so nothing to switch to.
-	switch line {
-	case lineUKI:
-	case gpuVM:
-		menu = append(menu, MenuItem{ID: "gpu/" + gpuFull, Label: i18n.T("Switch to the hardware image"), Enabled: can})
-	default:
-		menu = append(menu, MenuItem{ID: "gpu/" + gpuVM, Label: i18n.T("Switch to the virtual machine image"), Enabled: can})
-	}
 
 	return finishMenu(menu, st, can, line)
 }

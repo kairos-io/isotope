@@ -11,12 +11,7 @@ Sengu installs from a USB stick. The desktop ISOs start a live desktop first, so
 
 ## Download the ISO
 
-Go to the [download section of the Sengu website](../index.html#download). Each desktop has two ISOs:
-
-| ISO | Use it on |
-|---|---|
-| `sengu-<desktop>-<version>-amd64.iso` | Laptops and desktop PCs. It has the graphics drivers and the Wi-Fi, Bluetooth and audio firmware. |
-| `sengu-<desktop>-vm-<version>-amd64.iso` | Virtual machines. It is smaller and has no hardware drivers. |
+Go to the [download section of the Sengu website](../index.html#download). Each desktop has one ISO, `sengu-<desktop>-<version>-amd64.iso`. Use it on laptops, desktop PCs and virtual machines. It has the graphics drivers and the Wi-Fi, Bluetooth and audio firmware.
 
 If you do not know which desktop to choose, choose COSMIC. You can change to another desktop later. See [Desktop and image](desktop-and-image.md).
 

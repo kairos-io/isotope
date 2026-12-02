@@ -96,10 +96,10 @@ installed machine to another desktop and keeps your files.
 
 1. **Download an ISO** from the [latest release](https://github.com/kairos-io/sengu/releases/latest).
 
-   | File | Use it on |
-   |---|---|
-   | `sengu-<desktop>-<version>-amd64.iso` | Laptops and desktops. Includes the Intel, AMD and NVIDIA (nouveau) graphics drivers, the Wi-Fi, Bluetooth, GPU and audio firmware, and CPU microcode. |
-   | `sengu-<desktop>-vm-<version>-amd64.iso` | Virtual machines. About 0.3 GB smaller. |
+   Each desktop has one ISO, `sengu-<desktop>-<version>-amd64.iso`, for
+   laptops, desktops and virtual machines. It includes the Intel, AMD and
+   NVIDIA (nouveau) graphics drivers, the Wi-Fi, Bluetooth, GPU and audio
+   firmware, CPU microcode, and the QEMU guest agent.
 
    Each ISO comes with a `.sha256` checksum, an SPDX SBOM and a build manifest
    that names every source it was built from.

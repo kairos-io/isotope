@@ -310,8 +310,6 @@ func (a *trayApp) click(c daemonClient, id string) {
 		err = a.launch("upgrade", "--pause-on-error", "--version", strings.TrimPrefix(id, "releases/"))
 	case strings.HasPrefix(id, "switch/"):
 		err = a.launch("switch", strings.TrimPrefix(id, "switch/"), "--pause-on-error")
-	case strings.HasPrefix(id, "gpu/"):
-		err = a.launch("switch", "--gpu", strings.TrimPrefix(id, "gpu/"), "--pause-on-error")
 	case id == "advanced":
 		err = a.launch("upgrade", "--pause-on-error", "--image", "-")
 	case id == "extensions":
@@ -452,7 +450,7 @@ func systemPage(id string) (page string, ok bool) {
 	switch {
 	case id == "system", id == "install-latest", id == "advanced", strings.HasPrefix(id, "releases/"):
 		return "updates", true
-	case strings.HasPrefix(id, "switch/"), strings.HasPrefix(id, "gpu/"):
+	case strings.HasPrefix(id, "switch/"):
 		return "desktop", true
 	case id == "extensions":
 		return "extensions", true

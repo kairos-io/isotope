@@ -61,7 +61,7 @@ func TestOfferFollowsTheTraysRules(t *testing.T) {
 func TestReleaseRefIsTheCLIs(t *testing.T) {
 	rel := isorelease.Release{Flavor: "sway", ImageRepo: "quay.io/kairos/sengu", GPU: isorelease.GPUVM}
 	for _, c := range []struct{ flavor, line, want string }{
-		{"sway", rel.Line(), "quay.io/kairos/sengu:sway-vm-v1.0.0"},
+		{"sway", rel.Line(), "quay.io/kairos/sengu:sway-v1.0.0"}, // a vm install upgrades to full
 		{"niri", isorelease.GPUFull, "quay.io/kairos/sengu:niri-v1.0.0"},
 		{"cosmic", isorelease.LineUKI, "quay.io/kairos/sengu:cosmic-uki-v1.0.0"},
 	} {

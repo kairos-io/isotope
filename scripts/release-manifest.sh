@@ -43,9 +43,9 @@ image_label() { # image, key
     || die "could not inspect the labels of $1"
 }
 
-# The line decides the tag the image is pushed as (<flavor>-<tag> or
-# <flavor>-vm-<tag>), and installed systems follow the line their image says.
-# A full image carries the firmware, a vm image does not.
+# The line is in the image's labels and release file. A full image (every
+# desktop and the server) carries the firmware; the vm image (the agent only)
+# does not.
 check_image_labels() {
   local img="$1" want_flavor="$2" want_gpu="$3" want_version="$4" got want_firmware=false
   got="$(image_label "$img" "$label_flavor")" || exit 1
@@ -79,8 +79,8 @@ case "$flavor" in
   *) die "unknown flavor: $flavor (want sway, i3, cosmic, niri, server, or agent)" ;;
 esac
 case "$flavor/$gpu" in
-  agent/vm | server/full | sway/full | sway/vm | i3/full | i3/vm | cosmic/full | cosmic/vm | niri/full | niri/vm) ;;
-  *) die "unknown line for $flavor: $gpu (want full or vm; agent is vm only, server full only)" ;;
+  agent/vm | server/full | sway/full | i3/full | cosmic/full | niri/full) ;;
+  *) die "unknown line for $flavor: $gpu (the agent is vm, every other flavor full)" ;;
 esac
 # Trusted Boot is for real machines with a TPM: the full line only, and
 # never the agent, a VM appliance.

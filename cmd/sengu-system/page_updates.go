@@ -336,7 +336,7 @@ func (p *updatesPage) Body(gtx layout.Context) layout.Dimensions {
 			return c.layout(gtx)
 		}
 		c.add(u.lead(o.Headline))
-		sub := i18n.Tf("Installed: Sengu %[1]s · %[2]s", orUnknown(st.Installed), lineLabel(u.sys.Release.Line()))
+		sub := i18n.Tf("Installed: Sengu %[1]s · %[2]s", orUnknown(st.Installed), lineLabel(u.sys.Release.Image()))
 		if st.Pin != "" {
 			sub += " · " + i18n.Tf("pinned to %s (installing the latest release removes the pin)", st.Pin)
 		}

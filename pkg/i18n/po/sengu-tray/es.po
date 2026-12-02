@@ -208,14 +208,6 @@ msgid "Switch desktop"
 msgstr "Cambiar de escritorio"
 
 #: cmd/sengu/menu.go
-msgid "Switch to the hardware image"
-msgstr "Cambiar a la imagen para hardware"
-
-#: cmd/sengu/menu.go
-msgid "Switch to the virtual machine image"
-msgstr "Cambiar a la imagen para máquina virtual"
-
-#: cmd/sengu/menu.go
 msgid "Install an image…"
 msgstr "Instalar una imagen…"
 

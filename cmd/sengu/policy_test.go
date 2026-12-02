@@ -170,7 +170,7 @@ func TestClassifyLabelledLine(t *testing.T) {
 
 func TestLineRef(t *testing.T) {
 	rel := policyRel()
-	for line, tag := range map[string]string{gpuFull: "i3-v0.0.4", gpuVM: "i3-vm-v0.0.4"} {
+	for line, tag := range map[string]string{gpuFull: "i3-v0.0.4", gpuVM: "i3-v0.0.4"} {
 		ref, err := LineRef(rel, "i3", line, "v0.0.4")
 		if err != nil || ref.Tag != tag {
 			t.Errorf("%s: got %+v, %v; want tag %s", line, ref, err, tag)

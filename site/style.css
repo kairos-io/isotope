@@ -274,7 +274,7 @@ kbd {
 .matrix-head, .dl-row {
   display: grid; grid-template-columns: 9rem 1fr; gap: 20px; align-items: start;
 }
-.matrix-head { grid-template-columns: 9rem 1fr 1fr; color: var(--dim); font-size: 0.875rem; padding-bottom: 10px; }
+.matrix-head { grid-template-columns: 9rem 1fr; color: var(--dim); font-size: 0.875rem; padding-bottom: 10px; }
 .dl-row { padding: 18px 0; border-top: 1px solid var(--overlay); }
 .dl-row-title { font-size: 1.3rem; padding-top: 12px; }
 .dl-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }

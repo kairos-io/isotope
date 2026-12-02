@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# The QEMU guest agent on a built desktop image (and the agent image).
+# The QEMU guest agent on a built image.
 #
-#   test/vm/check-guest-agent.sh [IMAGE] [vm|full]
+#   test/vm/check-guest-agent.sh [IMAGE] [present|absent]
 #
-# - vm image: qemu-ga runs, qemu-guest-agent.service and the udev rule that
-#   starts it when the virtio port appears are installed, and the unit is not
-#   enabled (no wants link: the port exists only in a QEMU VM).
-# - full image (real hardware): none of the three is installed.
-#
-# The second argument defaults to $GPU, then to vm.
+# - present (every desktop and the agent image): qemu-ga runs,
+#   qemu-guest-agent.service and the udev rule that starts it when the virtio
+#   port appears are installed, and the unit is not enabled (no wants link:
+#   the port exists only in a QEMU VM, so on real hardware it never starts).
+# - absent (the server edition): none of the three is installed.
 set -euo pipefail
 IMAGE="${1:-sway-desktop:dev}"
-GPU="${2:-${GPU:-vm}}"
+WANT="${2:-present}"
 fail=0
 run() { docker run --rm --entrypoint sh "$IMAGE" -c "$1"; }
 check() {
@@ -21,20 +20,20 @@ check() {
 
 unit=/usr/lib/systemd/system/qemu-guest-agent.service
 rule=/usr/lib/udev/rules.d/99-qemu-guest-agent.rules
-case "$GPU" in
-vm)
+case "$WANT" in
+present)
     check "qemu-ga runs" "/usr/bin/qemu-ga --version"
     check "qemu-guest-agent.service is installed" "test -f $unit"
     check "the udev rule that starts the agent is installed" "grep -q org.qemu.guest_agent.0 $rule"
     check "qemu-guest-agent.service is not enabled" \
         "! find /etc/systemd /usr/lib/systemd -name qemu-guest-agent.service -path '*.wants/*' | grep -q ."
     ;;
-full)
+absent)
     check "qemu-ga is absent" "! test -e /usr/bin/qemu-ga"
     check "qemu-guest-agent.service is absent" "! test -e $unit"
     check "the guest agent udev rule is absent" "! test -e $rule"
     ;;
-*) echo "usage: $0 [IMAGE] [vm|full]" >&2; exit 2 ;;
+*) echo "usage: $0 [IMAGE] [present|absent]" >&2; exit 2 ;;
 esac
 
 if [ "$fail" -eq 0 ]; then echo "guest-agent: ALL PASS"; else echo "guest-agent: FAILURES"; fi

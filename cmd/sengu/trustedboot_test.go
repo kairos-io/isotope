@@ -172,7 +172,8 @@ func TestClassifyGRUBLinesUnchanged(t *testing.T) {
 			t.Errorf("%s: got %+v, %v; want %+v", ref, v, err, want)
 		}
 	}
-	for line, want := range map[string]string{"": "sway-v0.0.4", gpuFull: "sway-v0.0.4", gpuVM: "sway-vm-v0.0.4"} {
+	// A desktop installed from a vm ISO upgrades to the full image.
+	for line, want := range map[string]string{"": "sway-v0.0.4", gpuFull: "sway-v0.0.4", gpuVM: "sway-v0.0.4"} {
 		r := policyRel()
 		r.GPU = line
 		if ref, err := ReleaseRef(r, "sway", "v0.0.4"); err != nil || ref.Tag != want {
@@ -209,8 +210,8 @@ func TestAdvancedNeverAllowedOnTrustedBoot(t *testing.T) {
 	}
 }
 
-// On Trusted Boot the tray offers no other line and no custom image, but
-// keeps "Switch desktop" (to the other desktops' uki images).
+// On Trusted Boot the tray offers no custom image, but keeps "Switch
+// desktop" (to the other desktops' uki images).
 func TestBuildMenuTrustedBoot(t *testing.T) {
 	st := menuStatus(StateUpToDate)
 	st.Advanced = true
@@ -229,7 +230,7 @@ func TestBuildMenuTrustedBoot(t *testing.T) {
 	}
 	// The same status on the full line still has both.
 	full := BuildMenu(st, menuReleases, "sway", gpuFull)
-	for _, id := range []string{"gpu/vm", "advanced", "switch"} {
+	for _, id := range []string{"advanced", "switch"} {
 		if _, ok := find(full, id); !ok {
 			t.Errorf("full-line menu lacks %q", id)
 		}
@@ -371,18 +372,6 @@ func TestTrustedBootSwitchesDesktopOnTheUKILine(t *testing.T) {
 	useDaemon(t, f)
 	if code, _, e := runCLI("y\nn\n", "switch", "niri"); code != exitOK || len(f.applied) == 0 || !strings.HasSuffix(f.applied[0], ":niri-uki-v0.2.0") {
 		t.Fatalf("code %d, applied %v, stderr %q", code, f.applied, e)
-	}
-}
-
-func TestTrustedBootRefusesSwitchGPU(t *testing.T) {
-	setupTrustedBoot(t, "sway")
-	for _, args := range [][]string{{"--gpu", "vm"}, {"--gpu", "full"}, {"niri", "--gpu", "vm"}} {
-		f := okDaemon()
-		useDaemon(t, f)
-		code, _, e := runCLI("y\ny\n", append([]string{"switch"}, append(args, "--yes")...)...)
-		if code != exitUsage || !strings.Contains(e, "Trusted Boot") || f.called("Apply") {
-			t.Errorf("switch %v: code %d, stderr %q, calls %v", args, code, e, f.calls)
-		}
 	}
 }
 

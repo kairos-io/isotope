@@ -52,10 +52,6 @@ DESKTOPS = [
     ("sway", "Sway"),
     ("i3", "i3"),
 ]
-LINES = [
-    ("full", "PCs and laptops"),
-    ("vm", "virtual machines"),
-]
 ISO_NAME = re.compile(
     r"^sengu-(?P<flavor>sway|i3|niri|cosmic|server)(?P<vm>-vm)?(?P<uki>-uki)?-(?P<tag>v[^/]+)-amd64\.iso$"
 )
@@ -294,11 +290,12 @@ def download_item(flavor, line, label, iso):
 def render_downloads(isos):
     rows = []
     for flavor, title in DESKTOPS:
-        cells = "".join(
-            download_item(flavor, line, f"Sengu {title} for {what}", isos.get((flavor, line)))
-            for line, what in LINES)
+        # One ISO per desktop since v0.3.4: the vm ISOs of older releases
+        # are not offered.
+        cell = download_item(flavor, "full", f"Sengu {title}", isos.get((flavor, "full")))
         rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{flavor}">{e(title)}</h3>'
-                    f'<div class="dl-cells">{cells}</div></div>')
+                    f'<div class="dl-cells">{cell}'
+                    '<p class="dl-note">For PCs, laptops and virtual machines.</p></div></div>')
     server = download_item("server", "full", "Sengu Server", isos.get(("server", "full")))
     rows.append('<div class="dl-row dl-row--server"><h3 class="dl-row-title" id="dl-server">Server</h3>'
                 f'<div class="dl-cells">{server}'

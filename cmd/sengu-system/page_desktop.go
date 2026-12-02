@@ -11,32 +11,19 @@ import (
 
 func init() { pageMakers[PageDesktop] = func(u *UI) pageView { return &desktopPage{u: u} } }
 
-// desktopPage: the running desktop and image line, and the switch to
-// another desktop or line, as `sengu switch` does: the newest release of
-// the chosen flavor and line, through the same install flow.
+// desktopPage: the running desktop and image, and the switch to another
+// desktop, as `sengu switch` does: the newest release of the chosen flavor
+// on this system's line, through the same install flow.
 type desktopPage struct {
 	u    *UI
 	list widget.List
 
 	flavors [4]widget.Clickable
-	line    widget.Clickable
 }
 
 func (p *desktopPage) Shown() {}
 
 func (p *desktopPage) Footer() (leading, trailing []guikit.Action) { return nil, nil }
-
-// otherLine is the image line a switch offers, "" on Trusted Boot (one
-// line, the signed UKI).
-func otherLine(rel isorelease.Release) string {
-	switch rel.Line() {
-	case isorelease.LineUKI:
-		return ""
-	case isorelease.GPUVM:
-		return isorelease.GPUFull
-	}
-	return isorelease.GPUVM
-}
 
 func (p *desktopPage) Update(gtx layout.Context) {
 	u := p.u
@@ -44,11 +31,6 @@ func (p *desktopPage) Update(gtx layout.Context) {
 	for i, f := range flavorNames {
 		if p.flavors[i].Clicked(gtx) && f.ID != rel.Flavor {
 			p.switchTo(f.ID, rel.Line(), i18n.Tf("the %s desktop", f.Name), i18n.T(switchWarning))
-		}
-	}
-	if p.line.Clicked(gtx) {
-		if l := otherLine(rel); l != "" {
-			p.switchTo(rel.Flavor, l, i18n.Tf("the %s image", lineLabel(l)), lineWarning(l))
 		}
 	}
 }
@@ -87,7 +69,7 @@ func (p *desktopPage) Body(gtx layout.Context) layout.Dimensions {
 	can := ok && installsAllowed(st) && u.sys.Admin
 	return u.scrolled(gtx, &p.list, func(gtx layout.Context) layout.Dimensions {
 		var c col
-		c.add(u.Heading(i18n.T("Desktop & image"), i18n.T("Sengu comes with four desktops, each in a hardware and a virtual machine image. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot.")))
+		c.add(u.Heading(i18n.T("Desktop & image"), i18n.T("Sengu comes with four desktops. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot.")))
 		c.gap(24)
 		if u.sys.ReleaseErr != "" {
 			c.add(u.errorBox(i18n.Tf("This system has no Sengu release file: %s", u.sys.ReleaseErr)))
@@ -97,7 +79,7 @@ func (p *desktopPage) Body(gtx layout.Context) layout.Dimensions {
 			c.add(u.para(i18n.T("This edition has no desktop to switch.")))
 			return c.layout(gtx)
 		}
-		c.add(u.lead(i18n.Tf("Running %[1]s · %[2]s", flavorName(rel.Flavor), lineLabel(rel.Line()))))
+		c.add(u.lead(i18n.Tf("Running %[1]s · %[2]s", flavorName(rel.Flavor), lineLabel(rel.Image()))))
 		if !ok {
 			c.gap(12)
 			c.add(u.errorBox(orUnknown(why)))
@@ -133,16 +115,7 @@ func (p *desktopPage) Body(gtx layout.Context) layout.Dimensions {
 		})
 		c.gap(10)
 		c.add(u.dim(i18n.T(switchWarning)))
-		if l := otherLine(rel); l != "" {
-			c.gap(28)
-			c.add(u.caps(i18n.T("Image")))
-			c.gap(10)
-			label := i18n.T("Switch to the virtual machine image")
-			if l == isorelease.GPUFull {
-				label = i18n.T("Switch to the hardware image")
-			}
-			c.add(u.group(u.actionRow("line", label, lineWarning(l), nil, guikit.Action{Click: &p.line, Kind: guikit.ButtonSecondary, Label: i18n.T("Switch…"), Disabled: !can})))
-		} else {
+		if rel.TrustedBoot {
 			c.gap(28)
 			c.add(u.dim(i18n.T("This system boots with Trusted Boot: it has one image, the signed UKI. Another desktop stays on it.")))
 		}

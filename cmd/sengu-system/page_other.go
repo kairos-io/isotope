@@ -145,7 +145,7 @@ func (p *aboutPage) Body(gtx layout.Context) layout.Dimensions {
 		{"Sengu", orUnknown(rel.Version)},
 		{i18n.T("Built on Hadron"), orUnknown(rel.HadronVersion)},
 		{i18n.T("Desktop"), flavorName(rel.Flavor)},
-		{i18n.T("Image"), orUnknown(lineLabel(rel.Line()))},
+		{i18n.T("Image"), orUnknown(lineLabel(rel.Image()))},
 		{i18n.T("Edition"), edition},
 		{i18n.T("Kernel"), orUnknown(u.sys.Kernel)},
 		{i18n.T("Computer name"), orUnknown(u.sys.Hostname)},

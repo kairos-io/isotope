@@ -222,26 +222,14 @@ func TestBuildMenuRollback(t *testing.T) {
 	}
 }
 
-// The menu offers the other image line, never the running one.
-func TestBuildMenuOffersTheOtherLine(t *testing.T) {
-	for line, want := range map[string]string{gpuFull: "gpu/vm", gpuVM: "gpu/full"} {
-		m := BuildMenu(menuStatus(StateUpToDate), menuReleases, "sway", line)
-		var got []string
-		for _, id := range ids(m) {
+// A desktop has one image line: the menu offers no line switch.
+func TestBuildMenuOffersNoLineSwitch(t *testing.T) {
+	for _, line := range []string{gpuFull, gpuVM} {
+		for _, id := range ids(BuildMenu(menuStatus(StateUpToDate), menuReleases, "sway", line)) {
 			if strings.HasPrefix(id, "gpu/") {
-				got = append(got, id)
+				t.Errorf("%s: menu has %q", line, id)
 			}
 		}
-		if len(got) != 1 || got[0] != want {
-			t.Errorf("%s: line items %v, want [%s]", line, got, want)
-		}
-		if it, _ := find(m, want); !it.Enabled {
-			t.Errorf("%s: %s disabled while up to date", line, want)
-		}
-	}
-	m := BuildMenu(menuStatus(StateApplying), menuReleases, "sway", gpuFull)
-	if it, ok := find(m, "gpu/vm"); !ok || it.Enabled {
-		t.Errorf("gpu/vm = %+v (%v) during a job, want present and disabled", it, ok)
 	}
 }
 

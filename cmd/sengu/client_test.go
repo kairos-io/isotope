@@ -331,12 +331,12 @@ func TestSwitchValidation(t *testing.T) {
 	}
 }
 
-// The server edition switches to nothing: no desktop, no other line.
+// The server edition switches to nothing: it has no desktop.
 func TestSwitchRefusedOnTheServer(t *testing.T) {
 	setupFlavor(t, flavorServer, "v0.1.0", "v0.2.0")
 	f := okDaemon()
 	useDaemon(t, f)
-	for _, args := range [][]string{{"sway"}, {"server"}, {"--gpu", "vm"}, {"server", "--gpu", "full"}} {
+	for _, args := range [][]string{{"sway"}, {"server"}} {
 		code, _, e := runCLI("y\ny\n", append([]string{"switch"}, append(args, "--yes")...)...)
 		if code != exitUsage || !strings.Contains(e, "server images") {
 			t.Errorf("switch %v: code %d, stderr %q", args, code, e)
@@ -400,11 +400,11 @@ func onLine(t *testing.T, line string) {
 	}
 }
 
-// switch --gpu moves to the other image line, of this flavor or another one,
-// after a warning; the running line is refused like the running flavor.
+// A desktop has one image line: `switch` changes the desktop only, and
+// --gpu (the line switch up to v0.3.3) is gone.
 func TestSwitchLine(t *testing.T) {
 	setup(t, "v0.1.0", "v0.2.0")
-	for _, args := range [][]string{{"--gpu", "full"}, {"--gpu", "nvidia"}, {"sway", "--gpu", "full"}} {
+	for _, args := range [][]string{{"--gpu", "full"}, {"--gpu", "vm"}, {"niri", "--gpu", "vm"}, {"sway"}} {
 		f := okDaemon()
 		useDaemon(t, f)
 		if code, _, _ := runCLI("", append([]string{"switch"}, append(args, "--yes")...)...); code != exitUsage || f.called("Apply") {
@@ -415,8 +415,6 @@ func TestSwitchLine(t *testing.T) {
 		args       []string
 		ref, warns string
 	}{
-		{[]string{"--gpu", "vm"}, ":sway-vm-v0.2.0", "This is the virtual machine image"},
-		{[]string{"niri", "--gpu", "vm"}, ":niri-vm-v0.2.0", "This is the virtual machine image"},
 		{[]string{"niri"}, ":niri-v0.2.0", "Your per-user desktop settings"},
 	} {
 		f := okDaemon()
@@ -428,20 +426,20 @@ func TestSwitchLine(t *testing.T) {
 	}
 }
 
-// A VM install upgrades along the vm line and can switch back to full.
-func TestVMLineUpgrades(t *testing.T) {
+// A desktop installed from a vm ISO (up to v0.3.3) upgrades to the full
+// image, and a switch installs the other desktop's full image.
+func TestVMInstallUpgradesToFull(t *testing.T) {
 	setup(t, "v0.1.0", "v0.2.0")
 	onLine(t, gpuVM)
 	f := okDaemon()
 	useDaemon(t, f)
-	if code, _, e := runCLI("", "upgrade", "--yes"); code != exitOK || len(f.applied) == 0 || !strings.HasSuffix(f.applied[0], ":sway-vm-v0.2.0") {
+	if code, _, e := runCLI("", "upgrade", "--yes"); code != exitOK || len(f.applied) == 0 || !strings.HasSuffix(f.applied[0], ":sway-v0.2.0") {
 		t.Fatalf("upgrade: code %d, applied %v, stderr %q", code, f.applied, e)
 	}
 	f = okDaemon()
 	useDaemon(t, f)
-	code, out, _ := runCLI("y\nn\n", "switch", "--gpu", "full")
-	if code != exitOK || len(f.applied) == 0 || !strings.HasSuffix(f.applied[0], ":sway-v0.2.0") || !strings.Contains(out, "This is the hardware image") {
-		t.Fatalf("switch --gpu full: code %d, applied %v, out %q", code, f.applied, out)
+	if code, _, e := runCLI("", "switch", "niri", "--yes"); code != exitOK || len(f.applied) == 0 || !strings.HasSuffix(f.applied[0], ":niri-v0.2.0") {
+		t.Fatalf("switch niri: code %d, applied %v, stderr %q", code, f.applied, e)
 	}
 }
 
@@ -452,7 +450,7 @@ func TestUpgradeWarnsAboutAnotherLine(t *testing.T) {
 	f.info.GPU = gpuVM
 	useDaemon(t, f)
 	code, out, _ := runCLI("y\nn\n", "upgrade")
-	if code != exitOK || !f.called("Apply") || !strings.Contains(out, "Graphics: virtual machine") || !strings.Contains(out, "This is the virtual machine image") {
+	if code != exitOK || !f.called("Apply") || !strings.Contains(out, "Graphics: virtual machine") || !strings.Contains(out, "This is a virtual machine image of an older release") {
 		t.Fatalf("code %d, out %q", code, out)
 	}
 }

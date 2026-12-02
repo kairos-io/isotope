@@ -5,8 +5,10 @@
 # before the compositor starts when Mesa has no working driver for the GPU
 # (sengu-gpu-probe). The session starts this script: `exec` in the sway and
 # i3 configs, `spawn-at-startup` on niri, /etc/xdg/autostart on COSMIC. With
-# no marker, or on a virtual machine's GPU, it does nothing. On the vm image
-# line it points to the standard image instead of a missing driver. The
+# no marker, or on a virtual machine's GPU, it does nothing. On a vm image (a
+# desktop installed from a vm ISO up to v0.3.3, or a local GPU=vm build) it
+# points to the next update, which installs the desktop image with the
+# drivers, instead of a missing driver. The
 # notification expires as the server's other ones do. The notification
 # server (mako, dunst, cosmic-notifications, Noctalia) may start after this
 # script, so it tries for 30 seconds. A stamp next to the marker keeps it to
@@ -36,9 +38,8 @@ gpu=$(sed -n 's/^GPU=//p' "${SENGU_RELEASE:-/etc/sengu/release}" 2>/dev/null) ||
 title="Software rendering"
 case "$class" in
     virtual)
-        # A virtual machine's GPU without 3D: software is normal there,
-        # and the vm image line is made for it. Sengu System's About
-        # page still says what draws the screen.
+        # A virtual machine's GPU without 3D: software is normal there.
+        # Sengu System's About page still says what draws the screen.
         exit 0
         ;;
     firmware)
@@ -46,7 +47,7 @@ case "$class" in
         ;;
     *)
         if [ "$gpu" = vm ]; then
-            body="This Sengu image is for virtual machines and has no graphics drivers, so the processor draws the screen. To use this computer's GPU, switch to the standard image in Sengu System, Desktop & image."
+            body="This Sengu image is for virtual machines and has no graphics drivers, so the processor draws the screen. To use this computer's GPU, install the next update in Sengu System, Updates: it installs the standard image, which has the drivers."
         elif [ -n "$driver" ]; then
             body="Sengu has no graphics driver for this computer's GPU ($driver), so the processor draws the screen. Everything works, but more slowly, and video and games are affected."
         else

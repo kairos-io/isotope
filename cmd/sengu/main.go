@@ -49,9 +49,6 @@ Commands:
                     background and starts at the next restart; see
                     "sengu update auto help"
   switch FLAVOR     install another desktop (sway, i3, cosmic, niri)
-  switch [FLAVOR] --gpu LINE
-                    install the hardware (full) or the virtual machine (vm)
-                    image instead; later upgrades follow it
       --yes              do not ask for confirmation
       --reboot           reboot when the switch finishes, without asking
   reboot            restart the system into an installed update
@@ -243,7 +240,9 @@ func cmdStatus(name string, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "Image:      server edition (no desktop)")
 		}
 	default:
-		fmt.Fprintf(stdout, "Image:      %s\n", lineLabels[rel.Line()])
+		// A desktop installed from a vm ISO runs that image until its next
+		// upgrade, which installs the full one (see Release.Line).
+		fmt.Fprintf(stdout, "Image:      %s\n", lineLabels[rel.Image()])
 	}
 
 	if rel.Flavor != flavorAgent {
@@ -494,11 +493,11 @@ func orUnknown(s string) string {
 }
 
 // lineWarning says what installing an image of line changes, for a system on
-// the other line. Later upgrades then follow line: the installed image's own
-// release file names it.
+// the other line. Only a vm image of an older release (up to v0.3.3) is on
+// another line than a desktop now.
 func lineWarning(line string) string {
 	if line == gpuVM {
-		return "This is the virtual machine image: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working. Later upgrades stay on the virtual machine image."
+		return "This is a virtual machine image of an older release: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working."
 	}
 	return "This is the hardware image: it adds Intel and AMD GPU drivers and firmware, about 600 MB more. Later upgrades stay on the hardware image."
 }
@@ -653,7 +652,6 @@ func cmdSwitch(args []string, stdin io.Reader, stdout, stderr io.Writer) (code i
 	yes := fs.Bool("yes", false, "do not ask")
 	reboot := fs.Bool("reboot", false, "reboot when done")
 	pause := fs.Bool("pause-on-error", false, "")
-	gpu := fs.String("gpu", "", "image line: full or vm")
 	// The flavor comes first on the command line; flags may follow it.
 	var flavor string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -667,12 +665,8 @@ func cmdSwitch(args []string, stdin io.Reader, stdout, stderr io.Writer) (code i
 	}
 	in := bufio.NewReader(stdin)
 	defer func() { pauseOnError(*pause, code, in, stdout) }()
-	if (flavor == "" && *gpu == "") || fs.NArg() > 1 {
+	if flavor == "" || fs.NArg() > 1 {
 		fmt.Fprint(stderr, usage)
-		return exitUsage
-	}
-	if *gpu != "" && *gpu != gpuFull && *gpu != gpuVM {
-		fmt.Fprintf(stderr, "sengu: --gpu is %q; choose %s or %s.\n", *gpu, gpuFull, gpuVM)
 		return exitUsage
 	}
 	rel, err := LoadRelease(releaseFile())
@@ -680,23 +674,13 @@ func cmdSwitch(args []string, stdin io.Reader, stdout, stderr io.Writer) (code i
 		fmt.Fprintln(stderr, "sengu:", err)
 		return exitError
 	}
-	if flavor == "" {
-		flavor = rel.Flavor
-	}
-	line := *gpu
-	if line == "" {
-		line = rel.Line()
-	}
 	if rel.Flavor == flavorServer {
 		fmt.Fprintln(stderr, "sengu: the server edition has no desktop to switch; it upgrades only to server images.")
 		return exitUsage
 	}
-	// Trusted Boot has one line, the signed UKI. Another desktop stays on
-	// it: line is rel.Line(), so the switch installs <flavor>-uki-<tag>.
-	if rel.TrustedBoot && *gpu != "" {
-		fmt.Fprintln(stderr, "sengu: this system boots with Trusted Boot; it has one image, the signed UKI, so --gpu cannot change it.")
-		return exitUsage
-	}
+	// On Trusted Boot, rel.Line() is the uki line, so the switch installs
+	// the other desktop's signed <flavor>-uki-<tag>.
+	line := rel.Line()
 	known := false
 	for _, f := range switchable {
 		known = known || f == flavor
@@ -709,12 +693,8 @@ func cmdSwitch(args []string, stdin io.Reader, stdout, stderr io.Writer) (code i
 		fmt.Fprintln(stderr, "sengu: the agent flavor has no desktop to switch.")
 		return exitUsage
 	}
-	if flavor == rel.Flavor && line == rel.Line() {
-		if *gpu != "" {
-			fmt.Fprintf(stderr, "sengu: this system already runs the %s image.\n", lineLabels[line])
-		} else {
-			fmt.Fprintf(stderr, "sengu: this system already runs the %s flavor.\n", flavor)
-		}
+	if flavor == rel.Flavor {
+		fmt.Fprintf(stderr, "sengu: this system already runs the %s flavor.\n", flavor)
 		return exitUsage
 	}
 	c, ok := dialOrExplain(stderr)
@@ -732,12 +712,7 @@ func cmdSwitch(args []string, stdin io.Reader, stdout, stderr io.Writer) (code i
 		fmt.Fprintln(stderr, "sengu:", err)
 		return exitError
 	}
-	if line != rel.Line() {
-		fmt.Fprintln(stdout, lineWarning(line))
-	}
-	if flavor != rel.Flavor {
-		fmt.Fprintln(stdout, "Your per-user desktop settings may not carry over, and the login screen may change.")
-	}
+	fmt.Fprintln(stdout, "Your per-user desktop settings may not carry over, and the login screen may change.")
 	// The warning's own question replaces "Continue?", default No.
 	if !*yes && !confirm(in, stdout, "Switch anyway?", false) {
 		fmt.Fprintln(stdout, "Cancelled.")
@@ -861,8 +836,7 @@ func installFlow(c daemonClient, rel Release, ref string, advanced, yes, reboot 
 		}
 		override = true
 	}
-	// Another line is allowed, like another flavor; `switch --gpu` has
-	// already warned (and passes yes), anything else is warned here.
+	// Another line is allowed, like another flavor, with a warning.
 	if info.GPU != "" && info.GPU != rel.Line() && !yes {
 		fmt.Fprintln(stdout, lineWarning(info.GPU))
 	}

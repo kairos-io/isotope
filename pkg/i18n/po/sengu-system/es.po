@@ -1811,8 +1811,8 @@ msgid "This is not a Sengu image. Install it anyway?"
 msgstr "Esta no es una imagen de Sengu. ¿Instalarla de todos modos?"
 
 #: cmd/sengu-system/model.go
-msgid "This is the virtual machine image: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working. Later upgrades stay on the virtual machine image."
-msgstr "Esta es la imagen para máquina virtual: no tiene controladores de GPU Intel ni AMD ni firmware, así que en un equipo real el Wi-Fi, el Bluetooth y los gráficos pueden dejar de funcionar. Las actualizaciones posteriores se quedan en la imagen para máquina virtual."
+msgid "This is a virtual machine image of an older release: it has no Intel or AMD GPU drivers and no firmware, so on a real machine Wi-Fi, Bluetooth and graphics may stop working."
+msgstr "Esta es una imagen para máquina virtual de una versión anterior: no tiene controladores de GPU Intel ni AMD ni firmware, así que en un equipo real el Wi-Fi, el Bluetooth y los gráficos pueden dejar de funcionar."
 
 #: cmd/sengu-system/model.go
 msgid "This is the hardware image: it adds Intel and AMD GPU drivers and firmware, about 600 MB more. Later upgrades stay on the hardware image."
@@ -3090,11 +3090,6 @@ msgid "the %s desktop"
 msgstr "el escritorio %s"
 
 #: cmd/sengu-system/page_desktop.go
-#, go-format
-msgid "the %s image"
-msgstr "la imagen %s"
-
-#: cmd/sengu-system/page_desktop.go
 msgid "Cannot switch"
 msgstr "No se puede cambiar"
 
@@ -3109,8 +3104,8 @@ msgid "No release was found."
 msgstr "No se encontró ninguna versión."
 
 #: cmd/sengu-system/page_desktop.go
-msgid "Sengu comes with four desktops, each in a hardware and a virtual machine image. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot."
-msgstr "Sengu incluye cuatro escritorios, cada uno en una imagen para hardware y otra para máquina virtual. Cambiar instala la versión más reciente del otro, como una actualización: sus archivos y aplicaciones se conservan y el nuevo escritorio se inicia en el próximo arranque."
+msgid "Sengu comes with four desktops. Switching installs the newest release of the other one, like an update: your files and apps stay, the new desktop starts at the next boot."
+msgstr "Sengu incluye cuatro escritorios. Cambiar instala la versión más reciente del otro, como una actualización: sus archivos y aplicaciones se conservan y el nuevo escritorio se inicia en el próximo arranque."
 
 #: cmd/sengu-system/page_desktop.go
 #: cmd/sengu-system/page_updates.go
@@ -3148,19 +3143,6 @@ msgstr "Cambiar…"
 #: cmd/sengu-system/page_desktop.go
 msgid "Running"
 msgstr "En uso"
-
-#: cmd/sengu-system/page_desktop.go
-#: cmd/sengu-system/page_other.go
-msgid "Image"
-msgstr "Imagen"
-
-#: cmd/sengu-system/page_desktop.go
-msgid "Switch to the virtual machine image"
-msgstr "Cambiar a la imagen para máquina virtual"
-
-#: cmd/sengu-system/page_desktop.go
-msgid "Switch to the hardware image"
-msgstr "Cambiar a la imagen para hardware"
 
 #: cmd/sengu-system/page_desktop.go
 msgid "This system boots with Trusted Boot: it has one image, the signed UKI. Another desktop stays on it."
@@ -3919,6 +3901,10 @@ msgstr "Novedades de esta versión"
 #: cmd/sengu-system/page_other.go
 msgid "Built on Hadron"
 msgstr "Basado en Hadron"
+
+#: cmd/sengu-system/page_other.go
+msgid "Image"
+msgstr "Imagen"
 
 #: cmd/sengu-system/page_other.go
 msgid "Edition"
