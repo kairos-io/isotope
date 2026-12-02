@@ -266,9 +266,10 @@ if [ "$DESKTOP" = cosmic ]; then
             "test \"\$(head -c 4 $W/sengu-desktop-$m-blur.png | tail -c 3)\" = PNG"
     done
     # The mark: the night brand under a dark theme, the day palette's mark
-    # (ink line and open slot) under a light one.
+    # (the line and the open slot in ink, day brand_glow; the filled slot in
+    # day brand_deep) under a light one, as tools/gen-theme.py draws it.
     role_of() { (cd "$(dirname "$0")/../.." && awk -v sec="[$1]" -v r="$2" '$0==sec{n=1;next} /^\[/{n=0} n && $1==r{gsub(/"/,"",$3); print $3; exit}' theme/palette.toml); }
-    for f in greeter-mark.svg:night:brand greeter-mark-day.svg:day:text greeter-mark-day.svg:day:brand_deep; do
+    for f in greeter-mark.svg:night:brand greeter-mark-day.svg:day:brand_glow greeter-mark-day.svg:day:brand_deep; do
         IFS=: read -r file mode role <<<"$f"
         want=$(role_of "$mode" "$role")
         if [ -z "$want" ]; then echo "FAIL: no $mode $role in theme/palette.toml"; fail=1; continue; fi
