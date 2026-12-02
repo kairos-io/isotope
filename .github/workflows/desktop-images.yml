@@ -487,11 +487,11 @@ jobs:
         shell: bash
         run: test/boot-ux/check-boot-units.sh "${DESKTOP}-desktop:dev"
 
-      # The QEMU guest agent: on every desktop, not on the server.
+      # The QEMU guest agent: on every desktop and the server.
       - name: Check guest agent
         if: steps.prebuilt.outputs.skip != 'true'
         shell: bash
-        run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev" "${{ matrix.desktop == 'server' && 'absent' || 'present' }}"
+        run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev"
 
       # The live desktop's contract on the image: login screen gates and
       # stages, sengu-not-live on every lock and tray line, the backup

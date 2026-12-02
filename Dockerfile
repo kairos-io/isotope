@@ -29,7 +29,8 @@ ARG BASE_IMAGE=ghcr.io/kairos-io/hadron:main
 # renovate: datasource=docker depName=ghcr.io/kairos-io/hadron-layers/smartmontools
 ARG SMARTMONTOOLS_LAYER_VERSION=7.5
 # The QEMU guest agent comes from its hadron-layers layer (statically linked,
-# files under /usr only), on every desktop image: see the guest-tools stage.
+# files under /usr only), on every desktop image and the server: see the
+# guest-tools stage.
 # renovate: datasource=docker depName=ghcr.io/kairos-io/hadron-layers/qemu-guest-agent
 ARG QEMU_GUEST_AGENT_LAYER_VERSION=11.1.3
 # The image of the glibc container (`sengu glibc`, the Distrobox named
@@ -476,8 +477,8 @@ FROM intel-media-driver-${GPU} AS intel-media-driver
 # rule that starts the unit when the host presents the org.qemu.guest_agent.0
 # virtio port. The unit is not enabled (no wants link): the port exists only in
 # a QEMU VM, so on real hardware the agent never starts. Copied in
-# desktop-default, so every desktop and the agent image (built on i3) have it;
-# the server does not.
+# desktop-default and server-default, so every desktop, the server and the
+# agent image (built on i3) have it.
 FROM ghcr.io/kairos-io/hadron-layers/qemu-guest-agent:${QEMU_GUEST_AGENT_LAYER_VERSION} AS guest-tools
 
 
@@ -7586,6 +7587,8 @@ COPY --from=toolchain /usr/lib/libreadline.so* /usr/lib/
 COPY --from=firmware /firmware /
 # Disk health: smartctl and smartd (off) from the hadron-layers layer.
 COPY --from=smartmontools / /
+# QEMU guest agent, as on the desktop. Not enabled: the udev rule starts it.
+COPY --from=guest-tools / /
 # Tab completion for bash, as on the desktop.
 COPY --from=bash-completion /bash-completion /
 # Docker, the same static bundle as the desktop (no Distrobox).

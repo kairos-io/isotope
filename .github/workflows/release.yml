@@ -410,9 +410,9 @@ jobs:
         shell: bash
         run: test/boot-ux/check-boot-units.sh "${DESKTOP}-desktop:dev"
 
-      # The QEMU guest agent, for desktops run in a virtual machine.
+      # The QEMU guest agent, for a desktop or the server run in a virtual
+      # machine.
       - name: Check guest agent
-        if: matrix.desktop != 'server'
         shell: bash
         run: test/vm/check-guest-agent.sh "${DESKTOP}-desktop:dev"
 

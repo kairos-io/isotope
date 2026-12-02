@@ -3,11 +3,11 @@
 #
 #   test/vm/check-guest-agent.sh [IMAGE] [present|absent]
 #
-# - present (every desktop and the agent image): qemu-ga runs,
+# - present (every desktop, the server and the agent image): qemu-ga runs,
 #   qemu-guest-agent.service and the udev rule that starts it when the virtio
 #   port appears are installed, and the unit is not enabled (no wants link:
 #   the port exists only in a QEMU VM, so on real hardware it never starts).
-# - absent (the server edition): none of the three is installed.
+# - absent: none of the three is installed.
 set -euo pipefail
 IMAGE="${1:-sway-desktop:dev}"
 WANT="${2:-present}"
