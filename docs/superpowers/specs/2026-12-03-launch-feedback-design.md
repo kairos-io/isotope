@@ -71,9 +71,11 @@ the dock knows.
 
 ## Depends on
 
-- `feat/bibata-cursor` (on kairos-io/sengu, not yet on main): it makes
-  Bibata Modern Classic COSMIC's cursor theme. Without a theme COSMIC draws
-  its built-in arrow and has no `progress` shape. Land that first.
+- The Bibata Modern Classic cursor theme (#24, on main since 2026-12-01):
+  COSMIC's cursor theme, whose `progress` is a link to its animated
+  `left_ptr_watch` (2.0.7). Without a theme COSMIC draws its built-in arrow,
+  and a theme without `progress` gives its default arrow (`Cursor::load`'s
+  fallback).
 - The magnification patches `cosmic-applets/0001-sengu-dock-magnify.patch`
   and `cosmic-panel/0001-sengu-applet-overflow.patch`, already on main.
 
