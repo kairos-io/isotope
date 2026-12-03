@@ -307,6 +307,7 @@ check-boot-ux:
 	    test/boot-ux/run.sh "$$img" "$$subtitle" || fail=1; \
 	    test/update/check-tray-wiring.sh "$$img" "$${img%%-desktop:*}" || fail=1; \
 	    test/welcome/check-welcome-image.sh "$$img" "$${img%%-desktop:*}" || fail=1; \
+	    test/welcome/check-locale.sh "$$img" || fail=1; \
 	    test/accounting/check-default-user.sh "$$img" || fail=1; \
 	    test/graphics/check-desktop-gl.sh "$$img" || fail=1; \
 	    if [ "$$img" = cosmic-desktop:dev ]; then test/cosmic/check-cosmic-libs.sh "$$img" || fail=1; fi; \

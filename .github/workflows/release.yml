@@ -431,6 +431,12 @@ jobs:
         shell: bash
         run: test/welcome/check-welcome-image.sh "${DESKTOP}-desktop:dev" "$DESKTOP"
 
+      # `locale -a` for the Language page (musl has no locale command).
+      - name: Check the locale command
+        if: matrix.desktop != 'server'
+        shell: bash
+        run: test/welcome/check-locale.sh "${DESKTOP}-desktop:dev"
+
       - name: Check Sengu System
         if: matrix.desktop != 'server'
         shell: bash

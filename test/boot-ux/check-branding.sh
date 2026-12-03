@@ -130,8 +130,6 @@ if [ "$FLAVOR" = cosmic ]; then
     # path; without it every privileged Settings change fails silently.
     check "polkit agent helper at the path cosmic-osd runs, setuid" \
         "test -u /usr/libexec/polkit-agent-helper-1"
-    check "locale -a lists UTF-8 locales (the setup wizard's language list)" \
-        "locale -a | grep -qx de_DE.UTF-8"
     check "hicolor icon theme index present" "test -f /usr/share/icons/hicolor/index.theme"
 fi
 if [ "$FLAVOR" = niri ]; then
