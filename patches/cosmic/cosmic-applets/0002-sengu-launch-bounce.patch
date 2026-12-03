@@ -1,0 +1,828 @@
+From 07aab8ab9401c7cd2239ee552da733baf2316393 Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Thu, 3 Dec 2026 16:21:28 +0000
+Subject: [PATCH] Sengu: bounce the dock icon while its app starts
+
+What: with `launch_bounce` on in the cosmic-config context
+io.kairos.Sengu.Effects (version 1, watched live, default true), the
+dock icon of an app that the dock starts hops away from the screen edge
+until the app's window appears: one hop every 650 ms, half an icon high,
+rising fast and slowing to the top, then falling faster, as a thrown
+ball (cosmic-app-list/src/bounce.rs, with tests). Every launch from the
+dock bounces its item: a click with no windows, a middle click, and the
+"New window", "Run on" and desktop action menu entries, so
+Message::Exec now carries the dock item. A second launch while it
+bounces changes nothing; one while it lands bounces on, in step, for a
+full 10 s again.
+
+The bounce stops when the item gets more windows than it had at the
+launch (a window that closes meanwhile lowers that count), also when a
+window gets its app id late and moves to the item, or, when it was the
+only icon bouncing, at any new window (some apps' windows do not lead
+back to their desktop entry, or the dock filters them out); with two or
+more bouncing only a match stops one, in the same event. It also stops
+after 10 s, when the item leaves the dock, and at once when
+`launch_bounce` goes off. A stopped bounce finishes the hop in progress,
+so the icon lands. The applet redraws only while an icon bounces, and
+an icon is drawn by the same widget for its whole bounce.
+
+The icon hops into the transparent strip one icon thick that 0001 adds
+for magnification, so the strip is now there when `magnify` or
+`launch_bounce` is on; cosmic-panel's 0001 keeps it out of the bar and
+the exclusive zone, so nothing moves. A magnified icon already reaches
+into the strip, and the hop gets only the room that is left, so it is
+never cut off. Magnified takes the hop and lifts the icon by it.
+
+Why: a click on an app gave no feedback until its window opened. Sengu
+System's Look & feel page turns this on and off; see Sengu's
+docs/superpowers/specs/2026-12-03-launch-feedback-design.md.
+
+Made against cosmic-applets epoch-1.11.0, after Sengu's 0001.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ cosmic-app-list/src/app.rs     | 129 ++++++++++---
+ cosmic-app-list/src/bounce.rs  | 331 +++++++++++++++++++++++++++++++++
+ cosmic-app-list/src/lib.rs     |   1 +
+ cosmic-app-list/src/magnify.rs |  30 ++-
+ 4 files changed, 461 insertions(+), 30 deletions(-)
+ create mode 100644 cosmic-app-list/src/bounce.rs
+
+diff --git a/cosmic-app-list/src/app.rs b/cosmic-app-list/src/app.rs
+index 654e539..f69ca16 100755
+--- a/cosmic-app-list/src/app.rs
++++ b/cosmic-app-list/src/app.rs
+@@ -56,6 +56,7 @@ use cosmic::{
+     desktop::fde::{self, DesktopEntry, get_languages_from_env, unicase::Ascii},
+     widget::DndSource,
+ };
++use crate::bounce::{self, Bouncer};
+ use crate::magnify::{self, EffectsConfig, Magnified, Magnifier};
+ use cosmic_app_list_config::{APP_ID, AppListConfig};
+ use cosmic_protocols::toplevel_info::v1::client::zcosmic_toplevel_handle_v1::State;
+@@ -196,8 +197,9 @@ impl DockItem {
+         dot_border_radius: [f32; 4],
+         window_id: window::Id,
+         filter: Option<&dyn Fn(&ToplevelInfo) -> bool>,
+-        // Sengu: (scale, shift along the dock) while magnification is on
+-        magnify: Option<(f32, f32)>,
++        // Sengu: (scale, shift along the dock, bounce in icons) while
++        // magnification is on or the icon bounces
++        magnify: Option<(f32, f32, f32)>,
+     ) -> Element<'_, Message> {
+         let Self {
+             toplevels,
+@@ -229,7 +231,7 @@ impl DockItem {
+         // Sengu: a magnified icon keeps its slot and grows past it
+         let shown_icon: Element<'_, Message> = match magnify {
+             None => cosmic_icon.clone().into(),
+-            Some((scale, shift)) => Magnified::new(
++            Some((scale, shift, hop)) => Magnified::new(
+                 cosmic_icon
+                     .clone()
+                     .width(Length::Fill)
+@@ -237,6 +239,7 @@ impl DockItem {
+                 app_icon.icon_size as f32,
+                 scale,
+                 shift,
++                hop,
+                 applet.anchor,
+             )
+             .into(),
+@@ -316,7 +319,7 @@ impl DockItem {
+             mouse_area(
+                 icon_button
+                     .on_press_maybe(if toplevel_count == 0 {
+-                        launch_on_preferred_gpu(desktop_info, gpus)
++                        launch_on_preferred_gpu(desktop_info, gpus, *id)
+                     } else if toplevel_count == 1 {
+                         filtered_toplevels
+                             .first()
+@@ -329,7 +332,7 @@ impl DockItem {
+             )
+             .on_right_release(Message::Popup(*id, window_id))
+             .on_middle_release({
+-                launch_on_preferred_gpu(desktop_info, gpus)
++                launch_on_preferred_gpu(desktop_info, gpus, *id)
+                     .unwrap_or(Message::Popup(*id, window_id))
+             })
+             .into()
+@@ -406,6 +409,9 @@ struct CosmicAppList {
+     magnifier: Magnifier<DockItemId>,
+     // Sengu: the thickness of the magnification strip, from cosmic-panel
+     strip_size: f32,
++    // Sengu: the launch bounce
++    bouncer: Bouncer<u32>,
++    launch_bounce: bool,
+ }
+ 
+ #[derive(Debug, Clone, PartialEq)]
+@@ -427,7 +433,8 @@ enum Message {
+     ClosePopup,
+     Activate(ExtForeignToplevelHandleV1),
+     Toggle(ExtForeignToplevelHandleV1),
+-    Exec(String, Option<usize>, bool),
++    // Sengu: the last field is the dock item that launches, for the bounce
++    Exec(String, Option<usize>, bool, Option<u32>),
+     CloseToplevel(ExtForeignToplevelHandleV1),
+     Quit(String),
+     NewSeat(WlSeat),
+@@ -797,7 +804,7 @@ impl CosmicAppList {
+     /// every element away from the screen edge (cosmic-panel keeps it out of
+     /// the bar). Zero while magnification is off.
+     fn strip(&self) -> Padding {
+-        if !self.magnifier.enabled() {
++        if !self.strip_on() {
+             return Padding::ZERO;
+         }
+         let strip = self.strip_size;
+@@ -811,13 +818,43 @@ impl CosmicAppList {
+ 
+     /// Sengu: `element` with the magnification strip, see [`Self::strip`].
+     fn lift<'a>(&self, element: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+-        if self.magnifier.enabled() {
++        if self.strip_on() {
+             container(element).padding(self.strip()).into()
+         } else {
+             element.into()
+         }
+     }
+ 
++    /// Sengu: whether the dock has the strip: for magnification, or for the
++    /// launch bounce, which hops into it.
++    fn strip_on(&self) -> bool {
++        self.magnifier.enabled() || self.launch_bounce
++    }
++
++    /// Sengu: after the windows changed (`new_window`: one appeared), see
++    /// [`Bouncer::windows`].
++    fn check_bounces(&mut self, new_window: bool) {
++        let items: Vec<(u32, usize)> = self
++            .active_list
++            .iter()
++            .chain(self.pinned_list.iter())
++            .map(|item| (item.id, item.toplevels.len()))
++            .collect();
++        self.bouncer.windows(&items, new_window, Instant::now());
++    }
++
++    /// Sengu: how high the icon of dock item `id` bounces, in icons, given
++    /// the magnified `scale` it already has in the strip.
++    fn hop_of(&self, id: u32, scale: f32) -> f32 {
++        let icon = self.core.applet.suggested_size(false).0 as f32;
++        let room = if icon > 0.0 {
++            self.strip_size / icon
++        } else {
++            0.0
++        };
++        bounce::fit_lift(self.bouncer.lift(id, Instant::now()), scale, room)
++    }
++
+     /// Sengu: the distance between two icon centres.
+     fn magnify_unit(&self) -> f32 {
+         let applet = &self.core.applet;
+@@ -826,10 +863,14 @@ impl CosmicAppList {
+     }
+ 
+     /// Sengu: how to draw the icon of dock item `id`, or `None` (upstream)
+-    /// while magnification is off.
+-    fn magnification(&self, id: u32) -> Option<(f32, f32)> {
++    /// while magnification is off and it does not bounce.
++    fn magnification(&self, id: u32) -> Option<(f32, f32, f32)> {
+         if !self.magnifier.enabled() {
+-            return None;
++            // the same widget for the whole bounce, also between hops
++            return self
++                .bouncer
++                .bouncing(id, Instant::now())
++                .then(|| (1.0, 0.0, self.hop_of(id, 1.0)));
+         }
+         let key = DockItemId::Item(id);
+         let scale = self.magnifier.scale(key);
+@@ -849,7 +890,7 @@ impl CosmicAppList {
+             let half = self.core.applet.suggested_size(false).0 as f32 * scale / 2.0;
+             magnify::edge_shift(center, half, 0.0, end)
+         });
+-        Some((scale, shift))
++        Some((scale, shift, self.hop_of(id, scale)))
+     }
+ 
+     /// Close any open popups.
+@@ -1023,6 +1064,7 @@ impl cosmic::Application for CosmicAppList {
+         app_list
+             .magnifier
+             .set_config(effects.magnify, effects.magnify_size);
++        app_list.launch_bounce = effects.launch_bounce;
+         app_list.strip_size = magnify::strip_size(
+             std::env::var(magnify::STRIP_ENV).ok().as_deref(),
+             app_list.core.applet.suggested_size(false).0,
+@@ -1534,6 +1576,7 @@ impl cosmic::Application for CosmicAppList {
+                                     desktop_info: new_desktop_info,
+                                 });
+                             }
++                            self.check_bounces(true);
+                         }
+                         ToplevelUpdate::Remove(handle) => {
+                             for t in self
+@@ -1545,6 +1588,7 @@ impl cosmic::Application for CosmicAppList {
+                                     .retain(|(info, _)| info.foreign_toplevel != handle);
+                             }
+                             self.active_list.retain(|t| !t.toplevels.is_empty());
++                            self.check_bounces(false);
+ 
+                             if let Some(popup) = &mut self.popup
+                                 && popup.popup_type == PopupType::ToplevelList
+@@ -1622,6 +1666,8 @@ impl cosmic::Application for CosmicAppList {
+                                         desktop_info: new_desktop_entry,
+                                     });
+                                 }
++                                // Sengu: the window found its dock item
++                                self.check_bounces(false);
+                             }
+                         }
+                     },
+@@ -1675,7 +1721,19 @@ impl cosmic::Application for CosmicAppList {
+             Message::RemovedSeat => {
+                 self.seat.take();
+             }
+-            Message::Exec(exec, gpu_idx, terminal) => {
++            Message::Exec(exec, gpu_idx, terminal, item) => {
++                // Sengu: the icon bounces until the app's window appears
++                if let Some(id) = item
++                    && self.launch_bounce
++                    && let Some(dock_item) = self
++                        .active_list
++                        .iter()
++                        .chain(self.pinned_list.iter())
++                        .find(|t| t.id == id)
++                {
++                    self.bouncer
++                        .start(id, Instant::now(), dock_item.toplevels.len());
++                }
+                 if let Some(tx) = self.wayland_sender.as_ref() {
+                     let _ = tx.send(WaylandRequest::TokenRequest {
+                         app_id: Self::APP_ID.to_string(),
+@@ -1710,6 +1768,10 @@ impl cosmic::Application for CosmicAppList {
+             Message::MagnifyConfig(effects) => {
+                 self.magnifier
+                     .set_config(effects.magnify, effects.magnify_size);
++                self.launch_bounce = effects.launch_bounce;
++                if !self.launch_bounce {
++                    self.bouncer.clear();
++                }
+             }
+             Message::PointerMoved(id, position) => {
+                 if Some(id) == self.core.main_window_id() {
+@@ -1729,6 +1791,7 @@ impl cosmic::Application for CosmicAppList {
+                 let items = self.magnify_items();
+                 let unit = self.magnify_unit();
+                 self.magnifier.tick(now, &items, unit);
++                self.bouncer.tick(now);
+             }
+             Message::ConfigUpdated(config) => {
+                 self.config = config;
+@@ -2035,7 +2098,7 @@ impl cosmic::Application for CosmicAppList {
+                     dot_radius,
+                     self.core.main_window_id().unwrap(),
+                     Some(&|info| self.is_on_current_monitor_and_workspace(info)),
+-                    self.magnifier.enabled().then_some((1.0, 0.0)),
++                    self.strip_on().then_some((1.0, 0.0, 0.0)),
+                 )),
+             );
+         } else if self.is_listening_for_dnd && self.pinned_list.is_empty() {
+@@ -2207,7 +2270,7 @@ impl cosmic::Application for CosmicAppList {
+             let suggested_size = self.core.applet.suggested_size(false);
+             content = content.width(suggested_size.0).height(suggested_size.1);
+             // Sengu: the strip goes around the sized placeholder, not inside it
+-            if self.magnifier.enabled() {
++            if self.strip_on() {
+                 content = container(self.lift(content));
+             }
+         }
+@@ -2283,10 +2346,14 @@ impl cosmic::Application for CosmicAppList {
+ 
+                     if let Some(exec) = desktop_info.exec() {
+                         if !toplevels.is_empty() {
+-                            content =
+-                                content.push(menu_button(text::body(fl!("new-window"))).on_press(
+-                                    Message::Exec(exec.to_string(), None, desktop_info.terminal()),
+-                                ));
++                            content = content.push(
++                                menu_button(text::body(fl!("new-window"))).on_press(Message::Exec(
++                                    exec.to_string(),
++                                    None,
++                                    desktop_info.terminal(),
++                                    Some(dock_item.id),
++                                )),
++                            );
+                         } else if let Some(gpus) = self.gpus.as_ref() {
+                             let default_idx = preferred_gpu_idx(desktop_info, gpus.iter());
+                             for (i, gpu) in gpus.iter().enumerate() {
+@@ -2304,12 +2371,18 @@ impl cosmic::Application for CosmicAppList {
+                                         exec.to_string(),
+                                         Some(i),
+                                         desktop_info.terminal(),
++                                        Some(dock_item.id),
+                                     )),
+                                 );
+                             }
+                         } else {
+                             content = content.push(menu_button(text::body(fl!("run"))).on_press(
+-                                Message::Exec(exec.to_string(), None, desktop_info.terminal()),
++                                Message::Exec(
++                                    exec.to_string(),
++                                    None,
++                                    desktop_info.terminal(),
++                                    Some(dock_item.id),
++                                ),
+                             ));
+                         }
+                         for action in desktop_info.actions().into_iter().flatten() {
+@@ -2326,7 +2399,12 @@ impl cosmic::Application for CosmicAppList {
+                                 continue;
+                             };
+                             content = content.push(menu_button(text::body(name)).on_press(
+-                                Message::Exec(exec.into(), None, desktop_info.terminal()),
++                                Message::Exec(
++                                    exec.into(),
++                                    None,
++                                    desktop_info.terminal(),
++                                    Some(dock_item.id),
++                                ),
+                             ));
+                         }
+                         content = content.push(divider::horizontal::light());
+@@ -2702,7 +2780,7 @@ impl cosmic::Application for CosmicAppList {
+             } else {
+                 Subscription::none()
+             },
+-            if self.magnifier.animating() {
++            if self.magnifier.animating() || self.bouncer.animating() {
+                 cosmic::iced::time::every(Duration::from_millis(16)).map(Message::MagnifyTick)
+             } else {
+                 Subscription::none()
+@@ -2719,7 +2797,11 @@ impl cosmic::Application for CosmicAppList {
+     }
+ }
+ 
+-fn launch_on_preferred_gpu(desktop_info: &DesktopEntry, gpus: Option<&[Gpu]>) -> Option<Message> {
++fn launch_on_preferred_gpu(
++    desktop_info: &DesktopEntry,
++    gpus: Option<&[Gpu]>,
++    id: u32,
++) -> Option<Message> {
+     let exec = desktop_info.exec()?;
+ 
+     let gpu_idx = gpus.map(|gpus| preferred_gpu_idx(desktop_info, gpus.iter()));
+@@ -2728,6 +2810,7 @@ fn launch_on_preferred_gpu(desktop_info: &DesktopEntry, gpus: Option<&[Gpu]>) ->
+         exec.to_string(),
+         gpu_idx,
+         desktop_info.terminal(),
++        Some(id),
+     ))
+ }
+ 
+diff --git a/cosmic-app-list/src/bounce.rs b/cosmic-app-list/src/bounce.rs
+new file mode 100644
+index 0000000..4b84ed4
+--- /dev/null
++++ b/cosmic-app-list/src/bounce.rs
+@@ -0,0 +1,331 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Sengu: the dock icon of an app that is starting bounces until its window
++//! appears.
++//!
++//! A bounce starts when the dock launches the app. It stops when the dock
++//! sees a new window for that item, or, when it is the only icon bouncing,
++//! any new window (some apps' windows do not match their desktop entry);
++//! it also stops after [`TIMEOUT`]. A stopped bounce finishes the hop in
++//! progress, so the icon lands instead of jumping back.
++
++use std::time::{Duration, Instant};
++
++/// One hop, up and down.
++pub const HOP: Duration = Duration::from_millis(650);
++/// The highest point of a hop, in icons.
++pub const HEIGHT: f32 = 0.5;
++/// The longest an icon bounces.
++pub const TIMEOUT: Duration = Duration::from_secs(10);
++
++/// The height of a bounce `t` hops after it started, from 0.0 (resting) to
++/// 1.0 (the top): zero at every whole hop, the top half way, rising fast and
++/// slowing to the top, then falling faster and faster, as a thrown ball.
++pub fn hop(t: f32) -> f32 {
++    if !t.is_finite() || t <= 0.0 {
++        return 0.0;
++    }
++    let p = t.fract();
++    // a parabola: 0 at p = 0 and 1, 1 at p = 0.5
++    (4.0 * p * (1.0 - p)).clamp(0.0, 1.0)
++}
++
++/// The lift that fits: a magnified icon (`scale`) already reaches
++/// `scale - 1` icons into the strip of `room` icons, and the bounce gets
++/// what is left, so the icon is not cut off.
++pub fn fit_lift(lift: f32, scale: f32, room: f32) -> f32 {
++    lift.min((room - (scale - 1.0).max(0.0)).max(0.0)).max(0.0)
++}
++
++#[derive(Debug, Clone, Copy)]
++struct Bounce<K> {
++    key: K,
++    /// When the hops are counted from.
++    start: Instant,
++    /// When the bounce stops if nothing stops it before.
++    timeout: Instant,
++    /// The item's windows when the bounce started (lowered when one closes).
++    toplevels: usize,
++    /// When the bounce was told to stop.
++    stop: Option<Instant>,
++}
++
++impl<K> Bounce<K> {
++    fn hops(&self, now: Instant) -> f32 {
++        now.saturating_duration_since(self.start).as_secs_f32() / HOP.as_secs_f32()
++    }
++
++    /// The end of the hop in progress when it was stopped, or of the hop in
++    /// progress at the timeout.
++    fn end(&self) -> Instant {
++        let stop = self.stop.unwrap_or(self.timeout).min(self.timeout);
++        let hops = self.hops(stop).ceil();
++        self.start + HOP.mul_f32(hops)
++    }
++
++    fn done(&self, now: Instant) -> bool {
++        now >= self.end()
++    }
++
++    fn running(&self) -> bool {
++        self.stop.is_none()
++    }
++}
++
++/// The bouncing dock items, by key.
++#[derive(Debug, Clone)]
++pub struct Bouncer<K> {
++    bounces: Vec<Bounce<K>>,
++}
++
++impl<K> Default for Bouncer<K> {
++    fn default() -> Self {
++        Self {
++            bounces: Vec::new(),
++        }
++    }
++}
++
++impl<K: Copy + PartialEq> Bouncer<K> {
++    /// The dock launched the app of `key`, which had `toplevels` windows.
++    /// A second launch while it bounces changes nothing; one while it lands
++    /// bounces on, in step, for a full [`TIMEOUT`] again.
++    pub fn start(&mut self, key: K, now: Instant, toplevels: usize) {
++        if let Some(b) = self.bounces.iter_mut().find(|b| b.key == key) {
++            if b.running() {
++                return;
++            }
++            b.stop = None;
++            b.toplevels = toplevels;
++            b.timeout = now + TIMEOUT;
++            return;
++        }
++        self.bounces.push(Bounce {
++            key,
++            start: now,
++            timeout: now + TIMEOUT,
++            toplevels,
++            stop: None,
++        });
++    }
++
++    /// The dock's windows changed: `items` is every item in the dock with
++    /// its windows now, and `new_window` says whether a window appeared.
++    /// An item with more windows than at its launch stops its bounce. When
++    /// a window appeared and exactly one icon was bouncing, that one stops
++    /// too, matched or not; with two or more, only a match stops one. An
++    /// item that left the dock drops its bounce.
++    pub fn windows(&mut self, items: &[(K, usize)], new_window: bool, now: Instant) {
++        self.bounces
++            .retain(|b| items.iter().any(|(key, _)| *key == b.key));
++        let running_before = self.bounces.iter().filter(|b| b.running()).count();
++        for b in self.bounces.iter_mut().filter(|b| b.running()) {
++            let Some(&(_, count)) = items.iter().find(|(key, _)| *key == b.key) else {
++                continue;
++            };
++            if count > b.toplevels {
++                b.stop = Some(now);
++            } else {
++                // a window closed: the new one must still count
++                b.toplevels = count;
++            }
++        }
++        if new_window && running_before == 1 {
++            for b in self.bounces.iter_mut().filter(|b| b.running()) {
++                b.stop = Some(now);
++            }
++        }
++    }
++
++    /// Every bounce ends at once (the setting went off).
++    pub fn clear(&mut self) {
++        self.bounces.clear();
++    }
++
++    /// Drops the bounces that landed. Whether any is still going.
++    pub fn tick(&mut self, now: Instant) -> bool {
++        self.bounces.retain(|b| !b.done(now));
++        self.animating()
++    }
++
++    /// Whether `key`'s icon is bouncing (or landing) at `now`.
++    pub fn bouncing(&self, key: K, now: Instant) -> bool {
++        self.bounces.iter().any(|b| b.key == key && !b.done(now))
++    }
++
++    /// How high `key`'s icon is, in icons (0.0 to [`HEIGHT`]).
++    pub fn lift(&self, key: K, now: Instant) -> f32 {
++        self.bounces
++            .iter()
++            .find(|b| b.key == key && !b.done(now))
++            .map_or(0.0, |b| hop(b.hops(now)) * HEIGHT)
++    }
++
++    /// Whether an icon bounces.
++    pub fn animating(&self) -> bool {
++        !self.bounces.is_empty()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn at(start: Instant, hops: f32) -> Instant {
++        start + HOP.mul_f32(hops)
++    }
++
++    #[test]
++    fn hop_zero_at_ends_and_peak_mid() {
++        assert_eq!(hop(0.0), 0.0);
++        assert!(hop(1.0).abs() < 1e-6);
++        assert!((hop(0.5) - 1.0).abs() < 1e-6);
++        assert!((hop(3.5) - 1.0).abs() < 1e-6);
++        assert_eq!(hop(-1.0), 0.0);
++        assert_eq!(hop(f32::NAN), 0.0);
++        for i in 0..=400 {
++            let h = hop(i as f32 / 100.0);
++            assert!((0.0..=1.0).contains(&h), "hop({}) = {h}", i as f32 / 100.0);
++        }
++        // fast near the ground, slow near the top
++        assert!(hop(0.1) - hop(0.0) > hop(0.5) - hop(0.4));
++    }
++
++    #[test]
++    fn fit_lift_leaves_room_for_magnify() {
++        assert_eq!(fit_lift(0.5, 1.0, 1.0), 0.5);
++        assert!((fit_lift(0.5, 1.6, 1.0) - 0.4).abs() < 1e-6);
++        assert_eq!(fit_lift(0.5, 2.0, 1.0), 0.0);
++        assert_eq!(fit_lift(0.5, 2.5, 1.0), 0.0);
++        assert_eq!(fit_lift(0.3, 1.2, 1.5), 0.3);
++    }
++
++    #[test]
++    fn stops_on_match() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        assert!(b.tick(at(t0, 1.2)));
++        assert!(b.lift(1, at(t0, 1.5)) > 0.4);
++        b.windows(&[(1, 1)], true, at(t0, 1.3));
++        // the hop in progress (the second) finishes
++        assert!(b.tick(at(t0, 1.9)));
++        assert!(b.lift(1, at(t0, 1.5)) > 0.4);
++        assert!(!b.tick(at(t0, 2.0)));
++        assert_eq!(b.lift(1, at(t0, 2.5)), 0.0);
++    }
++
++    #[test]
++    fn same_count_does_not_stop() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 2);
++        b.start(2u32, t0, 0);
++        b.windows(&[(1, 2), (2, 0)], false, at(t0, 1.0));
++        assert!(b.tick(at(t0, 5.0)));
++        assert!(b.bouncing(1, at(t0, 5.0)));
++    }
++
++    #[test]
++    fn new_window_stops_the_only_one() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        // a window that did not match the item (another app id)
++        b.windows(&[(1, 0), (7, 1)], true, at(t0, 0.5));
++        assert!(!b.tick(at(t0, 1.0)));
++    }
++
++    #[test]
++    fn two_bouncing_need_a_match() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        b.start(2u32, t0, 0);
++        // an unmatched window stops neither
++        b.windows(&[(1, 0), (2, 0), (7, 1)], true, at(t0, 0.5));
++        assert!(b.tick(at(t0, 3.0)));
++        assert!(b.lift(1, at(t0, 3.5)) > 0.0);
++        assert!(b.lift(2, at(t0, 3.5)) > 0.0);
++        // 2's window stops 2, and only 2, in the same event
++        b.windows(&[(1, 0), (2, 1), (7, 1)], true, at(t0, 3.6));
++        b.tick(at(t0, 4.0));
++        assert_eq!(b.lift(2, at(t0, 4.5)), 0.0);
++        assert!(b.lift(1, at(t0, 4.5)) > 0.0);
++        // now one bounces: any new window stops it
++        b.windows(&[(1, 0), (2, 1), (7, 2)], true, at(t0, 4.6));
++        assert!(!b.tick(at(t0, 5.0)));
++    }
++
++    #[test]
++    fn a_closed_window_lowers_the_count() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        // "New window" with 2 windows open, a second icon bouncing too
++        b.start(1u32, t0, 2);
++        b.start(2u32, t0, 0);
++        b.windows(&[(1, 1), (2, 0)], false, at(t0, 0.3)); // one closes
++        b.windows(&[(1, 2), (2, 0)], true, at(t0, 0.6)); // the new one opens
++        b.tick(at(t0, 1.0));
++        assert!(!b.bouncing(1, at(t0, 1.0)));
++        assert!(b.bouncing(2, at(t0, 1.0)));
++    }
++
++    #[test]
++    fn times_out() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        assert!(b.tick(t0 + TIMEOUT - Duration::from_millis(1)));
++        assert!(!b.tick(t0 + TIMEOUT + HOP));
++    }
++
++    #[test]
++    fn restart_ignored() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        b.start(1u32, at(t0, 0.25), 0);
++        // the first start's phase: the top at half a hop from t0
++        assert!((b.lift(1, at(t0, 0.5)) - HEIGHT).abs() < 1e-6);
++        assert!(b.tick(t0 + TIMEOUT - Duration::from_millis(1)));
++        assert!(!b.tick(t0 + TIMEOUT + HOP));
++    }
++
++    #[test]
++    fn relaunch_while_landing_gets_a_full_timeout() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        b.windows(&[(1, 1)], true, at(t0, 9.2));
++        let t1 = at(t0, 9.5);
++        b.start(1u32, t1, 1);
++        // in step: still the first start's phase
++        assert!((b.lift(1, at(t0, 9.5)) - HEIGHT).abs() < 1e-6);
++        assert!(b.tick(t1 + TIMEOUT - Duration::from_millis(1)));
++        assert!(!b.tick(t1 + TIMEOUT + HOP));
++    }
++
++    #[test]
++    fn items_that_left_drop_their_bounce() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        b.start(2u32, t0, 0);
++        b.windows(&[(2, 0)], false, at(t0, 0.2));
++        assert_eq!(b.lift(1, at(t0, 0.5)), 0.0);
++        assert!(b.lift(2, at(t0, 0.5)) > 0.0);
++        b.windows(&[], false, at(t0, 0.6));
++        assert!(!b.animating());
++    }
++
++    #[test]
++    fn clear_drops_all() {
++        let mut b = Bouncer::default();
++        let t0 = Instant::now();
++        b.start(1u32, t0, 0);
++        b.start(2u32, t0, 0);
++        b.clear();
++        assert!(!b.tick(t0));
++    }
++}
+diff --git a/cosmic-app-list/src/lib.rs b/cosmic-app-list/src/lib.rs
+index 7ce78fd..d52e4da 100644
+--- a/cosmic-app-list/src/lib.rs
++++ b/cosmic-app-list/src/lib.rs
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: GPL-3.0-only
+ 
+ mod app;
++mod bounce;
+ mod localize;
+ mod magnify;
+ mod wayland_handler;
+diff --git a/cosmic-app-list/src/magnify.rs b/cosmic-app-list/src/magnify.rs
+index ca339dc..8e4499c 100644
+--- a/cosmic-app-list/src/magnify.rs
++++ b/cosmic-app-list/src/magnify.rs
+@@ -56,12 +56,15 @@ const MAX_STEP_MS: f32 = 50.0;
+ /// Closer than this to its target, a scale snaps to it.
+ const SNAP: f32 = 0.002;
+ 
+-/// The dock magnification keys of `io.kairos.Sengu.Effects`.
++/// The dock keys of `io.kairos.Sengu.Effects`: magnification and the
++/// launch bounce.
+ #[derive(Debug, Clone, Copy, PartialEq, CosmicConfigEntry)]
+ #[version = 1]
+ pub struct EffectsConfig {
+     pub magnify: bool,
+     pub magnify_size: f32,
++    /// Whether the icon of an app that is starting bounces.
++    pub launch_bounce: bool,
+ }
+ 
+ impl Default for EffectsConfig {
+@@ -69,6 +72,7 @@ impl Default for EffectsConfig {
+         Self {
+             magnify: false,
+             magnify_size: 1.6,
++            launch_bounce: true,
+         }
+     }
+ }
+@@ -237,13 +241,15 @@ impl<K: Copy + Eq + Hash> Magnifier<K> {
+ }
+ 
+ /// Draws its content (an icon) `scale` times larger than its `base` × `base`
+-/// slot, growing away from the panel's `anchor` edge and moved `shift` along
+-/// the dock, without changing the layout around it.
++/// slot, growing away from the panel's `anchor` edge, moved `shift` along
++/// the dock and lifted `hop` icons away from the edge (the launch bounce),
++/// without changing the layout around it.
+ pub struct Magnified<'a, Message> {
+     content: Element<'a, Message>,
+     base: f32,
+     scale: f32,
+     shift: f32,
++    hop: f32,
+     anchor: PanelAnchor,
+ }
+ 
+@@ -254,6 +260,7 @@ impl<'a, Message> Magnified<'a, Message> {
+         base: f32,
+         scale: f32,
+         shift: f32,
++        hop: f32,
+         anchor: PanelAnchor,
+     ) -> Self {
+         Self {
+@@ -261,6 +268,7 @@ impl<'a, Message> Magnified<'a, Message> {
+             base,
+             scale: scale.max(1.0),
+             shift,
++            hop: hop.max(0.0),
+             anchor,
+         }
+     }
+@@ -293,11 +301,12 @@ impl<Message> Widget<Message, Theme, Renderer> for Magnified<'_, Message> {
+             &layout::Limits::new(Size::new(big, big), Size::new(big, big)),
+         );
+         let along = (base - big) / 2.0 + self.shift;
++        let up = self.hop * base;
+         let (x, y) = match self.anchor {
+-            PanelAnchor::Bottom => (along, base - big),
+-            PanelAnchor::Top => (along, 0.0),
+-            PanelAnchor::Left => (0.0, along),
+-            PanelAnchor::Right => (base - big, along),
++            PanelAnchor::Bottom => (along, base - big - up),
++            PanelAnchor::Top => (along, up),
++            PanelAnchor::Left => (up, along),
++            PanelAnchor::Right => (base - big - up, along),
+         };
+         layout::Node::with_children(Size::new(base, base), vec![child.move_to(Point::new(x, y))])
+     }
+@@ -365,6 +374,13 @@ mod tests {
+         m
+     }
+ 
++    #[test]
++    fn launch_bounce_defaults_on() {
++        let d = EffectsConfig::default();
++        assert!(d.launch_bounce);
++        assert!(!d.magnify);
++    }
++
+     #[test]
+     fn popup_items_do_not_set_the_end() {
+         // items 0..2 in the dock, 3 and 4 in an overflow popup, whose
