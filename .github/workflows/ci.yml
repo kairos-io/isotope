@@ -306,6 +306,11 @@ jobs:
       - name: Live desktop files
         run: test/live/check-live.sh --repo
 
+      # Every desktop image copies musl-locales, the `locale` command that
+      # Sengu Welcome's Language page runs.
+      - name: Locale command in every desktop
+        run: test/welcome/check-locale.sh --repo
+
       # The firewall's unit, rulesets and wiring, and its loader against a
       # fake nft. The images are checked in desktop-images.yml and release.yml.
       - name: Firewall files and loader
