@@ -12,11 +12,13 @@ What it does:
   pins (same version and SHA-256). When that download fails, it uses the TTFs
   in pkg/guikit/fonts instead. The licences are copied next to them.
 - Copies the GUI screenshot goldens it shows from cmd/*/testdata.
-- Renders the user guide, site/guide/*.md, into guide/ (site/guide.py).
+- Renders the user guide, site/guide/*.md, into guide/ (site/guide.py), and
+  site/under-the-hood.md into under-the-hood.html with the same renderer.
 - Reads the latest GitHub release and its build manifests
   (scripts/release-manifest.sh) and renders one download button per ISO.
-  Without the API (--offline, no network, rate limit), every button links to
-  the release page instead, and the build still succeeds.
+  The first one, Sengu Desktop (the COSMIC image) for PCs and laptops, is the
+  page's recommended download. Without the API (--offline, no network, rate limit), every button
+  links to the release page instead, and the build still succeeds.
 
 Only the Python standard library. GITHUB_TOKEN (or GH_TOKEN), when set, is sent
 to the GitHub API. GITHUB_REPOSITORY overrides the repository.
@@ -46,8 +48,10 @@ REPO_URL = f"https://github.com/{REPO}"
 LATEST_URL = f"{REPO_URL}/releases/latest"
 
 # The download matrix: rows in the README's order.
+# The first one is the product, Sengu Desktop. It is built on COSMIC, and its
+# files and images keep that name; the page does not ask a visitor to learn it.
 DESKTOPS = [
-    ("cosmic", "COSMIC"),
+    ("cosmic", "Desktop"),
     ("niri", "niri"),
     ("sway", "Sway"),
     ("i3", "i3"),
@@ -292,8 +296,9 @@ def render_downloads(isos):
     for flavor, title in DESKTOPS:
         # One ISO per desktop since v0.3.4: the vm ISOs of older releases
         # are not offered.
-        cell = download_item(flavor, "full", f"Sengu {title}", isos.get((flavor, "full")))
-        rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{flavor}">{e(title)}</h3>'
+        head = "Sengu Desktop" if flavor == "cosmic" else title
+        cell = download_item(flavor, "full", f"Sengu {head}", isos.get((flavor, "full")))
+        rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{flavor}">{e(head)}</h3>'
                     f'<div class="dl-cells">{cell}'
                     '<p class="dl-note">For PCs, laptops and virtual machines.</p></div></div>')
     server = download_item("server", "full", "Sengu Server", isos.get(("server", "full")))
@@ -301,6 +306,31 @@ def render_downloads(isos):
                 f'<div class="dl-cells">{server}'
                 '<p class="dl-note">No desktop. One ISO for real machines and VMs.</p></div></div>')
     return "\n".join(rows)
+
+
+def render_recommended(isos):
+    """The one download for a visitor who does not want to choose: Sengu
+    Desktop for PCs and laptops. The other ISOs are in the list under it."""
+    iso = isos.get(("cosmic", "full"))
+    if iso:
+        button = (f'<a class="button button--primary pick-button" href="{e(iso["url"])}">'
+                  f'Download, {e(human_size(iso["size"]))}</a>')
+        note = f'<p class="rec-file">{e(iso["name"])}'
+        if iso["sha256_url"]:
+            note += f' · <a href="{e(iso["sha256_url"])}">SHA-256 checksum</a>'
+        note += '</p>'
+    else:
+        button = (f'<a class="button button--primary pick-button" href="{LATEST_URL}">'
+                  'Open the release page</a>')
+        note = '<p class="rec-file">Choose the file whose name starts with sengu-cosmic and has no -vm or -uki in it.</p>'
+    return ('    <div class="rec">\n'
+            '      <div class="rec-text">\n'
+            '        <p class="rec-kicker">Not sure? Take this one.</p>\n'
+            '        <h3>Sengu Desktop</h3>\n'
+            '        <p>For PCs, laptops and virtual machines.</p>\n'
+            '      </div>\n'
+            f'      <div class="rec-get">{button}{note}</div>\n'
+            '    </div>')
 
 
 def render_trusted(isos):
@@ -317,16 +347,22 @@ def render_trusted(isos):
         '<h3 class="trusted-title">Trusted Boot edition</h3>'
         '<p class="trusted-lede">For PCs with UEFI Secure Boot and a TPM 2.0 chip. The computer '
         'starts only Sengu images signed by the project, and the disk is encrypted with a key '
-        'kept in the TPM, so it cannot be read in another computer.</p>'
+        'kept in the TPM chip. <a href="under-the-hood.html#encryption">How it works</a>.</p>'
         '<ul class="trusted-notes">'
         '<li>Start the ISO with Secure Boot in setup mode. On the first boot it enrolls the '
         "project's keys and restarts. Most laptops need the keys cleared in the firmware setup "
         'first.</li>'
-        '<li>Secure Boot must stay on afterwards. It needs 4 GB of RAM, 8 GB for COSMIC.</li>'
+        '<li>Secure Boot must stay on afterwards. It needs 4 GB of RAM, 8 GB for Sengu Desktop.</li>'
         '<li>Upgrades stay in the Trusted Boot edition. To leave it, reinstall from a normal ISO.</li>'
         '</ul>'
         f'<div class="dl-cells trusted-cells">{cells}</div>'
         '</div>')
+
+
+def font_preload_html(fonts_preload):
+    return "\n".join(
+        f'<link rel="preload" href="{p}" as="font" type="font/{"woff2" if p.endswith("woff2") else "ttf"}" crossorigin>'
+        for p in fonts_preload)
 
 
 def render(release, isos, fonts_preload):
@@ -337,23 +373,21 @@ def render(release, isos, fonts_preload):
         date = release_date(release)
         when = f", released {date}" if date else ""
         version = (f'<a href="{e(release["html_url"])}">Sengu {e(tag)}</a>{e(when)}. '
-                   "For 64-bit PCs (amd64).")
+                   "Free, for 64-bit Intel and AMD PCs.")
         state = "release"
     else:
         version = (f'The ISOs are on the <a href="{LATEST_URL}">latest release page</a>. '
-                   "For 64-bit PCs (amd64).")
+                   "Free, for 64-bit Intel and AMD PCs.")
         state = "fallback"
-    preload = "\n".join(
-        f'<link rel="preload" href="{p}" as="font" type="font/{"woff2" if p.endswith("woff2") else "ttf"}" crossorigin>'
-        for p in fonts_preload)
     values = {
         "repo_url": REPO_URL,
         "latest_url": LATEST_URL,
         "version_line": version,
         "downloads": render_downloads(isos),
         "trusted": render_trusted(isos),
+        "recommended": render_recommended(isos),
         "downloads_state": state,
-        "font_preload": preload,
+        "font_preload": font_preload_html(fonts_preload),
         "year": str(datetime.date.today().year),
     }
     for k, v in values.items():
@@ -362,6 +396,49 @@ def render(release, isos, fonts_preload):
     if left:
         raise SystemExit(f"build-site: unfilled placeholders in index.html: {left}")
     return page
+
+
+PAGE_SOURCE = "under-the-hood.md"
+PAGE_DESCRIPTION = ("How Sengu works: the system image and its two copies, what an update does, "
+                    "going back, encryption and Trusted Boot, Hadron and Kairos, the desktops, "
+                    "system extensions and Sengu Server.")
+
+
+def render_page(fonts_preload):
+    """under-the-hood.html: one long page in the guide's Markdown subset."""
+    def link(target):
+        if re.match(r"^https://", target) or target.startswith("#"):
+            return target
+        path = target.partition("#")[0]
+        if path in ("index.html", "guide/index.html") or re.match(r"^guide/[a-z-]+\.html$", path):
+            return target  # site/check.py checks that it exists
+        raise guide.GuideError(f"unexpected link: {target}")
+
+    def image(src):
+        raise guide.GuideError(f"this page has no images: {src}")
+
+    with open(os.path.join(SITE, PAGE_SOURCE), encoding="utf-8") as f:
+        page = guide.render("under-the-hood", f.read(), link, image)
+    toc = ('<nav class="guide-toc" aria-label="On this page"><p>On this page</p><ul>'
+           + "".join(f'<li><a href="#{hid}">{guide.inline(words, lambda t: t)}</a></li>'
+                     for level, hid, words in page.headings if level == 2)
+           + "</ul></nav>")
+    with open(os.path.join(SITE, "page.html"), encoding="utf-8") as f:
+        out = f.read()
+    values = {
+        "title": e(f"{page.title} · Sengu"),
+        "description": e(PAGE_DESCRIPTION),
+        "font_preload": font_preload_html(fonts_preload),
+        "content": page.html.replace("</h1>", "</h1>\n" + toc, 1),
+        "repo_url": REPO_URL,
+        "source": f"{REPO_URL}/blob/main/site/{PAGE_SOURCE}",
+    }
+    for k, v in values.items():
+        out = out.replace("{{" + k + "}}", v)
+    left = re.findall(r"\{\{[a-z_]+\}\}", out)
+    if left:
+        raise SystemExit(f"build-site: unfilled placeholders in page.html: {left}")
+    return out
 
 
 def main():
@@ -376,8 +453,7 @@ def main():
         shutil.rmtree(out)
     os.makedirs(os.path.join(out, "img"))
 
-    for name in ("app.js", "favicon.svg"):
-        shutil.copy(os.path.join(SITE, name), out)
+    shutil.copy(os.path.join(SITE, "favicon.svg"), out)
     # site/img holds pictures made for the site alone. There are none now: the
     # hero is the brand ground and the mark, drawn by the page itself.
     site_img = os.path.join(SITE, "img")
@@ -398,6 +474,8 @@ def main():
     with open(os.path.join(out, "index.html"), "w") as f:
         f.write(render(release, isos, preload))
     try:
+        with open(os.path.join(out, "under-the-hood.html"), "w") as f:
+            f.write(render_page(preload))
         pages = guide.build(out, REPO_URL)
     except guide.GuideError as err:
         raise SystemExit(f"build-site: user guide: {err}")

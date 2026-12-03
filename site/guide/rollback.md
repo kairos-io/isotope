@@ -1,10 +1,12 @@
-# Go back to the previous version
+# Go back to the previous system
 
 Sengu keeps the system that you had before the last update. If something does not work after an update, you can start that system again. Your files, your apps and your settings stay as they are.
 
 ## If the new system does not start
 
-If the new system does not start, the computer starts the previous system again by itself. You do not have to do anything.
+If the new system does not start, the computer tries it one more time. If it does not start again, the computer starts the previous system. If the screen stays frozen, turn the computer off and on. You may have to do this two times.
+
+Sengu cannot see a fault that shows only after the system has started, for example Wi-Fi that does not work. In that case, restart into the previous system yourself.
 
 ## Restart into the previous system
 
@@ -28,7 +30,7 @@ sengu rollback
 
 To keep the older version, install it:
 
-1. Open the **Updates** page.
+1. Restart into the previous system, as above. Then open the **Updates** page.
 2. Under **Other releases**, find the version that you want.
 3. Click **Install**, then restart.
 
@@ -38,7 +40,9 @@ When automatic updates are on, Sengu does not install the version that you left 
 
 ## From the boot menu
 
-The boot menu also has the previous system. Its entry ends in **(fallback)**. Use it when the desktop does not start and you cannot open Sengu System.
+The boot menu also has the previous system. Its entry ends in **(fallback)**. Fallback means the previous system. Use it when the desktop does not start and you cannot open Sengu System.
+
+> Do not choose the entry that ends in **state reset (auto)**. It deletes your files.
 
 The boot menu is hidden: the computer starts the system at once. To open it, hold [[Shift]] or press [[Esc]] while the computer starts, before the Sengu logo. After an update that does not start, the menu shows by itself. To show it at every start, see [The boot menu](updates.md#the-boot-menu).
 

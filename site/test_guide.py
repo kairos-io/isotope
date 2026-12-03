@@ -11,6 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import build  # noqa: E402
 import check  # noqa: E402
 import guide  # noqa: E402
 
@@ -115,13 +116,22 @@ class Build(unittest.TestCase):
         pages = guide.build(out, REPO)
         self.assertGreater(len(pages), 5)
         # The pieces of the site the guide links to.
-        for name in ("site.css", "favicon.svg", "LICENSE.txt"):
+        for name in ("site.css", "favicon.svg", "LICENSE.txt", "under-the-hood.html"):
             open(os.path.join(out, name), "w").close()
         with open(os.path.join(out, "index.html"), "w") as f:
             f.write('<a href="guide/">Guide</a><a id="download" class="dl-button" '
                     f'href="{REPO}/releases/latest">x</a>')
         problems, _, _ = check.check(out, catalog=False, external=False)
         self.assertEqual(problems, [])
+
+
+class UnderTheHood(unittest.TestCase):
+    def test_the_page_builds_with_its_contents_list(self):
+        html = build.render_page(["fonts/Inter-Regular.woff2"])
+        self.assertIn("<h1>Under the hood</h1>", html)
+        self.assertIn('<a href="#what-an-update-does">', html)
+        self.assertIn('id="what-an-update-does"', html)
+        self.assertNotIn("{{", html)
 
 
 class Check(unittest.TestCase):

@@ -40,7 +40,7 @@ Open Sengu System and choose **About**. The page shows the version of Sengu, the
 
 ## When the computer does not start
 
-- If the new system does not start after an update, the computer starts the previous system by itself. See [Go back to the previous version](rollback.md).
+- If the new system does not start after an update, the computer tries it again, then starts the previous system. If the screen stays frozen, turn the computer off and on. See [Go back to the previous system](rollback.md).
 - If the screen stays black, choose an entry with **safe graphics** in the boot menu of the USB stick.
 - To see the messages of the start, press D when the screen says **Press D for boot details**. You can also choose the boot menu entry that ends in **(boot details)**. To open the boot menu, hold [[Shift]] or press [[Esc]] while the computer starts.
 

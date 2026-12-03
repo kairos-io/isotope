@@ -1,6 +1,6 @@
 # Updates
 
-Sengu updates as a whole image. The computer keeps two systems on its disk. An update goes to the system that is not running, so nothing you use changes during the update. The new system starts at the next restart. The previous system stays in the boot menu.
+Sengu updates as one piece. The computer keeps two systems on its disk: the one you use and the previous one. Sengu installs an update beside the system you use, so nothing you use changes during the update. The new system starts at the next restart. The system you used until then becomes the previous system, and the older one is removed.
 
 Only an administrator can install updates. Every user can look for them.
 
@@ -22,7 +22,7 @@ The new version starts at the next restart. Until then, the page says **Version 
 
 In a terminal, `sengu` shows the installed and the latest release. `sengu upgrade` installs the latest release.
 
-If the new system does not start, the computer starts the previous system again. To go back to the previous system yourself, see [Go back to the previous version](rollback.md).
+If the new system does not start, the computer starts the previous system instead. To go back to the previous system yourself, see [Go back to the previous system](rollback.md).
 
 ## Install automatic updates
 
