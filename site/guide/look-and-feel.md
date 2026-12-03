@@ -50,6 +50,7 @@ The defaults look like macOS:
 - A window shrinks and fades when it closes.
 - A window minimizes into the dock like a genie.
 - A window maximizes with a slight spring.
+- When you start an app, its dock icon bounces and the pointer is busy until the app's window opens.
 - Wobbly windows and magnified dock icons are off.
 
 ![The window effects.](../../cmd/sengu-system/testdata/look-effects.png)
@@ -75,6 +76,15 @@ Click **Turn on** in the **Wobbly windows** row. A window that you move with the
 Under **Dock**, click **Turn on** in the **Magnify icons** row. The icons under the pointer then grow, and the icons next to them grow less. Under **Magnified size**, choose **Small**, **Medium** or **Large**.
 
 This setting works when the window effects are off too.
+
+### Feedback when an app starts
+
+When you start an app from the dock, the app library or the launcher, the pointer shows a busy cursor until the app's window opens. When you start it from the dock, its icon also bounces. Both stop after 10 seconds if no window opens.
+
+- To stop the busy pointer, click **Turn off** in the **Busy pointer while an app starts** row.
+- To stop the bounce, under **Dock**, click **Turn off** in the **Bounce while an app starts** row.
+
+These settings work when the window effects are off too.
 
 ### Go back to the defaults
 

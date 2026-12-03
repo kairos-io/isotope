@@ -41,11 +41,21 @@ instead of COSMIC's tween; it applies after 0004) and
 `cosmic-comp/0006-sengu-wobbly.patch` (a window moved by the pointer
 bends like jelly on a 4x4 spring grid and settles when it is let go; it
 applies after 0005) and
+`cosmic-comp/0007-sengu-launch-cursor.patch` (with `launch_cursor` on,
+the pointer shows the cursor theme's `progress` shape from the moment the
+dock, the app library or the launcher asks for an activation token to start
+an app until the app uses it, any window maps, or 10 s; it replaces every
+cursor but a move or resize grab's; it applies after 0006) and
 `cosmic-applets/0001-sengu-dock-magnify.patch` (with `magnify` on in
 `io.kairos.Sengu.Effects`, the dock's icons grow under the pointer, the
 neighbours less, like macOS; each icon keeps its slot and grows away from
 the screen edge into a strip one icon thick, and the app list's desktop
 entry asks for that strip with `X-SenguOverflow=true`) and
+`cosmic-applets/0002-sengu-launch-bounce.patch` (with `launch_bounce` on,
+the dock icon of an app the dock starts hops into the same strip until a
+window for it appears, or any window when only it bounces, or 10 s; the
+strip is now there when `magnify` or `launch_bounce` is on; it applies
+after 0001) and
 `cosmic-panel/0001-sengu-applet-overflow.patch` (the panel gives such an
 applet the strip's thickness in `SENGU_OVERFLOW_SIZE`, from the panel size
 it passes as `COSMIC_PANEL_SIZE`; when the applet's window has the strip, the
