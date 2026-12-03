@@ -1,0 +1,625 @@
+From f29a08dc7530d6ca1a1c89d455b6a4819f78ce9f Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Thu, 3 Dec 2026 16:17:27 +0000
+Subject: [PATCH] Sengu: a busy pointer while an app starts
+
+What: with `launch_cursor` on in the cosmic-config context
+io.kairos.Sengu.Effects (version 1, watched live, default true), the
+pointer shows the cursor theme's `progress` shape from the moment the
+dock, the app library or the launcher starts an app until its window
+appears. src/shell/launches.rs keeps the pending launches: a token that
+a privileged client asks for with the app id com.system76.CosmicAppList,
+com.system76.CosmicAppLibrary or com.system76.CosmicLauncher (each passes
+its own APP_ID and asks for a token only to start an app) starts one; it
+ends when the app activates with that token, when any toplevel maps
+(Wayland or X11; apps that ignore the token end only there, and the
+pointer cannot tell which launch a window belongs to, so every pending
+launch ends), after 10 s (a calloop timer), or when `launch_cursor` goes
+off. Sandboxed clients' tokens never start one.
+
+While a launch is pending, the busy shape replaces every cursor the
+pointer would show, a client's named shape or its own cursor surface
+(XWayland, GTK 3 and older Qt or Electron apps draw their own), except a
+shape the compositor set for a grab (a window move or resize) and a
+hidden cursor. Seat::cursor_geometry applies the same rule, so the
+hotspot and size follow. animations_going is true while a launch is
+pending, so the animated cursor keeps turning, and every output redraws
+when the pointer turns busy or back. A theme without the shape draws
+its default arrow (Cursor::load's fallback).
+
+Why: a click on an app gave no feedback until its window opened. Sengu
+System's Look & feel page turns this on and off; see Sengu's
+docs/superpowers/specs/2026-12-03-launch-feedback-design.md.
+
+Made against cosmic-comp epoch-1.11.0, after Sengu's 0001-0006.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Signed-off-by: Ettore Di Giacinto <mudler@kairos.io>
+---
+ src/backend/render/cursor.rs           |  85 ++++++++-
+ src/config/effects.rs                  |   8 +
+ src/config/mod.rs                      |   2 +
+ src/shell/launches.rs                  | 232 +++++++++++++++++++++++++
+ src/shell/mod.rs                       |  23 +++
+ src/shell/seats.rs                     |  10 +-
+ src/wayland/handlers/compositor.rs     |   2 +
+ src/wayland/handlers/xdg_activation.rs |  11 +-
+ src/xwayland.rs                        |   2 +
+ 9 files changed, 368 insertions(+), 7 deletions(-)
+ create mode 100644 src/shell/launches.rs
+
+diff --git a/src/backend/render/cursor.rs b/src/backend/render/cursor.rs
+index 02da068..b9dec07 100644
+--- a/src/backend/render/cursor.rs
++++ b/src/backend/render/cursor.rs
+@@ -504,6 +504,9 @@ pub struct CursorStateInner {
+     anim_from: f32,
+     anim_start: Option<Instant>,
+     rest_started: Option<Instant>,
++
++    // Sengu: an app is starting, show the busy pointer
++    busy: bool,
+ }
+ 
+ /// A rasterized cursor frame, keyed by `(shape, pixel size, frame index)`.
+@@ -547,6 +550,25 @@ fn same_direction(a: f64, b: f64) -> bool {
+         || (a <= SHAKE_SAME_SIGN_TOLERANCE && b <= SHAKE_SAME_SIGN_TOLERANCE)
+ }
+ 
++/// Sengu: while an app starts (`busy`), the theme's busy cursor replaces
++/// the cursor that would be drawn: a client's named shape or its own cursor
++/// surface. A shape the compositor set itself for a grab (`grab`, a window
++/// move or resize) wins, and a hidden cursor stays hidden. `None` means
++/// draw as usual.
++pub fn busy_shape(
++    busy: bool,
++    grab: Option<CursorIcon>,
++    status: &CursorImageStatus,
++) -> Option<CursorIcon> {
++    if !busy || matches!(status, CursorImageStatus::Hidden) {
++        return None;
++    }
++    if grab.is_some_and(|shape| shape != CursorIcon::Default) {
++        return None;
++    }
++    Some(CursorIcon::Progress)
++}
++
+ impl CursorStateInner {
+     pub fn set_shape(&mut self, shape: CursorIcon) {
+         self.current_cursor = Some(shape);
+@@ -556,6 +578,22 @@ impl CursorStateInner {
+         self.current_cursor = None;
+     }
+ 
++    /// Sengu: whether an app is starting (see `crate::shell::launches`).
++    pub fn set_busy(&mut self, busy: bool) {
++        self.busy = busy;
++    }
++
++    /// Sengu: whether the busy pointer is on.
++    pub fn is_busy(&self) -> bool {
++        self.busy
++    }
++
++    /// Sengu: the shape to draw instead of `status` and the compositor's own
++    /// shape, see [`busy_shape`].
++    pub fn busy_shape(&self, status: &CursorImageStatus) -> Option<CursorIcon> {
++        busy_shape(self.busy, self.current_cursor, status)
++    }
++
+     pub fn get_named_cursor(&mut self, shape: CursorIcon) -> &Cursor {
+         let cursor_theme = &self.cursor_theme;
+         let cursor_size = self.cursor_size;
+@@ -723,6 +761,7 @@ impl Default for CursorStateInner {
+             current_image: None,
+             image_cache: Vec::new(),
+ 
++            busy: false,
+             hidden: None,
+             last_pointer_activity: Instant::now(),
+             idle_timer: None,
+@@ -781,10 +820,13 @@ pub fn draw_cursor<R>(
+         return;
+     }
+ 
+-    let named_cursor = state.current_cursor.or(match cursor_status {
+-        CursorImageStatus::Named(named_cursor) => Some(named_cursor),
+-        _ => None,
+-    });
++    let named_cursor = state
++        .busy_shape(&cursor_status)
++        .or(state.current_cursor)
++        .or(match cursor_status {
++            CursorImageStatus::Named(named_cursor) => Some(named_cursor),
++            _ => None,
++        });
+     if let Some(current_cursor) = named_cursor {
+         if !draw_default && current_cursor == CursorIcon::Default {
+             return;
+@@ -1021,7 +1063,40 @@ fn hide_cursor(state: &mut State, seat: &Seat<State>, reason: HideReason) {
+ 
+ #[cfg(test)]
+ mod test {
+-    use super::{HideReason, PointerEventKind};
++
++    // Sengu: the busy pointer while an app starts.
++    #[test]
++    fn busy_shape_progress_when_busy() {
++        let named = CursorImageStatus::Named(CursorIcon::Text);
++        assert_eq!(busy_shape(true, None, &named), Some(CursorIcon::Progress));
++        assert_eq!(
++            busy_shape(true, Some(CursorIcon::Default), &named),
++            Some(CursorIcon::Progress)
++        );
++        let default = CursorImageStatus::default_named();
++        assert_eq!(busy_shape(true, None, &default), Some(CursorIcon::Progress));
++    }
++
++    #[test]
++    fn busy_shape_grab_wins() {
++        let named = CursorImageStatus::default_named();
++        assert_eq!(busy_shape(true, Some(CursorIcon::NResize), &named), None);
++        assert_eq!(busy_shape(true, Some(CursorIcon::Grabbing), &named), None);
++    }
++
++    #[test]
++    fn busy_shape_hidden_stays() {
++        assert_eq!(busy_shape(true, None, &CursorImageStatus::Hidden), None);
++    }
++
++    #[test]
++    fn busy_shape_idle() {
++        let named = CursorImageStatus::Named(CursorIcon::Text);
++        assert_eq!(busy_shape(false, None, &named), None);
++        assert_eq!(busy_shape(false, Some(CursorIcon::NResize), &named), None);
++    }
++
++    use super::{CursorIcon, CursorImageStatus, HideReason, PointerEventKind, busy_shape};
+ 
+     #[test]
+     fn touch_hidden_cursor_waits_for_movement() {
+diff --git a/src/config/effects.rs b/src/config/effects.rs
+index be57699..9126a1a 100644
+--- a/src/config/effects.rs
++++ b/src/config/effects.rs
+@@ -85,6 +85,9 @@ pub struct EffectsConfig {
+     pub magnify: bool,
+     /// The magnified icon's scale, 1.0 to 2.0.
+     pub magnify_size: f32,
++    /// Whether the pointer shows the theme's busy cursor while an app
++    /// launched from the dock, the app library or the launcher starts.
++    pub launch_cursor: bool,
+ }
+ 
+ impl Default for EffectsConfig {
+@@ -100,6 +103,7 @@ impl Default for EffectsConfig {
+             wobbly_stiffness: 0.5,
+             magnify: false,
+             magnify_size: 1.6,
++            launch_cursor: true,
+         }
+     }
+ }
+@@ -119,6 +123,7 @@ impl EffectsConfig {
+             wobbly_stiffness: get_in(ctx, "wobbly_stiffness", d.wobbly_stiffness, 0.0, 1.0),
+             magnify: get(ctx, "magnify", d.magnify),
+             magnify_size: get_in(ctx, "magnify_size", d.magnify_size, 1.0, 2.0),
++            launch_cursor: get(ctx, "launch_cursor", d.launch_cursor),
+         }
+     }
+ 
+@@ -222,6 +227,7 @@ mod tests {
+             wobbly_stiffness: 0.5,
+             magnify: false,
+             magnify_size: 1.6,
++            launch_cursor: true,
+         };
+         assert_eq!(EffectsConfig::default(), want);
+         // No files at all: every key is its default.
+@@ -243,6 +249,7 @@ mod tests {
+             ("wobbly_stiffness", "0.75"),
+             ("magnify", "true"),
+             ("magnify_size", "2.0"),
++            ("launch_cursor", "false"),
+         ] {
+             t.write(k, v);
+         }
+@@ -260,6 +267,7 @@ mod tests {
+                 wobbly_stiffness: 0.75,
+                 magnify: true,
+                 magnify_size: 2.0,
++                launch_cursor: false,
+             }
+         );
+         t.write("speed", "Fast");
+diff --git a/src/config/mod.rs b/src/config/mod.rs
+index 2385246..70388db 100644
+--- a/src/config/mod.rs
++++ b/src/config/mod.rs
+@@ -351,6 +351,8 @@ impl Config {
+                         if let Err(err) =
+                             loop_handle.insert_source(source, |(config, _keys), (), state| {
+                                 state.common.config.effects = EffectsConfig::load(&config);
++                                // Sengu: the busy pointer may have turned off
++                                state.launch_cursor_config_changed();
+                                 // Turning the effects off ends the running ones;
+                                 // a frame then draws the windows without them.
+                                 let ended = state
+diff --git a/src/shell/launches.rs b/src/shell/launches.rs
+new file mode 100644
+index 0000000..3df3214
+--- /dev/null
++++ b/src/shell/launches.rs
+@@ -0,0 +1,232 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Sengu: the apps being launched, for the busy pointer.
++//!
++//! The dock, the app library and the launcher ask for an xdg-activation
++//! token just before they start an app, and pass it to the app. A launch is
++//! pending from that token until the app uses it, until any new window
++//! maps (for apps that ignore the token), or until [`LAUNCH_TIMEOUT`].
++//! While any launch is pending, the pointer shows the theme's busy cursor.
++
++use std::time::{Duration, Instant};
++
++use calloop::timer::{TimeoutAction, Timer};
++use tracing::warn;
++
++use crate::{
++    shell::Shell,
++    state::{BackendData, State},
++};
++
++/// How long a launch can keep the pointer busy.
++pub const LAUNCH_TIMEOUT: Duration = Duration::from_secs(10);
++
++/// The app ids of the clients whose tokens are launches: the dock
++/// (cosmic-app-list), the app library and the launcher. Each passes its own
++/// `APP_ID` when it asks for a token, and asks for one only to start an app.
++pub const LAUNCHER_APP_IDS: [&str; 3] = [
++    "com.system76.CosmicAppList",
++    "com.system76.CosmicAppLibrary",
++    "com.system76.CosmicLauncher",
++];
++
++/// Whether a token asked for by `app_id` is a launch.
++pub fn is_launcher(app_id: Option<&str>) -> bool {
++    app_id.is_some_and(|id| LAUNCHER_APP_IDS.contains(&id))
++}
++
++/// The pending launches, each with the time it stops counting.
++#[derive(Debug)]
++pub struct PendingLaunches<K = String> {
++    pending: Vec<(K, Instant)>,
++}
++
++impl<K> Default for PendingLaunches<K> {
++    fn default() -> Self {
++        PendingLaunches {
++            pending: Vec::new(),
++        }
++    }
++}
++
++impl<K: PartialEq> PendingLaunches<K> {
++    /// A launch with `key` starts at `now`.
++    pub fn add(&mut self, key: K, now: Instant) {
++        self.pending.retain(|(k, _)| *k != key);
++        self.pending.push((key, now + LAUNCH_TIMEOUT));
++    }
++
++    /// The launch with `key` ended (its app used the token). Whether it was
++    /// pending.
++    pub fn remove(&mut self, key: &K) -> bool {
++        let before = self.pending.len();
++        self.pending.retain(|(k, _)| k != key);
++        self.pending.len() != before
++    }
++
++    /// Every launch ended (a window mapped, or the setting went off).
++    /// Whether any was pending.
++    pub fn clear(&mut self) -> bool {
++        let any = !self.pending.is_empty();
++        self.pending.clear();
++        any
++    }
++
++    /// Drops the launches whose time is up at `now`. Whether it dropped any.
++    pub fn expire(&mut self, now: Instant) -> bool {
++        let before = self.pending.len();
++        self.pending.retain(|(_, deadline)| *deadline > now);
++        self.pending.len() != before
++    }
++
++    /// Whether a launch is pending.
++    pub fn is_busy(&self) -> bool {
++        !self.pending.is_empty()
++    }
++
++    /// The earliest time a pending launch stops counting.
++    pub fn next_deadline(&self) -> Option<Instant> {
++        self.pending.iter().map(|(_, d)| *d).min()
++    }
++}
++
++/// Shows or takes away the busy pointer after the pending launches changed,
++/// and redraws every output so the pointer changes at once, also where
++/// nothing else moves.
++pub fn launches_changed(shell: &Shell, backend: &mut BackendData) {
++    shell.sync_launch_cursor();
++    for output in shell.outputs() {
++        backend.schedule_render(output);
++    }
++}
++
++/// A window mapped: every pending launch ends (the pointer cannot tell which
++/// launch a window belongs to, and apps that ignore the token end only here).
++pub fn end_launches_on_map(shell: &mut Shell, backend: &mut BackendData) {
++    if shell.launches.clear() {
++        launches_changed(shell, backend);
++    }
++}
++
++impl State {
++    /// A launcher asked for `token` to start an app: the pointer is busy
++    /// until the app uses it, a window maps, or [`LAUNCH_TIMEOUT`].
++    pub fn launch_started(&mut self, token: String) {
++        if !self.common.config.effects.launch_cursor {
++            return;
++        }
++        let now = Instant::now();
++        {
++            let mut shell = self.common.shell.write();
++            shell.launches.add(token, now);
++            launches_changed(&shell, &mut self.backend);
++        }
++        let timer = Timer::from_deadline(now + LAUNCH_TIMEOUT);
++        if let Err(err) = self
++            .common
++            .event_loop_handle
++            .insert_source(timer, |_, _, state| {
++                let mut shell = state.common.shell.write();
++                if shell.launches.expire(Instant::now()) {
++                    launches_changed(&shell, &mut state.backend);
++                }
++                TimeoutAction::Drop
++            })
++        {
++            warn!(?err, "failed to arm the launch timeout");
++        }
++    }
++
++    /// The app of a launch used its token.
++    pub fn launch_ended(&mut self, token: &str) {
++        let mut shell = self.common.shell.write();
++        if shell.launches.remove(&token.to_string()) {
++            launches_changed(&shell, &mut self.backend);
++        }
++    }
++
++    /// The setting may have turned off: end every pending launch.
++    pub fn launch_cursor_config_changed(&mut self) {
++        if self.common.config.effects.launch_cursor {
++            return;
++        }
++        let mut shell = self.common.shell.write();
++        end_launches_on_map(&mut shell, &mut self.backend);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn add_then_busy() {
++        let mut l = PendingLaunches::default();
++        assert!(!l.is_busy());
++        l.add("a".to_string(), Instant::now());
++        assert!(l.is_busy());
++    }
++
++    #[test]
++    fn remove_ends_it() {
++        let mut l = PendingLaunches::default();
++        let now = Instant::now();
++        l.add("a".to_string(), now);
++        l.add("b".to_string(), now);
++        assert!(l.remove(&"a".to_string()));
++        assert!(l.is_busy());
++        assert!(!l.remove(&"a".to_string()));
++        assert!(l.remove(&"b".to_string()));
++        assert!(!l.is_busy());
++    }
++
++    #[test]
++    fn clear_reports_any() {
++        let mut l = PendingLaunches::<String>::default();
++        assert!(!l.clear());
++        l.add("a".to_string(), Instant::now());
++        assert!(l.clear());
++        assert!(!l.is_busy());
++    }
++
++    #[test]
++    fn expire_at_deadline() {
++        let mut l = PendingLaunches::default();
++        let now = Instant::now();
++        l.add("a".to_string(), now);
++        assert!(!l.expire(now + Duration::from_millis(9_900)));
++        assert!(l.is_busy());
++        assert!(l.expire(now + LAUNCH_TIMEOUT));
++        assert!(!l.is_busy());
++    }
++
++    #[test]
++    fn next_deadline_is_earliest() {
++        let mut l = PendingLaunches::default();
++        assert_eq!(l.next_deadline(), None);
++        let now = Instant::now();
++        l.add("late".to_string(), now + Duration::from_secs(3));
++        l.add("early".to_string(), now);
++        assert_eq!(l.next_deadline(), Some(now + LAUNCH_TIMEOUT));
++    }
++
++    #[test]
++    fn add_again_restarts_the_same_launch() {
++        let mut l = PendingLaunches::default();
++        let now = Instant::now();
++        l.add("a".to_string(), now);
++        l.add("a".to_string(), now + Duration::from_secs(5));
++        assert!(l.remove(&"a".to_string()));
++        assert!(!l.is_busy());
++    }
++
++    #[test]
++    fn is_launcher_allowlist() {
++        for id in LAUNCHER_APP_IDS {
++            assert!(is_launcher(Some(id)));
++        }
++        assert!(!is_launcher(None));
++        assert!(!is_launcher(Some("org.mozilla.firefox")));
++        assert!(!is_launcher(Some("com.system76.CosmicPanel")));
++    }
++}
+diff --git a/src/shell/mod.rs b/src/shell/mod.rs
+index d7ad933..458d1d9 100644
+--- a/src/shell/mod.rs
++++ b/src/shell/mod.rs
+@@ -110,6 +110,7 @@ use crate::{
+ pub mod element;
+ pub mod focus;
+ pub mod grabs;
++pub mod launches;
+ pub mod layout;
+ mod seats;
+ mod workspace;
+@@ -325,6 +326,8 @@ pub struct Shell {
+     pending_focus_overrides: Vec<PendingFocusOverride>,
+     /// Sengu's running window effects.
+     pub effects: Effects,
++    /// Sengu: the apps being launched, for the busy pointer.
++    pub launches: launches::PendingLaunches,
+ 
+     #[cfg(feature = "debug")]
+     pub debug_active: bool,
+@@ -1784,6 +1787,7 @@ impl Shell {
+             tiling_exceptions,
+             pending_focus_overrides: Vec::new(),
+             effects: Effects::new(config.effects.clone()),
++            launches: launches::PendingLaunches::default(),
+ 
+             #[cfg(feature = "debug")]
+             debug_active: false,
+@@ -2476,6 +2480,25 @@ impl Shell {
+                     .get::<crate::backend::render::cursor::CursorState>()
+                     .is_some_and(|state| state.lock().unwrap().is_magnifying())
+             })
++            // Sengu: the busy cursor is animated
++            || self.launches.is_busy()
++    }
++
++    /// Sengu: shows the busy pointer on every seat while a launch is
++    /// pending, and takes it away when none is.
++    pub fn sync_launch_cursor(&self) {
++        let busy = self.launches.is_busy();
++        for seat in self.seats.iter() {
++            let userdata = seat.user_data();
++            userdata
++                .insert_if_missing_threadsafe(crate::backend::render::cursor::CursorState::default);
++            userdata
++                .get::<crate::backend::render::cursor::CursorState>()
++                .unwrap()
++                .lock()
++                .unwrap()
++                .set_busy(busy);
++        }
+     }
+ 
+     /// Whether a window effect runs on a window visible on `output`, or a
+diff --git a/src/shell/seats.rs b/src/shell/seats.rs
+index 27b608c..ca7bab1 100644
+--- a/src/shell/seats.rs
++++ b/src/shell/seats.rs
+@@ -436,7 +436,15 @@ impl SeatExt for Seat<State> {
+     ) -> Option<CursorGeometry> {
+         let location = loc.into().to_i32_round();
+ 
+-        match self.cursor_image_status() {
++        // Sengu: the busy pointer replaces the cursor, as `draw_cursor` does
++        let status = self.cursor_image_status();
++        let busy = self
++            .user_data()
++            .get::<CursorState>()
++            .and_then(|state| state.lock().unwrap().busy_shape(&status));
++        let status = busy.map(CursorImageStatus::Named).unwrap_or(status);
++
++        match status {
+             CursorImageStatus::Surface(surface) => {
+                 let hotspot = with_states(&surface, |states| {
+                     states
+diff --git a/src/wayland/handlers/compositor.rs b/src/wayland/handlers/compositor.rs
+index ed40448..4cd5983 100644
+--- a/src/wayland/handlers/compositor.rs
++++ b/src/wayland/handlers/compositor.rs
+@@ -408,6 +408,8 @@ impl State {
+                     &mut self.common.workspace_state,
+                     &self.common.event_loop_handle,
+                 );
++                // Sengu: a new window ends the busy pointer
++                crate::shell::launches::end_launches_on_map(&mut shell, &mut self.backend);
+                 if let Some(target) = res {
+                     let seat = shell.seats.last_active().clone();
+                     std::mem::drop(shell);
+diff --git a/src/wayland/handlers/xdg_activation.rs b/src/wayland/handlers/xdg_activation.rs
+index 38ba621..4d94f3f 100644
+--- a/src/wayland/handlers/xdg_activation.rs
++++ b/src/wayland/handlers/xdg_activation.rs
+@@ -1,4 +1,5 @@
+ use crate::shell::WorkspaceDelta;
++use crate::shell::launches::is_launcher;
+ use crate::shell::focus::target::KeyboardFocusTarget;
+ use crate::{shell::ActivationKey, state::ClientState, utils::prelude::*};
+ use crate::{
+@@ -66,6 +67,11 @@ impl XdgActivationHandler for State {
+             data.user_data
+                 .insert_if_missing(move || ActivationContext::Workspace(handle));
+             debug!(?token, "created workspace token for privileged client");
++            std::mem::drop(shell);
++            // Sengu: a launch from the dock, the app library or the launcher
++            if is_launcher(data.app_id.as_deref()) {
++                self.launch_started(token.to_string());
++            }
+             return true;
+         };
+ 
+@@ -112,10 +118,13 @@ impl XdgActivationHandler for State {
+ 
+     fn request_activation(
+         &mut self,
+-        _token: XdgActivationToken,
++        token: XdgActivationToken,
+         token_data: XdgActivationTokenData,
+         surface: WlSurface,
+     ) {
++        // Sengu: the launched app used its token
++        self.launch_ended(&token);
++
+         let Some(context) = token_data.user_data.get::<ActivationContext>() else {
+             return;
+         };
+diff --git a/src/xwayland.rs b/src/xwayland.rs
+index 0a06066..14ca241 100644
+--- a/src/xwayland.rs
++++ b/src/xwayland.rs
+@@ -863,6 +863,8 @@ impl XwmHandler for State {
+                 &mut self.common.workspace_state,
+                 &self.common.event_loop_handle,
+             );
++            // Sengu: a new window ends the busy pointer
++            crate::shell::launches::end_launches_on_map(&mut shell, &mut self.backend);
+             if let Some(target) = res {
+                 let seat = shell.seats.last_active().clone();
+                 std::mem::drop(shell);
