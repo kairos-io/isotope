@@ -11,7 +11,9 @@
 #   test/cosmic/check-effects.sh IMAGE    a built image: on COSMIC the same
 #                                         files, cosmic-comp that names the
 #                                         context and the dock applet that
-#                                         has magnify_size; on any other
+#                                         has magnify_size, cosmic-comp and
+#                                         the dock that read launch_cursor
+#                                         and launch_bounce; on any other
 #                                         image, no such directory
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -36,7 +38,9 @@ maximize=Spring
 wobbly=false
 wobbly_stiffness=0.5
 magnify=false
-magnify_size=1.6'
+magnify_size=1.6
+launch_bounce=true
+launch_cursor=true'
 
 # ---------------------------------------------------------------------------
 repo_mode() {
@@ -80,11 +84,13 @@ x' ]"
     # cosmic-applets installs one binary, /usr/bin/cosmic-applets, and links
     # each applet (cosmic-app-list, the dock) to it; grep follows the link.
     in_image "the dock applet reads magnify_size" "grep -qa magnify_size /usr/bin/cosmic-app-list"
+    in_image "cosmic-comp reads launch_cursor" "grep -qa launch_cursor /usr/bin/cosmic-comp"
+    in_image "the dock applet reads launch_bounce" "grep -qa launch_bounce /usr/bin/cosmic-app-list"
     finish
 }
 
 case "${1:-}" in
 --repo) repo_mode ;;
-"" | -h | --help) sed -n '5,16p' "$0"; exit 2 ;;
+"" | -h | --help) sed -n '5,17p' "$0"; exit 2 ;;
 *) image_mode "$1" ;;
 esac
