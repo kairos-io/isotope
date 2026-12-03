@@ -3606,6 +3606,10 @@ msgid "Stiffness"
 msgstr "Rigidez"
 
 #: cmd/sengu-system/page_look.go
+msgid "Busy pointer while an app starts"
+msgstr "Puntero de espera al iniciar una aplicación"
+
+#: cmd/sengu-system/page_look.go
 msgid "Dock"
 msgstr "Dock"
 
@@ -3616,6 +3620,10 @@ msgstr "Ampliar los iconos"
 #: cmd/sengu-system/page_look.go
 msgid "Magnified size"
 msgstr "Tamaño ampliado"
+
+#: cmd/sengu-system/page_look.go
+msgid "Bounce while an app starts"
+msgstr "Rebotar al iniciar una aplicación"
 
 #: cmd/sengu-system/page_look.go
 msgid "Restore the defaults"

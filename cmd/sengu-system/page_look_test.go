@@ -528,6 +528,37 @@ func TestLookEffectsOffDisablesRows(t *testing.T) {
 	}
 }
 
+// The launch feedback switches: each is on by default (the image's
+// defaults), and a click writes only its own key.
+func TestLookLaunchSwitchesWriteOnlyTheirKey(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, nil)
+	if !p.effectBool("launch_bounce") || !p.effectBool("launch_cursor") {
+		t.Fatalf("defaults not shown: bounce %v busy %v", p.effectBool("launch_bounce"), p.effectBool("launch_cursor"))
+	}
+	clickEffect(t, u, p, &p.bounceToggle, "bounce off", func() bool { return !p.effectBool("launch_bounce") })
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"launch_bounce": "false"}) {
+		t.Fatalf("the bounce switch wrote %q", got)
+	}
+	clickEffect(t, u, p, &p.busyToggle, "busy pointer off", func() bool { return !p.effectBool("launch_cursor") })
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"launch_bounce": "false", "launch_cursor": "false"}) {
+		t.Fatalf("the busy pointer switch wrote %q", got)
+	}
+	clickEffect(t, u, p, &p.bounceToggle, "bounce on", func() bool { return p.effectBool("launch_bounce") })
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"launch_cursor": "false"}) {
+		t.Fatalf("back to the default, the user's effect files are %q", got)
+	}
+}
+
+// The busy pointer is feedback, not an effect: with the window effects
+// off, its switch still works, as the dock's do.
+func TestLookBusyPointerIgnoresEffectsOff(t *testing.T) {
+	u, p, home, _, _ := lookUI(t, true, map[string]string{effectsDir + "/enabled": "false"})
+	clickEffect(t, u, p, &p.busyToggle, "busy pointer off", func() bool { return !p.effectBool("launch_cursor") })
+	if got := effectFiles(t, home); !reflect.DeepEqual(got, map[string]string{"enabled": "false", "launch_cursor": "false"}) {
+		t.Fatalf("the busy pointer switch wrote %q", got)
+	}
+}
+
 // cosmic-initial-setup's layouts ship autohide in its legacy form: None,
 // which cosmic-panel reads as Never, and Some((...)), which it reads as
 // OnOverlap. The page picks those cards.

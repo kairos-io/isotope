@@ -3595,6 +3595,10 @@ msgid "Stiffness"
 msgstr ""
 
 #: cmd/sengu-system/page_look.go
+msgid "Busy pointer while an app starts"
+msgstr ""
+
+#: cmd/sengu-system/page_look.go
 msgid "Dock"
 msgstr ""
 
@@ -3604,6 +3608,10 @@ msgstr ""
 
 #: cmd/sengu-system/page_look.go
 msgid "Magnified size"
+msgstr ""
+
+#: cmd/sengu-system/page_look.go
+msgid "Bounce while an app starts"
 msgstr ""
 
 #: cmd/sengu-system/page_look.go

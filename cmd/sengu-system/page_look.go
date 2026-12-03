@@ -86,6 +86,7 @@ var effectDefaults = map[string]string{
 	"open": "ZoomFromIcon", "close": "ShrinkFade", "minimize": "Genie", "maximize": "Spring",
 	"wobbly": "false", "wobbly_stiffness": "0.5",
 	"magnify": "false", "magnify_size": "1.6",
+	"launch_bounce": "true", "launch_cursor": "true",
 }
 
 // The cards of the effect settings. Stiffness and the magnified size are
@@ -145,6 +146,7 @@ func sameValue(a, b string) bool {
 // cosmic-comp uses the key's default.
 var effectChoices = map[string][]string{
 	"enabled": {"true", "false"}, "wobbly": {"true", "false"}, "magnify": {"true", "false"},
+	"launch_bounce": {"true", "false"}, "launch_cursor": {"true", "false"},
 	"speed":    {"Fast", "Normal", "Slow"},
 	"open":     {"ZoomFromIcon", "Fade", "None"},
 	"close":    {"ShrinkFade", "Fade", "Burn", "None"},
@@ -224,6 +226,10 @@ type lookPage struct {
 	magToggle  widget.Clickable
 	magSize    [3]widget.Clickable
 	effRestore widget.Clickable
+
+	// The launch feedback: the dock icon's bounce and the busy pointer.
+	bounceToggle widget.Clickable
+	busyToggle   widget.Clickable
 
 	// Under u.mu.
 	loaded   bool
@@ -466,7 +472,7 @@ func (p *lookPage) Update(gtx layout.Context) {
 
 // updateEffects handles WINDOW EFFECTS' clicks. With the effects off, the
 // effect rows ignore theirs (each click is still taken, so it does not
-// fire later); the dock's magnify rows do not depend on them.
+// fire later); the busy pointer and the dock's rows do not depend on them.
 func (p *lookPage) updateEffects(gtx layout.Context) {
 	on := p.effectsOn()
 	if p.effToggle.Clicked(gtx) {
@@ -492,6 +498,12 @@ func (p *lookPage) updateEffects(gtx layout.Context) {
 		p.setEffect("magnify", ronBool(!p.effectBool("magnify")))
 	}
 	choose(p.magSize[:], "magnify_size", effMagnify, true)
+	if p.bounceToggle.Clicked(gtx) {
+		p.setEffect("launch_bounce", ronBool(!p.effectBool("launch_bounce")))
+	}
+	if p.busyToggle.Clicked(gtx) {
+		p.setEffect("launch_cursor", ronBool(!p.effectBool("launch_cursor")))
+	}
 	if p.effRestore.Clicked(gtx) {
 		p.restoreEffects()
 	}
@@ -862,10 +874,10 @@ func dimmed(w layout.Widget, off bool) layout.Widget {
 }
 
 // effectsSection is WINDOW EFFECTS: the switch, the speed, the effect of
-// each window event, wobbly windows, the dock's magnified icons and
-// Restore the defaults. With the effects off, the effect rows are
-// disabled; the dock's are not (cosmic-panel draws them, not the
-// compositor).
+// each window event, wobbly windows, the busy pointer, the dock's
+// magnified icons and bounce, and Restore the defaults. With the effects
+// off, the effect rows are disabled; the busy pointer and the dock's rows
+// are not (they are feedback, and the dock draws its own).
 func (p *lookPage) effectsSection(c *col) {
 	u := p.u
 	u.mu.Lock()
@@ -910,6 +922,11 @@ func (p *lookPage) effectsSection(c *col) {
 	c.add(dimmed(u.group(u.actionRow("look-wobbly", i18n.T("Wobbly windows"), sub, nil,
 		guikit.Action{Click: &p.wobToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy || !on})), !on))
 	choice(i18n.T("Stiffness"), "wobbly_stiffness", p.stiff[:], effStiffness, !on)
+	// Feedback, not decoration: not dimmed with the effects off.
+	c.gap(20)
+	sub, toggle = onOff(p.effectBool("launch_cursor"))
+	c.add(u.group(u.actionRow("look-busy", i18n.T("Busy pointer while an app starts"), sub, nil,
+		guikit.Action{Click: &p.busyToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy})))
 
 	c.gap(32)
 	c.add(u.caps(i18n.T("Dock")))
@@ -918,6 +935,10 @@ func (p *lookPage) effectsSection(c *col) {
 	c.add(u.group(u.actionRow("look-magnify", i18n.T("Magnify icons"), sub, nil,
 		guikit.Action{Click: &p.magToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy})))
 	choice(i18n.T("Magnified size"), "magnify_size", p.magSize[:], effMagnify, false)
+	c.gap(20)
+	sub, toggle = onOff(p.effectBool("launch_bounce"))
+	c.add(u.group(u.actionRow("look-bounce", i18n.T("Bounce while an app starts"), sub, nil,
+		guikit.Action{Click: &p.bounceToggle, Kind: guikit.ButtonSecondary, Label: toggle, Disabled: busy})))
 
 	c.gap(24)
 	c.add(u.buttons(guikit.Action{Click: &p.effRestore, Kind: guikit.ButtonSecondary, Label: i18n.T("Restore the defaults"), Disabled: busy}))
