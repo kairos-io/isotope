@@ -109,6 +109,9 @@ type gioHost struct {
 	ctlBusy atomic.Bool
 	drawMu  sync.Mutex
 	current atomic.Pointer[gioWindow]
+	// themeGen counts colour scheme changes; an open window takes the new
+	// palette when it sees a new count (freshPalette).
+	themeGen atomic.Uint64
 }
 
 // newGioHost reads the session and builds the index.
@@ -119,9 +122,10 @@ func newGioHost(session *dbus.Conn) *gioHost {
 	live := isLive()
 	h := &gioHost{session: session, th: guikit.NewTheme(), idx: &Index{}, cosmic: cosmic, home: home}
 	h.idx.Changed = h.invalidate
-	if !cosmic {
-		h.scheme.follow(session, h.invalidate)
-	}
+	// On COSMIC too: the palette comes from the theme files there, but the
+	// portal says when they change, as when Dark style is switched from
+	// the open launcher.
+	h.scheme.follow(session, h.themeChanged)
 
 	var ctl launcher.Controls
 	sys, err := dbus.ConnectSystemBus()
@@ -178,6 +182,31 @@ func (h *gioHost) invalidate() {
 	if w := h.current.Load(); w != nil {
 		w.w.Invalidate()
 	}
+}
+
+// themeChanged notes a new colour scheme: the open window takes the new
+// palette at its next frame. COSMIC can write the theme files a moment
+// after the portal's signal, so on COSMIC it looks once more 300 ms later.
+func (h *gioHost) themeChanged() {
+	h.themeGen.Add(1)
+	h.invalidate()
+	if h.cosmic {
+		time.AfterFunc(300*time.Millisecond, func() {
+			h.themeGen.Add(1)
+			h.invalidate()
+		})
+	}
+}
+
+// freshPalette gives the running theme's palette when the colour scheme
+// changed since *seen, and records the change as seen.
+func (h *gioHost) freshPalette(seen *uint64) (guikit.Palette, bool) {
+	g := h.themeGen.Load()
+	if g == *seen {
+		return guikit.Palette{}, false
+	}
+	*seen = g
+	return h.palette(), true
 }
 
 // postUpdate stores a fresh update row; the index redraws the window.
@@ -275,6 +304,7 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 	w.Option(opts...)
 	var ops op.Ops
 	focused, closing := false, false
+	seen := h.themeGen.Load()
 	shutWith := func(report func(window)) {
 		if !closing {
 			closing = true
@@ -311,6 +341,9 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
 			if !closing {
+				if p, ok := h.freshPalette(&seen); ok {
+					u.pal = p
+				}
 				h.drawMu.Lock()
 				u.Layout(gtx)
 				h.drawMu.Unlock()

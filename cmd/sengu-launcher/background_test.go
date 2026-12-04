@@ -153,3 +153,25 @@ func TestSchemeFollowsSettingChanged(t *testing.T) {
 	waitFor(t, "dark", s.dark)
 	<-changed
 }
+
+// An open window takes the new palette once after the colour scheme
+// changes, as when Dark style is switched from the launcher itself.
+func TestOpenWindowTakesTheNewPalette(t *testing.T) {
+	h := &gioHost{}
+	seen := h.themeGen.Load()
+	if _, ok := h.freshPalette(&seen); ok {
+		t.Fatal("a palette before any change")
+	}
+	h.scheme.light.Store(true)
+	h.themeChanged()
+	p, ok := h.freshPalette(&seen)
+	if !ok {
+		t.Fatal("no palette after the scheme changed")
+	}
+	if p != guikit.SenguPalette(false) {
+		t.Fatal("the palette is not the light one")
+	}
+	if _, ok := h.freshPalette(&seen); ok {
+		t.Fatal("the same change taken twice")
+	}
+}
