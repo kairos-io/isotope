@@ -40,6 +40,7 @@ type domain struct {
 
 var domains = []domain{
 	{"guikit", []string{"pkg/guikit"}},
+	{"sengu-launcher", []string{"cmd/sengu-launcher", "pkg/launcher"}},
 	{"sengu-installer", []string{"cmd/sengu-install-gui", "cmd/sengu-install-ui", "pkg/installer"}},
 	{"sengu-system", []string{"cmd/sengu-system"}},
 	{"sengu-tray", []string{"cmd/sengu"}},

@@ -29,6 +29,7 @@ import (
 	"github.com/kairos-io/sengu/pkg/cosmictheme"
 	"github.com/kairos-io/sengu/pkg/flatpak"
 	"github.com/kairos-io/sengu/pkg/guikit"
+	"github.com/kairos-io/sengu/pkg/i18n"
 	"github.com/kairos-io/sengu/pkg/launcher"
 )
 
@@ -52,6 +53,7 @@ func parseArgs(args []string) (daemonMode, ok bool) {
 }
 
 func main() {
+	i18n.Init()
 	daemonMode, ok := parseArgs(os.Args[1:])
 	if !ok {
 		fmt.Fprintln(os.Stderr, usage)

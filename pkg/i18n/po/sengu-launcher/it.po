@@ -1,0 +1,286 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: sengu sengu-launcher\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: cmd/sengu-launcher/empty.go
+msgid "Screenshot"
+msgstr "Schermata"
+
+#: cmd/sengu-launcher/empty.go
+msgid "Clipboard"
+msgstr "Appunti"
+
+#: cmd/sengu-launcher/empty.go
+#: pkg/launcher/actions.go
+msgid "Emoji"
+msgstr "Emoji"
+
+#: cmd/sengu-launcher/empty.go
+#: pkg/launcher/actions.go
+msgid "Lock"
+msgstr "Blocca"
+
+#: cmd/sengu-launcher/empty.go
+msgid "Power"
+msgstr "Alimentazione"
+
+#: cmd/sengu-launcher/empty.go
+msgid "Off"
+msgstr "Disattivo"
+
+#: cmd/sengu-launcher/empty.go
+msgid "On"
+msgstr "Attivo"
+
+#: cmd/sengu-launcher/results.go
+msgid "Dark style"
+msgstr "Stile scuro"
+
+#: cmd/sengu-launcher/results.go
+msgid "Best match"
+msgstr "Migliore corrispondenza"
+
+#: cmd/sengu-launcher/results.go
+msgid "Actions"
+msgstr "Azioni"
+
+#: cmd/sengu-launcher/results.go
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: cmd/sengu-launcher/results.go
+#: pkg/launcher/settings.go
+msgid "Apps"
+msgstr "App"
+
+#: cmd/sengu-launcher/results.go
+msgid "Recent"
+msgstr "Recenti"
+
+#: cmd/sengu-launcher/results.go
+#, go-format
+msgid "%s settings"
+msgstr "Impostazioni di %s"
+
+#: cmd/sengu-launcher/ui.go
+#, go-format
+msgid "Could not open %[1]s: %[2]s"
+msgstr "Impossibile aprire %[1]s: %[2]s"
+
+#: cmd/sengu-launcher/ui.go
+msgid "Search apps, settings and actions…"
+msgstr "Cerca app, impostazioni e azioni…"
+
+#: cmd/sengu-launcher/ui.go
+msgid "move"
+msgstr "muovi"
+
+#: cmd/sengu-launcher/ui.go
+msgid "open"
+msgstr "apri"
+
+#: cmd/sengu-launcher/ui.go
+msgid "actions"
+msgstr "azioni"
+
+#: cmd/sengu-launcher/ui.go
+msgid "close"
+msgstr "chiudi"
+
+#: cmd/sengu-launcher/ui.go
+msgctxt "row label"
+msgid "App"
+msgstr "App"
+
+#: cmd/sengu-launcher/ui.go
+msgid "Flathub · install"
+msgstr "Flathub · installa"
+
+#: cmd/sengu-launcher/ui.go
+msgctxt "row label"
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: cmd/sengu-launcher/ui.go
+msgctxt "row label"
+msgid "Update"
+msgstr "Aggiornamento"
+
+#: cmd/sengu-launcher/ui.go
+msgctxt "row label"
+msgid "Help"
+msgstr "Aiuto"
+
+#: cmd/sengu-launcher/ui.go
+#, go-format
+msgid "No results for “%s”"
+msgstr "Nessun risultato per “%s”"
+
+#: pkg/launcher/actions.go
+msgid "Install Sengu"
+msgstr "Installa Sengu"
+
+#: pkg/launcher/actions.go
+msgid "Clipboard history"
+msgstr "Cronologia degli appunti"
+
+#: pkg/launcher/actions.go
+msgid "Keyboard shortcuts"
+msgstr "Scorciatoie da tastiera"
+
+#: pkg/launcher/actions.go
+msgid "Welcome"
+msgstr "Benvenuto"
+
+#: pkg/launcher/actions.go
+msgid "Install apps"
+msgstr "Installa app"
+
+#: pkg/launcher/actions.go
+#: pkg/launcher/settings.go
+msgid "Extensions"
+msgstr "Estensioni"
+
+#: pkg/launcher/actions.go
+#: pkg/launcher/settings.go
+msgid "Backup"
+msgstr "Backup"
+
+#: pkg/launcher/actions.go
+msgid "Recovery key"
+msgstr "Chiave di ripristino"
+
+#: pkg/launcher/actions.go
+msgid "Night light"
+msgstr "Luce notturna"
+
+#: pkg/launcher/actions.go
+msgid "Screen reader"
+msgstr "Lettore di schermo"
+
+#: pkg/launcher/actions.go
+msgid "Take a screenshot"
+msgstr "Cattura una schermata"
+
+#: pkg/launcher/actions.go
+msgid "Screenshot of an area or window"
+msgstr "Schermata di un'area o di una finestra"
+
+#: pkg/launcher/actions.go
+msgid "Log out"
+msgstr "Esci dalla sessione"
+
+#: pkg/launcher/actions.go
+msgid "Press ↵ again to log out"
+msgstr "Premi ↵ di nuovo per uscire dalla sessione"
+
+#: pkg/launcher/actions.go
+msgid "Suspend"
+msgstr "Sospendi"
+
+#: pkg/launcher/actions.go
+msgid "Restart"
+msgstr "Riavvia"
+
+#: pkg/launcher/actions.go
+msgid "Press ↵ again to restart"
+msgstr "Premi ↵ di nuovo per riavviare"
+
+#: pkg/launcher/actions.go
+msgid "Power off"
+msgstr "Spegni"
+
+#: pkg/launcher/actions.go
+msgid "Press ↵ again to power off"
+msgstr "Premi ↵ di nuovo per spegnere"
+
+#: pkg/launcher/actions.go
+msgid "Check for updates"
+msgstr "Cerca aggiornamenti"
+
+#: pkg/launcher/controls.go
+msgid "Do not disturb"
+msgstr "Non disturbare"
+
+#: pkg/launcher/controls.go
+msgid "Dark"
+msgstr "Scuro"
+
+#: pkg/launcher/controls.go
+msgid "Muted"
+msgstr "Muto"
+
+#: pkg/launcher/controls.go
+msgid "Volume"
+msgstr "Volume"
+
+#: pkg/launcher/controls.go
+msgid "Brightness"
+msgstr "Luminosità"
+
+#: pkg/launcher/settings.go
+msgid "Network"
+msgstr "Rete"
+
+#: pkg/launcher/settings.go
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: pkg/launcher/settings.go
+msgid "Printers"
+msgstr "Stampanti"
+
+#: pkg/launcher/settings.go
+msgid "Users"
+msgstr "Utenti"
+
+#: pkg/launcher/settings.go
+msgid "Disks"
+msgstr "Dischi"
+
+#: pkg/launcher/settings.go
+msgid "Updates"
+msgstr "Aggiornamenti"
+
+#: pkg/launcher/settings.go
+msgid "Look & feel"
+msgstr "Aspetto e animazioni"
+
+#: pkg/launcher/settings.go
+msgid "Security"
+msgstr "Sicurezza"
+
+#: pkg/launcher/settings.go
+msgid "Compatibility"
+msgstr "Compatibilità"
+
+#: pkg/launcher/settings.go
+msgid "Desktop & image"
+msgstr "Desktop e immagine"
+
+#: pkg/launcher/settings.go
+msgid "About"
+msgstr "Informazioni"
+
+#: pkg/launcher/update.go
+#, go-format
+msgid "Sengu %s is ready to install"
+msgstr "Sengu %s è pronto da installare"
+
+#: pkg/launcher/update.go
+msgid "Restart to finish"
+msgstr "Riavvia per completare"
+
+#: pkg/launcher/update.go
+#, go-format
+msgid "Sengu %s is available"
+msgstr "È disponibile Sengu %s"
+
+#: pkg/launcher/update.go
+msgid "Open Sengu System"
+msgstr "Apri Sengu System"

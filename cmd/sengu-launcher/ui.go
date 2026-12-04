@@ -20,6 +20,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/kairos-io/sengu/pkg/guikit"
+	"github.com/kairos-io/sengu/pkg/i18n"
 	"github.com/kairos-io/sengu/pkg/launcher"
 )
 
@@ -283,7 +284,7 @@ func (u *UI) run(r launcher.Result) {
 		return
 	}
 	if err := u.hooks.Run(r.Run); err != nil {
-		u.status = "Could not open " + r.Title + ": " + err.Error()
+		u.status = i18n.Tf("Could not open %[1]s: %[2]s", r.Title, err.Error())
 		return
 	}
 	if !strings.Contains(r.ID, "#") && !strings.HasPrefix(r.ID, "detail:") {
@@ -556,7 +557,7 @@ func (u *UI) field(gtx layout.Context) layout.Dimensions {
 							return layout.Dimensions{}
 						}
 						lb := widget.Label{MaxLines: 1, Truncator: "…"}
-						return lb.Layout(gtx, u.th.Shaper, stField.Font(), stField.Size, placeholder, guikit.Material(gtx, u.pal.Ring))
+						return lb.Layout(gtx, u.th.Shaper, stField.Font(), stField.Size, i18n.T(placeholder), guikit.Material(gtx, u.pal.Ring))
 					}),
 					layout.Stacked(func(gtx layout.Context) layout.Dimensions {
 						return u.editor.Layout(gtx, u.th.Shaper, stField.Font(), stField.Size,
@@ -601,7 +602,7 @@ func flexMid(w layout.Widget) layout.FlexChild {
 }
 
 // placeholder is the empty field's hint.
-const placeholder = "Search apps, settings and actions…"
+var placeholder = i18n.Mark("Search apps, settings and actions…")
 
 // keyCap draws a key as the mock-up's kbd: a small raised box.
 func (u *UI) keyCap(gtx layout.Context, k string) layout.Dimensions {
@@ -676,10 +677,10 @@ func (u *UI) footer(gtx layout.Context) layout.Dimensions {
 					}),
 				)
 			}),
-			hint("↑↓", "move"),
-			hint("↵", "open"),
-			hint("Tab", "actions"),
-			hint("Esc", "close"),
+			hint("↑↓", i18n.T("move")),
+			hint("↵", i18n.T("open")),
+			hint("Tab", i18n.T("actions")),
+			hint("Esc", i18n.T("close")),
 		)
 	})
 }
@@ -697,17 +698,17 @@ func (u *UI) sectionHeading(gtx layout.Context, name string) layout.Dimensions {
 func rowLabel(r launcher.Result) string {
 	switch r.Kind {
 	case launcher.KindApp:
-		return "App"
+		return i18n.X("row label", "App")
 	case launcher.KindFlathub:
-		return "Flathub · install"
+		return i18n.T("Flathub · install")
 	case launcher.KindSetting:
-		return "Settings"
+		return i18n.X("row label", "Settings")
 	case launcher.KindAction:
 		switch r.ID {
 		case "action:update":
-			return "Update"
+			return i18n.X("row label", "Update")
 		case "action:Help":
-			return "Help"
+			return i18n.X("row label", "Help")
 		}
 	}
 	return ""
@@ -935,7 +936,7 @@ func (u *UI) typedBody(gtx layout.Context) layout.Dimensions {
 		h := guikit.Dp(gtx, 64)
 		gtx.Constraints = layout.Exact(image.Pt(w, h))
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return u.th.Label(gtx, stRow, u.pal.Dim, "No results for “"+strings.TrimSpace(u.query)+"”")
+			return u.th.Label(gtx, stRow, u.pal.Dim, i18n.Tf("No results for “%s”", strings.TrimSpace(u.query)))
 		})
 	}
 	// Each element's place.
@@ -951,7 +952,7 @@ func (u *UI) typedBody(gtx layout.Context) layout.Dimensions {
 		if it.section != prev {
 			prev = it.section
 			hh := guikit.Dp(gtx, headerH)
-			els = append(els, el{heading: it.section, item: -1, y: y, h: hh})
+			els = append(els, el{heading: sectionName(it.section), item: -1, y: y, h: hh})
 			y += hh
 		}
 		rh := guikit.Dp(gtx, rowH)

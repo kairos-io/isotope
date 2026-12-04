@@ -11,6 +11,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/kairos-io/sengu/pkg/guikit"
+	"github.com/kairos-io/sengu/pkg/i18n"
 	"github.com/kairos-io/sengu/pkg/launcher"
 )
 
@@ -30,11 +31,11 @@ const installSenguID = "action:Install Sengu"
 // session does not have is not shown; Power is always there, since it only
 // fills the field.
 var pills = []pill{
-	{label: "Screenshot", id: "action:Capture/whole", key: "Print", glyph: glyphScissors},
-	{label: "Clipboard", id: "action:Clipboard", glyph: glyphClipboard},
-	{label: "Emoji", id: "action:Emoji", glyph: glyphEmoji},
-	{label: "Lock", id: "action:Power/lock", glyph: glyphLock},
-	{label: "Power", id: "power", glyph: glyphPower},
+	{label: i18n.Mark("Screenshot"), id: "action:Capture/whole", key: "Print", glyph: glyphScissors},
+	{label: i18n.Mark("Clipboard"), id: "action:Clipboard", glyph: glyphClipboard},
+	{label: i18n.Mark("Emoji"), id: "action:Emoji", glyph: glyphEmoji},
+	{label: i18n.Mark("Lock"), id: "action:Power/lock", glyph: glyphLock},
+	{label: i18n.Mark("Power"), id: "power", glyph: glyphPower},
 }
 
 // emptyItems are the empty state's focusable places.
@@ -164,7 +165,7 @@ func (u *UI) emptyBody(gtx layout.Context) layout.Dimensions {
 	}
 	if len(rows) > 0 {
 		children = append(children, rigidMid(func(gtx layout.Context) layout.Dimensions {
-			return u.sectionHeading(gtx, "Recent")
+			return u.sectionHeading(gtx, sectionName("Recent"))
 		}))
 		for _, i := range rows {
 			children = append(children, rigidMid(func(gtx layout.Context) layout.Dimensions {
@@ -232,14 +233,14 @@ func (u *UI) tile(gtx layout.Context, i int) layout.Dimensions {
 		}
 		detail := c.Detail
 		if detail == "" && !(c.ID == "dnd" && u.hooks.Cosmic) {
-			detail = "Off"
+			detail = i18n.T("Off")
 			if c.On {
-				detail = "On"
+				detail = i18n.T("On")
 			}
 		}
 		title := c.Title
 		if c.ID == "dark" {
-			title = "Dark style"
+			title = darkStyle()
 		}
 		return layout.Inset{Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
@@ -359,7 +360,7 @@ func (u *UI) pillView(gtx layout.Context, i int) layout.Dimensions {
 				}),
 				layout.Rigid(layout.Spacer{Width: 7}.Layout),
 				rigidMid(func(gtx layout.Context) layout.Dimensions {
-					return widget.Label{MaxLines: 1}.Layout(gtx, u.th.Shaper, stPill.Font(), stPill.Size, p.label, guikit.Material(gtx, u.pal.Text2))
+					return widget.Label{MaxLines: 1}.Layout(gtx, u.th.Shaper, stPill.Font(), stPill.Size, i18n.T(p.label), guikit.Material(gtx, u.pal.Text2))
 				}),
 				rigidMid(func(gtx layout.Context) layout.Dimensions {
 					if p.key == "" {

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/kairos-io/sengu/pkg/flatpak"
+	"github.com/kairos-io/sengu/pkg/i18n"
 	"github.com/kairos-io/sengu/pkg/launcher"
 )
 
@@ -75,14 +76,36 @@ func toggleResults(cs []launcher.Control) []launcher.Result {
 		case "bluetooth":
 			r.Keywords = []string{"headphones", "wireless"}
 		case "dnd":
-			r.Keywords = []string{"notifications", "focus", "quiet", "silence"}
+			r.Keywords = []string{"do not disturb", "notifications", "focus", "quiet", "silence"}
 		case "dark":
-			r.Title = "Dark style"
-			r.Keywords = []string{"dark mode", "theme", "night", "light"}
+			r.Title = darkStyle()
+			r.Keywords = []string{"dark style", "dark mode", "theme", "night", "light"}
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// darkStyle is the dark switch's title.
+func darkStyle() string { return i18n.T("Dark style") }
+
+// sectionName is a section's heading as shown. The names come from
+// launcher.Search and stay English as identifiers; a secondary list's
+// heading is a row title, already translated, and passes through.
+func sectionName(name string) string {
+	switch name {
+	case "Best match":
+		return i18n.T("Best match")
+	case "Actions":
+		return i18n.T("Actions")
+	case "Settings":
+		return i18n.T("Settings")
+	case "Apps":
+		return i18n.T("Apps")
+	case "Recent":
+		return i18n.T("Recent")
+	}
+	return name
 }
 
 // all is every searchable result.
@@ -212,7 +235,7 @@ func secondaryItems(d Data, r launcher.Result, ctl Controls) []item {
 	if id, ok := strings.CutPrefix(r.ID, "toggle:"); ok && ctl != nil {
 		if cmd := ctl.Detail(id); len(cmd.Argv) > 0 {
 			out = append(out, item{kind: itRow, section: r.Title, res: launcher.Result{
-				ID: "detail:" + id, Kind: launcher.KindSetting, Title: r.Title + " settings",
+				ID: "detail:" + id, Kind: launcher.KindSetting, Title: i18n.Tf("%s settings", r.Title),
 				Detail: "Sengu System", Run: cmd}})
 		}
 	}

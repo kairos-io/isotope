@@ -15,6 +15,7 @@ import (
 	"github.com/godbus/dbus/v5"
 
 	"github.com/kairos-io/sengu/pkg/appearance"
+	"github.com/kairos-io/sengu/pkg/i18n"
 )
 
 // Control is one switch or slider the empty launcher shows.
@@ -72,18 +73,18 @@ func (c *controls) List() []Control {
 	if on, detail, ok := c.bluetooth(); ok {
 		out = append(out, Control{ID: "bluetooth", Title: "Bluetooth", On: on, Detail: detail})
 	}
-	out = append(out, Control{ID: "dnd", Title: "Do not disturb", On: c.dnd()})
-	out = append(out, Control{ID: "dark", Title: "Dark",
+	out = append(out, Control{ID: "dnd", Title: i18n.T("Do not disturb"), On: c.dnd()})
+	out = append(out, Control{ID: "dark", Title: i18n.T("Dark"),
 		On: appearance.ReadColorScheme(c.r, c.home, appearance.Desktop(strings.ToLower(c.desktop)))})
 	if lvl, muted, ok := c.volume(); ok {
 		d := ""
 		if muted {
-			d = "Muted"
+			d = i18n.T("Muted")
 		}
-		out = append(out, Control{ID: "volume", Title: "Volume", Slider: true, Level: lvl, On: !muted, Detail: d})
+		out = append(out, Control{ID: "volume", Title: i18n.T("Volume"), Slider: true, Level: lvl, On: !muted, Detail: d})
 	}
 	if lvl, ok := c.brightness(); ok {
-		out = append(out, Control{ID: "brightness", Title: "Brightness", Slider: true, Level: lvl, On: true})
+		out = append(out, Control{ID: "brightness", Title: i18n.T("Brightness"), Slider: true, Level: lvl, On: true})
 	}
 	return out
 }

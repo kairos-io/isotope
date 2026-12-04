@@ -1,5 +1,7 @@
 package launcher
 
+import "github.com/kairos-io/sengu/pkg/i18n"
+
 type settingsPage struct {
 	page, title string
 	keywords    []string
@@ -8,20 +10,20 @@ type settingsPage struct {
 }
 
 var settingsPages = []settingsPage{
-	{"network", "Network", []string{"wifi", "wi-fi", "vpn", "firewall", "ethernet", "remote"}, false, false},
-	{"bluetooth", "Bluetooth", []string{"headphones", "pair"}, false, false},
-	{"printers", "Printers", []string{"printer", "print"}, false, false},
-	{"users", "Users", []string{"user", "password", "account", "fingerprint"}, true, false},
-	{"disks", "Disks", []string{"disk", "usb", "mount", "share"}, false, false},
-	{"backup", "Backup", []string{"backup", "restore"}, true, false},
-	{"updates", "Updates", []string{"update", "upgrade", "firmware", "rollback"}, true, false},
-	{"look", "Look & feel", []string{"look", "theme", "dock", "effects", "dark"}, false, true},
-	{"apps", "Apps", []string{"apps", "flathub", "install"}, true, false},
-	{"security", "Security", []string{"encryption", "recovery key"}, true, false},
-	{"extensions", "Extensions", []string{"extension", "sysext"}, true, false},
-	{"compatibility", "Compatibility", []string{"glibc", "appimage"}, true, false},
-	{"desktop", "Desktop & image", []string{"desktop", "image", "switch"}, true, false},
-	{"about", "About", []string{"about", "version"}, false, false},
+	{"network", i18n.Mark("Network"), []string{"wifi", "wi-fi", "vpn", "firewall", "ethernet", "remote"}, false, false},
+	{"bluetooth", i18n.Mark("Bluetooth"), []string{"headphones", "pair"}, false, false},
+	{"printers", i18n.Mark("Printers"), []string{"printer", "print"}, false, false},
+	{"users", i18n.Mark("Users"), []string{"user", "password", "account", "fingerprint"}, true, false},
+	{"disks", i18n.Mark("Disks"), []string{"disk", "usb", "mount", "share"}, false, false},
+	{"backup", i18n.Mark("Backup"), []string{"backup", "restore"}, true, false},
+	{"updates", i18n.Mark("Updates"), []string{"update", "upgrade", "firmware", "rollback"}, true, false},
+	{"look", i18n.Mark("Look & feel"), []string{"look", "theme", "dock", "effects", "dark"}, false, true},
+	{"apps", i18n.Mark("Apps"), []string{"apps", "flathub", "install"}, true, false},
+	{"security", i18n.Mark("Security"), []string{"encryption", "recovery key"}, true, false},
+	{"extensions", i18n.Mark("Extensions"), []string{"extension", "sysext"}, true, false},
+	{"compatibility", i18n.Mark("Compatibility"), []string{"glibc", "appimage"}, true, false},
+	{"desktop", i18n.Mark("Desktop & image"), []string{"desktop", "image", "switch"}, true, false},
+	{"about", i18n.Mark("About"), []string{"about", "version"}, false, false},
 }
 
 // Settings is the Sengu System pages, without Look & feel (COSMIC only).
@@ -35,9 +37,10 @@ func SettingsFor(live, cosmic bool) []Result {
 		if (live && p.needsSystem) || (p.cosmicOnly && !cosmic) {
 			continue
 		}
+		title := i18n.T(p.title)
 		out = append(out, Result{
-			ID: "setting:" + p.page, Kind: KindSetting, Title: p.title, Detail: "Sengu System",
-			Keywords: p.keywords, Run: Command{Argv: []string{"sengu", "system", p.page}},
+			ID: "setting:" + p.page, Kind: KindSetting, Title: title, Detail: "Sengu System",
+			Keywords: withTitle(p.title, title, p.keywords), Run: Command{Argv: []string{"sengu", "system", p.page}},
 		})
 	}
 	return out
