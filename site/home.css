@@ -22,12 +22,22 @@
 
 .hero {
   position: relative; isolation: isolate; overflow: hidden;
-  padding: clamp(112px, 15vh, 148px) clamp(16px, 4vw, 40px) clamp(56px, 8vw, 104px);
+  padding: clamp(48px, 8vh, 88px) clamp(16px, 4vw, 40px) clamp(56px, 8vw, 104px);
   text-align: center;
   background:
     radial-gradient(60% 46% at 50% 0%, rgb(217 163 91 / 0.14), rgb(217 163 91 / 0) 70%),
     linear-gradient(180deg, var(--base) 0%, var(--crust) 60%);
 }
+.motion-toggle {
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 1rem;
+  min-height: 36px; padding: 0 1em; border: 1px solid var(--border); border-radius: 999px;
+  background: rgb(13 12 10 / 0.6); color: var(--subtext); font-size: 0.8125rem; font-weight: 600; font-family: inherit;
+}
+.motion-toggle[hidden], .motion-toggle [hidden] { display: none; }
+.motion-toggle:hover { border-color: var(--dim); color: var(--text); }
+.motion-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.motion-toggle::before { content: ""; width: 9px; height: 10px; border-inline: 3px solid currentColor; }
+.motion-toggle[aria-pressed="true"]::before { width: 0; height: 0; border: 5px solid transparent; border-left: 9px solid currentColor; border-right: 0; }
 .hero-text { max-width: 60rem; margin-inline: auto; }
 .eyebrow {
   margin: 0 0 1.25rem; color: var(--brand);
@@ -318,6 +328,13 @@
 /* --- the shared bits of the bands under it --------------------------- */
 
 .band { padding: clamp(64px, 9vw, 128px) 0; }
+/* Every section starts under a line, as the two slots of the mark do. */
+.band h2::before {
+  content: ""; display: block; width: 64px; height: 4px; margin-bottom: 28px; background: var(--brand-glow);
+}
+@media (max-width: 520px) {
+  .band h2::before { width: 48px; margin-bottom: 20px; }
+}
 .band + .band { border-top: 1px solid var(--overlay); }
 .section-lede { max-width: 40rem; margin: 1.1rem 0 0; font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem); }
 .fine { font-size: 0.9375rem; color: var(--dim); max-width: 46rem; }

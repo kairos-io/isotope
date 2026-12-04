@@ -59,9 +59,14 @@ kbd {
 /* --- header ---------------------------------------------------------- */
 
 .top {
-  position: absolute; inset: 0 0 auto; z-index: 5;
+  position: sticky; top: 0; z-index: 5;
+  background: rgb(20 18 15 / 0.88);
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 18px max(clamp(16px, 4vw, 40px), (100% - 1180px) / 2);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .top { background: rgb(20 18 15 / 0.55); backdrop-filter: blur(14px) saturate(1.2); }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
 /* The lockup: the wordmark's x-height is the height of the mark's slots, and
@@ -96,11 +101,6 @@ kbd {
 .button--primary { background: var(--brand); border-color: var(--brand); color: var(--on-accent); }
 .button--primary:hover { background: var(--text); border-color: var(--text); color: var(--on-accent); }
 
-/* Every section starts under a line, as the two slots of the mark do. */
-.band h2::before {
-  content: ""; display: block; width: 64px; height: 4px; margin-bottom: 28px; background: var(--brand-glow);
-}
-
 /* --- footer ---------------------------------------------------------- */
 
 .foot { padding: 56px 0 64px; border-top: 1px solid var(--overlay); font-size: 0.9375rem; }
@@ -118,9 +118,6 @@ kbd {
   body { font-size: 1rem; }
   .foot-grid { grid-template-columns: 1fr; }
   .foot-links { grid-template-columns: repeat(2, auto); }
-}
-@media (max-width: 520px) {
-  .band h2::before { width: 48px; margin-bottom: 20px; }
 }
 
 /* --- prose pages: the guide, and Under the hood ----------------------- */
