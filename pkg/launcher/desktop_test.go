@@ -1,6 +1,8 @@
 package launcher
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -135,5 +137,55 @@ func TestAppDirs(t *testing.T) {
 		"/a/applications", "/b/applications", "/var/lib/flatpak/exports/share/applications"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
+	}
+}
+
+func writeDesktop(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("[Desktop Entry]\nType=Application\n"+body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExecValueEscapes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeDesktop(t, filepath.Join(dir, "wine.desktop"),
+		"Name=Wine\nExec=wine C:\\\\\\\\windows\\\\\\\\start.exe\nActions=a;\n\n[Desktop Action a]\nName=A\nExec=run\\sme \"two\\\\\\\\ words\"\n")
+	r := byID(load(t, "sway", "", dir))["app:wine.desktop"]
+	if want := []string{"wine", `C:\\windows\\start.exe`}; !reflect.DeepEqual(r.Run.Argv, want) {
+		t.Errorf("argv %q, want %q", r.Run.Argv, want)
+	}
+	if len(r.Secondary) != 1 {
+		t.Fatalf("secondary: %+v", r.Secondary)
+	}
+	// \s in the value is a space, so it splits the argument.
+	if want := []string{"run", "me", `two\ words`}; !reflect.DeepEqual(r.Secondary[0].Run.Argv, want) {
+		t.Errorf("action argv %q, want %q", r.Secondary[0].Run.Argv, want)
+	}
+}
+
+func TestLoadAppsSymlinkedDir(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeDesktop(t, filepath.Join(root, "real", "sub", "x.desktop"), "Name=X\nExec=x\n")
+	link := filepath.Join(root, "applications")
+	if err := os.Symlink(filepath.Join(root, "real"), link); err != nil {
+		t.Fatal(err)
+	}
+	got := byID(load(t, "sway", "", link))
+	if _, ok := got["app:sub-x.desktop"]; !ok {
+		t.Errorf("symlinked dir yielded %v", got)
+	}
+}
+
+func TestExecArgvKeepsInvalidUTF8(t *testing.T) {
+	t.Parallel()
+	got, err := ExecArgv("/opt/caf\xe9/app %u")
+	if err != nil || !reflect.DeepEqual(got, []string{"/opt/caf\xe9/app"}) {
+		t.Errorf("got %q, %v", got, err)
 	}
 }

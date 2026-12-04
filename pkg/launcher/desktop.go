@@ -68,25 +68,20 @@ func loadApps(dirs []string, desktop string, getenv func(string) string, tryExec
 	seen := map[string]bool{}
 	var out []Result
 	for _, dir := range dirs {
-		if _, err := os.Stat(dir); err != nil {
+		root, err := filepath.EvalSymlinks(dir)
+		if err != nil {
 			continue // a missing dir is normal
 		}
 		var files []string
-		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return nil // unreadable entry: skip it
-			}
-			if !d.IsDir() && strings.HasSuffix(p, ".desktop") {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(p, ".desktop") {
 				files = append(files, p)
 			}
-			return nil
+			return nil // unreadable entries are skipped
 		})
-		if err != nil {
-			return nil, err
-		}
 		sort.Strings(files)
 		for _, p := range files {
-			rel, _ := filepath.Rel(dir, p)
+			rel, _ := filepath.Rel(root, p)
 			id := strings.ReplaceAll(filepath.ToSlash(rel), "/", "-")
 			if seen[id] {
 				continue
@@ -254,7 +249,7 @@ func entryResult(path, id string, desktops, langs []string, tryExec func(string)
 	if title == "" {
 		return Result{}, false
 	}
-	argv, err := ExecArgv(e["Exec"])
+	argv, err := ExecArgv(unescape(e["Exec"]))
 	if err != nil {
 		return Result{}, false
 	}
@@ -276,7 +271,7 @@ func entryResult(path, id string, desktops, langs []string, tryExec func(string)
 			continue
 		}
 		at := a.localized("Name", langs)
-		aargv, err := ExecArgv(a["Exec"])
+		aargv, err := ExecArgv(unescape(a["Exec"]))
 		if at == "" || err != nil {
 			continue
 		}
@@ -311,15 +306,16 @@ func ExecArgv(execLine string) ([]string, error) {
 		cur.Reset()
 		has = false
 	}
-	rs := []rune(execLine)
+	// Every syntax character is ASCII, so walk bytes and keep invalid UTF-8.
+	rs := []byte(execLine)
 	for i := 0; i < len(rs); i++ {
 		c := rs[i]
 		switch {
 		case inQuote && c == '"':
 			inQuote = false
-		case inQuote && c == '\\' && i+1 < len(rs) && strings.ContainsRune("\"`$\\", rs[i+1]):
+		case inQuote && c == '\\' && i+1 < len(rs) && strings.IndexByte("\"`$\\", rs[i+1]) >= 0:
 			i++
-			cur.WriteRune(rs[i])
+			cur.WriteByte(rs[i])
 		case !inQuote && c == '"':
 			inQuote = true
 			has = true
@@ -332,7 +328,7 @@ func ExecArgv(execLine string) ([]string, error) {
 			i++
 			switch rs[i] {
 			case '%':
-				cur.WriteRune('%')
+				cur.WriteByte('%')
 				has = true
 			case 'f', 'F', 'u', 'U', 'i', 'c', 'k', 'd', 'D', 'n', 'N', 'v', 'm':
 				// field code: dropped
@@ -340,7 +336,7 @@ func ExecArgv(execLine string) ([]string, error) {
 				return nil, fmt.Errorf("exec: invalid field code %%%c", rs[i])
 			}
 		default:
-			cur.WriteRune(c)
+			cur.WriteByte(c)
 			has = true
 		}
 	}
