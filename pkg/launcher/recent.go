@@ -28,7 +28,11 @@ func OpenRecent(stateHome string) *Recent {
 			stateHome = filepath.Join(home, ".local", "state")
 		}
 	}
-	r := &Recent{path: filepath.Join(stateHome, "sengu", "launcher-recent")}
+	r := &Recent{}
+	if stateHome == "" {
+		return r // no home: save fails cleanly instead of writing a relative path
+	}
+	r.path = filepath.Join(stateHome, "sengu", "launcher-recent")
 	data, err := os.ReadFile(r.path)
 	if err != nil {
 		return r

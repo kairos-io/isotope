@@ -26,7 +26,7 @@ func TestMatchAccents(t *testing.T) {
 func TestMatchSpansMapBackAfterLengthChange(t *testing.T) {
 	// ß folds to "ss": span for "ss" covers the one original rune.
 	_, spans := Match("ss", "Straße")
-	if !reflect.DeepEqual(spans, [][2]int{{4, 5}}) && !reflect.DeepEqual(spans, [][2]int{{0, 1}}) {
+	if !reflect.DeepEqual(spans, [][2]int{{4, 5}}) {
 		t.Fatalf("spans=%v", spans)
 	}
 	_, spans = Match("e", "Straße")
@@ -113,5 +113,48 @@ func TestRecentBreaksTies(t *testing.T) {
 	secs = Search("term", all, r)
 	if secs[0].Results[0].ID != "app:b" {
 		t.Fatalf("recent tiebreak failed: %+v", secs)
+	}
+}
+
+func TestRecentBeatsTitleLength(t *testing.T) {
+	all := []Result{
+		{ID: "app:files", Kind: KindApp, Title: "Files"},
+		{ID: "app:firefox", Kind: KindApp, Title: "Firefox"},
+	}
+	if secs := Search("fi", all, nil); secs[0].Results[0].ID != "app:files" {
+		t.Fatalf("without recents the shorter title leads: %+v", secs)
+	}
+	r := OpenRecent(t.TempDir())
+	if err := r.Add("app:firefox"); err != nil {
+		t.Fatal(err)
+	}
+	if secs := Search("fi", all, r); secs[0].Results[0].ID != "app:firefox" {
+		t.Fatalf("recent Firefox must lead: %+v", secs)
+	}
+}
+
+func TestRecentNeverBeatsPrefixOverSubstring(t *testing.T) {
+	all := []Result{
+		{ID: "app:fire", Kind: KindApp, Title: "Firefox"},
+		{ID: "app:camp", Kind: KindApp, Title: "Campfire"},
+	}
+	r := OpenRecent(t.TempDir())
+	r.Add("app:camp")
+	if secs := Search("fire", all, r); secs[0].Results[0].ID != "app:fire" {
+		t.Fatalf("prefix must beat a recent substring: %+v", secs)
+	}
+}
+
+func TestMatchPunctuation(t *testing.T) {
+	sc, spans := Match("wifi", "Wi-Fi")
+	if sc == 0 || !reflect.DeepEqual(spans, [][2]int{{0, 2}, {3, 5}}) {
+		t.Fatalf("score=%d spans=%v", sc, spans)
+	}
+	if sc, _ := Match("wi-fi", "Wi-Fi"); sc == 0 {
+		t.Fatal("punctuated query must still match")
+	}
+	res := []Result{{ID: "toggle:wifi", Kind: KindToggle, Title: "Wi-Fi"}}
+	if Search("wifi", res, nil) == nil {
+		t.Fatal("Search must find Wi-Fi by wifi")
 	}
 }

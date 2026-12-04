@@ -59,36 +59,84 @@ func buildFoldTable() map[rune]string {
 	return m
 }
 
-// fold lowercases s and strips accents. orig[i] is the index, in runes of s,
-// of the original rune that produced folded[i], so a span in the folded text
-// maps back to the original even when folding changes the length.
-func fold(s string) (folded []rune, orig []int) {
+// folded is lowercased, accent-free text. orig[i] is the index, in runes of
+// the original string, of the rune that produced r[i], so a span in the
+// folded text maps back to the original even when folding changes the length
+// or drops punctuation.
+type folded struct {
+	r    []rune
+	orig []int
+}
+
+func isPunct(r rune) bool {
+	switch r {
+	case '-', '.', '\'', '\u2019', '\u2010', '\u2011', '_':
+		return true
+	}
+	return false
+}
+
+// fold lowercases s and strips accents; with strip set it also drops
+// hyphens, dots, apostrophes and underscores.
+func fold(s string, strip bool) folded {
+	var f folded
 	i := 0
 	for _, r := range s {
+		if strip && isPunct(r) {
+			i++
+			continue
+		}
 		if rep, ok := foldTable[r]; ok {
 			for _, fr := range rep {
-				folded = append(folded, fr)
-				orig = append(orig, i)
+				f.r = append(f.r, fr)
+				f.orig = append(f.orig, i)
 			}
 		} else {
-			folded = append(folded, unicode.ToLower(r))
-			orig = append(orig, i)
+			f.r = append(f.r, unicode.ToLower(r))
+			f.orig = append(f.orig, i)
 		}
 		i++
 	}
-	return folded, orig
+	return f
 }
+
+// spans maps the folded range [a,b) back to original rune ranges. Runs that
+// are not adjacent in the original (a dropped hyphen between) stay separate.
+func (f folded) spans(a, b int) [][2]int {
+	var out [][2]int
+	for k := a; k < b; k++ {
+		o := f.orig[k]
+		if n := len(out); n > 0 && o < out[n-1][1] {
+			continue // second rune of a multi-rune fold such as ss
+		} else if n > 0 && o == out[n-1][1] {
+			out[n-1][1] = o + 1
+			continue
+		}
+		out = append(out, [2]int{o, o + 1})
+	}
+	return out
+}
+
+// text holds the two views of one field: plain and punctuation-stripped.
+type text struct{ plain, stripped folded }
+
+func newText(s string) text { return text{fold(s, false), fold(s, true)} }
+
+// word is a query word in both views.
+type word struct{ plain, stripped []rune }
 
 func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
-// matchWord looks for the folded word w in the folded text t. It returns the
-// score and the [start,end) range in t, or 0 when w is absent. A match at the
-// start of a word beats one inside a word; the earliest of the best kind wins.
-func matchWord(w, t []rune) (score, start, end int) {
+// matchWord looks for w in t. It returns the tier score (prefix or
+// substring, plus a start-of-text bonus), a coverage bonus kept apart so the
+// caller can rank recents above it, and the [start,end) range in t. The tier
+// is 0 when w is absent. A match at the start of a word beats one inside a
+// word; the earliest of the best kind wins.
+func matchWord(w []rune, t []rune) (tier, cover, start, end int) {
 	if len(w) == 0 || len(w) > len(t) {
-		return 0, 0, 0
+		return
 	}
-	best, bestAt := 0, -1
+	bestAt := -1
 	for i := 0; i+len(w) <= len(t); i++ {
 		if !runesEqual(t[i:i+len(w)], w) {
 			continue
@@ -100,15 +148,29 @@ func matchWord(w, t []rune) (score, start, end int) {
 		if i == 0 {
 			sc += scoreStart
 		}
-		if sc > best {
-			best, bestAt = sc, i
+		if sc > tier {
+			tier, bestAt = sc, i
 		}
 	}
 	if bestAt < 0 {
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	}
-	best += scoreCoverage * len(w) / len(t)
-	return best, bestAt, bestAt + len(w)
+	return tier, scoreCoverage * len(w) / len(t), bestAt, bestAt + len(w)
+}
+
+// matchText tries both views of the field and keeps the better match.
+func matchText(w word, t text) (tier, cover int, spans [][2]int) {
+	tier, cover, a, b := matchWord(w.plain, t.plain.r)
+	if tier > 0 {
+		spans = t.plain.spans(a, b)
+	}
+	if len(w.stripped) > 0 && len(t.stripped.r) != len(t.plain.r) {
+		st, sc, sa, sb := matchWord(w.stripped, t.stripped.r)
+		if st+sc > tier+cover {
+			tier, cover, spans = st, sc, t.stripped.spans(sa, sb)
+		}
+	}
+	return tier, cover, spans
 }
 
 func runesEqual(a, b []rune) bool {
@@ -120,32 +182,32 @@ func runesEqual(a, b []rune) bool {
 	return true
 }
 
-func queryWords(q string) [][]rune {
-	f, _ := fold(q)
-	var words [][]rune
-	for _, w := range strings.Fields(string(f)) {
-		words = append(words, []rune(w))
+func queryWords(q string) []word {
+	var words []word
+	for _, w := range strings.Fields(string(fold(q, false).r)) {
+		words = append(words, word{[]rune(w), fold(w, true).r})
 	}
 	return words
 }
 
-// Match scores q against s, ignoring case and accents. Every word of q must
-// match somewhere in s, or the score is 0. The spans are rune index ranges
-// [start, end) into s itself (not into the folded text), sorted and merged,
-// for highlighting. Search passes the Title.
+// Match scores q against s, ignoring case, accents and punctuation such as
+// the hyphen in "Wi-Fi". Every word of q must match somewhere in s, or the
+// score is 0. The spans are rune index ranges [start, end) into s itself
+// (not into the folded text), sorted and merged, for highlighting. Search
+// passes the Title.
 func Match(q, s string) (score int, spans [][2]int) {
 	words := queryWords(q)
 	if len(words) == 0 {
 		return 0, nil
 	}
-	t, orig := fold(s)
+	t := newText(s)
 	for _, w := range words {
-		sc, a, b := matchWord(w, t)
-		if sc == 0 {
+		tier, cover, sp := matchText(w, t)
+		if tier == 0 {
 			return 0, nil
 		}
-		score += sc
-		spans = append(spans, [2]int{orig[a], orig[b-1] + 1})
+		score += tier + cover
+		spans = append(spans, sp...)
 	}
 	return score, mergeSpans(spans)
 }
@@ -166,41 +228,45 @@ func mergeSpans(spans [][2]int) [][2]int {
 }
 
 // scoreResult sums, over the query words, the best weighted field score.
-// It returns 0 when any word matches no field.
-func scoreResult(words [][]rune, res Result) int {
-	title, _ := fold(res.Title)
-	detail, _ := fold(res.Detail)
-	keys := make([][]rune, len(res.Keywords))
+// tier is the match quality, cover the finer coverage bonus; both are 0 when
+// any word matches no field. The one-rune query skips Detail, where it would
+// match almost everything.
+func scoreResult(words []word, res Result) (tier, cover int) {
+	title := newText(res.Title)
+	detail := newText(res.Detail)
+	keys := make([]text, len(res.Keywords))
 	for i, k := range res.Keywords {
-		keys[i], _ = fold(k)
+		keys[i] = newText(k)
 	}
-	total := 0
 	for _, w := range words {
-		best := 0
-		if sc, _, _ := matchWord(w, title); sc*weightTitle > best {
-			best = sc * weightTitle
-		}
-		for _, k := range keys {
-			if sc, _, _ := matchWord(w, k); sc*weightKeyword > best {
-				best = sc * weightKeyword
+		bt, bc := 0, 0
+		try := func(t text, weight int) {
+			tr, cv, _ := matchText(w, t)
+			if tr*weight > bt || (tr*weight == bt && cv*weight > bc) {
+				bt, bc = tr*weight, cv*weight
 			}
 		}
-		if sc, _, _ := matchWord(w, detail); sc*weightDetail > best {
-			best = sc * weightDetail
+		try(title, weightTitle)
+		for _, k := range keys {
+			try(k, weightKeyword)
 		}
-		if best == 0 {
-			return 0
+		if len(w.plain) > 1 {
+			try(detail, weightDetail)
 		}
-		total += best
+		if bt == 0 {
+			return 0, 0
+		}
+		tier += bt
+		cover += bc
 	}
-	return total
+	return tier, cover
 }
 
 // Search ranks all against q and groups the hits into sections, in the order
 // Best match, Actions, Settings, Apps; empty sections are omitted. The best
 // match is the single top result and is removed from its own group. Leading
 // and trailing space in q is ignored, and an empty q returns nil. Ties break
-// by Recent rank, then title. r may be nil.
+// by Recent rank, then how much of the title the query covers, then title. r may be nil.
 func Search(q string, all []Result, r *Recent) []Section {
 	words := queryWords(q)
 	if len(words) == 0 {
@@ -208,15 +274,15 @@ func Search(q string, all []Result, r *Recent) []Section {
 	}
 	type hit struct {
 		res   Result
-		score int
+		score int // match tier; recency outranks the coverage bonus
+		cover int
 		rank  int
 		title string
 	}
 	var hits []hit
 	for _, res := range all {
-		if sc := scoreResult(words, res); sc > 0 {
-			t, _ := fold(res.Title)
-			hits = append(hits, hit{res, sc, r.Rank(res.ID), string(t)})
+		if sc, cv := scoreResult(words, res); sc > 0 {
+			hits = append(hits, hit{res, sc, cv, r.Rank(res.ID), string(fold(res.Title, false).r)})
 		}
 	}
 	if len(hits) == 0 {
@@ -235,6 +301,9 @@ func Search(q string, all []Result, r *Recent) []Section {
 				return true
 			}
 			return a.rank < b.rank
+		}
+		if a.cover != b.cover {
+			return a.cover > b.cover
 		}
 		return a.title < b.title
 	})
