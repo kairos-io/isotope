@@ -208,6 +208,23 @@ func Match(q, s string) (score int, spans [][2]int) {
 	return score, mergeSpans(spans)
 }
 
+// StartsWords says whether every word of q starts a word in s: "fi"
+// against "Firefox" or "Wi-Fi", not "Profile". The launcher asks Flathub
+// only when no installed app passes this.
+func StartsWords(q, s string) bool {
+	words := queryWords(q)
+	if len(words) == 0 {
+		return false
+	}
+	t := newText(s)
+	for _, w := range words {
+		if tier, _, _ := matchText(w, t); tier != scorePrefix {
+			return false
+		}
+	}
+	return true
+}
+
 func mergeSpans(spans [][2]int) [][2]int {
 	sort.Slice(spans, func(i, j int) bool { return spans[i][0] < spans[j][0] })
 	out := spans[:0]

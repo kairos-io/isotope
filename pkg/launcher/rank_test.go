@@ -168,3 +168,49 @@ func TestStartOfTextIsNoBonus(t *testing.T) {
 		t.Fatalf("best match %q", got)
 	}
 }
+
+// "fi" over a realistic set: the titles where "fi" starts a word rank
+// above the ones where it sits inside a word, in every section, and the
+// order among them stays put.
+func TestShortQueryWordStartsFirst(t *testing.T) {
+	all := []Result{
+		{ID: "app:org.gnome.Nautilus.desktop", Kind: KindApp, Title: "Files", Detail: "Access and organise files"},
+		{ID: "app:firefox.desktop", Kind: KindApp, Title: "Firefox", Detail: "Web Browser"},
+		{ID: "app:fish.desktop", Kind: KindApp, Title: "Fish shell", Detail: "Friendly interactive shell"},
+		{ID: "app:profile-manager.desktop", Kind: KindApp, Title: "Profile Manager"},
+		{ID: "app:amplifier.desktop", Kind: KindApp, Title: "Amplifier"},
+		{ID: "toggle:wifi", Kind: KindToggle, Title: "Wi-Fi"},
+		{ID: "setting:network", Kind: KindSetting, Title: "Wi-Fi", Keywords: []string{"network", "wireless"}},
+		{ID: "setting:notifications", Kind: KindSetting, Title: "Notifications"},
+	}
+	var got []string
+	for _, s := range Search("fi", all, nil) {
+		for _, r := range s.Results {
+			got = append(got, s.Name+": "+r.Title)
+		}
+	}
+	want := []string{
+		"Best match: Files",
+		"Actions: Wi-Fi",
+		"Settings: Wi-Fi",
+		"Settings: Notifications",
+		"Apps: Firefox",
+		"Apps: Fish shell",
+		"Apps: Amplifier",
+		"Apps: Profile Manager",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got\n%q\nwant\n%q", got, want)
+	}
+	for _, c := range []struct {
+		title string
+		want  bool
+	}{{"Firefox", true}, {"Wi-Fi", true}, {"Profile Manager", false}, {"Amplifier", false}} {
+		if StartsWords("fi", c.title) != c.want {
+			t.Errorf("StartsWords(fi, %q) = %v", c.title, !c.want)
+		}
+	}
+	if StartsWords("  ", "Firefox") {
+		t.Error("a blank query starts no word")
+	}
+}
