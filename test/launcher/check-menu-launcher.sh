@@ -62,6 +62,25 @@ for code in 127 3; do
         ok "fallback on exit $code shows the list"
     else err "fallback on exit $code: no list"; fi
 done
+# The launcher started by `sengu launcher toggle` is resident and detached:
+# sengu-menu returns at once, and that launcher's later exit (a crash, the
+# logout's SIGTERM) never brings up the list.
+fake sengu 'echo "sengu $*" >> "$T/ran"
+if [ "$1 $2" = "launcher toggle" ]; then
+    (sleep 1; echo "launcher exited 1" >> "$T/ran"; exit 1) </dev/null >/dev/null 2>&1 &
+    exit 0
+fi
+exit 0'
+start=$(date +%s)
+run >/dev/null
+took=$(( $(date +%s) - start ))
+[ "$took" -lt 1 ] && ok "sengu-menu does not wait for the resident launcher" || err "sengu-menu took ${took}s"
+sleep 2
+expect "a late launcher exit shows no list" "$(cat "$T/ran")" "sengu launcher toggle
+launcher exited 1"
+fake sengu 'echo "sengu $*" >> "$T/ran"
+[ "$1 $2" = "launcher toggle" ] && exit "$(cat "$T/launcher-exit" 2>/dev/null || echo 0)"
+exit 0'
 # toggle twice
 echo 0 > "$T/launcher-exit"
 rm -f "$T/ran"; "$MENU"; "$MENU"
