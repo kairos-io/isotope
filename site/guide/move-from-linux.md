@@ -1,0 +1,81 @@
+# Move to Sengu from another Linux
+
+If you use Ubuntu, Fedora, openSUSE, Arch Linux, Omarchy or another Linux system now, `sengu migrate` takes your files to Sengu. It writes your files and the list of your Flatpak apps to an encrypted archive. On Sengu, `sengu restore` puts them back.
+
+Sengu starts with a clean desktop. The settings of your old desktop (its panels, themes, keys and autostart programs) come with you, but they go into a folder that has no effect. Nothing on your old system changes: if you stop, you keep your old system as it was.
+
+## What comes with you
+
+- Every file in your home folder: documents, pictures, music, mail, SSH and GPG keys, and the settings of your apps.
+- The profiles of Firefox, Thunderbird, Chrome, Chromium and other common apps. They go where the Flathub app reads them, so the app opens with your bookmarks, mail and settings when you install it.
+- Your Flatpak apps. The restore installs them again from Flathub.
+- A report with your old apps, and where to get each one on Sengu.
+
+These do not come with you:
+
+- Caches, the Trash, and folders that programs download again, such as `~/.cargo/registry` and `~/go/pkg/mod`.
+- Apps that you installed from your system's packages (apt, dnf, zypper, pacman, the AUR, snap). The report tells you which of them are on Flathub.
+- Saved Wi-Fi networks, printers and other system settings. Set them up again on Sengu.
+- Docker and Podman images, containers and volumes.
+
+## What you need
+
+- A USB disk with enough space for your home folder, or a backup server (REST, S3 or SFTP).
+- A computer for Sengu. It can be the same computer: the archive is on the USB disk, and the Sengu installer erases only the internal disk.
+
+> Do not put the archive on the disk where Sengu will be installed. The installer erases that disk. `sengu migrate` refuses such a place.
+
+## Write the archive on your old system
+
+1. Plug in the USB disk and open it in your file manager.
+2. Download the tool and open its folder in a terminal:
+
+   ```
+   curl -LO https://github.com/kairos-io/sengu/releases/latest/download/sengu-migrate-amd64.tar.gz
+   tar -xzf sengu-migrate-amd64.tar.gz
+   cd sengu-migrate
+   ```
+
+3. Close your browser and your mail app. Their files change while they are open.
+4. Run the tool:
+
+   ```
+   sudo ./sengu migrate
+   ```
+
+5. Read the plan. It shows each user, the size to copy, the largest folders, and the settings that go into the moved folder.
+6. Choose the USB disk from the list, or type a path.
+7. `sengu migrate` shows the password of the archive. Write it down and keep it away from the computer. Type the group of letters that it asks for.
+8. Wait until it says **The archive is written**. The archive is a folder `<computer name>-sengu` on the USB disk.
+
+To leave out a big folder, such as your games, add `--exclude ~/Games`. To see the plan without writing anything, add `--dry-run`. To write one file instead of a folder, give a file name: `--to /run/media/me/USB/laptop.sengu`. Type `./sengu migrate help` for all the choices.
+
+## Restore on Sengu
+
+1. Install Sengu, and make your user in the installer. See [Install Sengu](install.md). The user name can be different from your old one.
+2. Log in, and plug in the USB disk.
+3. Open a terminal and run `sengu restore --from` with the path of the archive, for example:
+
+   ```
+   sengu restore --from /run/media/anna/USB/laptop-sengu
+   ```
+
+4. Type the password of the archive.
+5. If your old user name is not on Sengu, `sengu restore` asks if it can put your files into your new home. Type `y`.
+6. Read the plan, and type `y` to restore.
+
+The restore installs your Flatpak apps again. You do not have to restart.
+
+> **Restore from a backup** in Sengu Welcome is for backups of a Sengu computer. Use the terminal for an archive of `sengu migrate`.
+
+## After the restore
+
+Open the folder **Moved from \<your old system\>** in your home, and read `README.txt`. It lists:
+
+- The settings of your old desktop that are in that folder. To use one again, copy it back to your home.
+- The apps that the restore installed.
+- Your old apps that are on Flathub, with the command to install each one. You can also find them on the **Apps** page of Sengu System. See [Apps](apps.md).
+- Your old apps that are not on Flathub.
+- On Omarchy, your web apps and their addresses.
+
+If you used Sway, i3 or niri before, Sengu has these desktops too. See [Desktop and image](desktop-and-image.md). Your old configuration is in the moved folder, for example `Moved from Arch Linux/.config/sway`.

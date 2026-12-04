@@ -1,7 +1,10 @@
 # Move to Sengu from another Linux
 
-Status: design (2026-12-04). Not built. Decided with the user: ride the
-restore path, and give a clean desktop in v1.
+Status: v1 built (2026-12-04): `sengu migrate`, the restore changes, app
+data for the Flatpaks, the release archive, the user guide. Phase 2 (Welcome)
+is not built. Decided with the user: ride the restore path, and give a clean
+desktop in v1. "As built" notes below say where the build differs from the
+first design.
 
 ## Why
 
@@ -19,10 +22,10 @@ v1 supports these systems as the old system:
 
 | Source | Detected by | Notes |
 |---|---|---|
-| Ubuntu (and flavours) | `/etc/os-release` `ID=ubuntu` or `ID_LIKE` has `ubuntu` | GNOME, or KDE/XFCE in flavours |
-| Fedora | `ID=fedora` | GNOME or KDE; btrfs `/home` by default |
-| openSUSE (Tumbleweed, Leap) | `ID` starts with `opensuse` | often KDE |
-| Arch Linux | `ID=arch` | any desktop, or none |
+| Ubuntu (and flavours, Debian, Mint) | `/etc/os-release` `ID` or `ID_LIKE` has `ubuntu` or `debian` | GNOME, or KDE/XFCE in flavours |
+| Fedora (and RHEL-likes) | `ID` or `ID_LIKE` has `fedora`, `rhel` or `centos` | GNOME or KDE; btrfs `/home` by default |
+| openSUSE (Tumbleweed, Leap) | `ID` starts with `opensuse`, or `ID_LIKE` has `suse` | often KDE |
+| Arch Linux (and EndeavourOS, CachyOS...) | `ID` or `ID_LIKE` has `arch` | any desktop, or none |
 | Omarchy | Arch, and `~/.local/share/omarchy` exists in a user's home | Hyprland; see "Omarchy" |
 
 An unknown system that has `/etc/passwd`, `/home` and a Linux kernel can
@@ -126,7 +129,7 @@ Tests write a migration manifest and read it back with `readPlan`.
 A subcommand of `sengu` (`cmd/sengu/migrate.go`), as CLAUDE.md asks for a
 new user command. `sengu` is pure Go and static (`CGO_ENABLED=0`), so the
 same binary runs on a glibc distribution. The release adds one asset,
-`sengu-migrate-<version>-<arch>.tar.gz`, with that `sengu` binary and the
+`sengu-migrate-amd64.tar.gz`, with that `sengu` binary and the
 static `restic` that the Dockerfile's `restic` stage already builds. The
 tool runs that restic, never the old system's, so the repository format is
 the same on every source. On a Sengu system `sengu migrate` refuses with a
@@ -192,13 +195,22 @@ In a new mount namespace (`unshare(CLONE_NEWNS)`, then `/` made `rprivate`):
 3. For each user, mount an overlayfs at
    `/usr/local/.state/home.bind/<user>`, with the real home as the read-only
    lower layer and a tmpfs folder as the upper layer. In the merged view:
-   - each folder or file that goes to the kept folder is renamed into
-     `Moved from <source name>/` (overlayfs copies it up; rename of a lower
-     folder needs `redirect_dir=on`, or a bind mount of the original into
-     the new place plus a whiteout at the old place);
+   - each folder or file that goes to the kept folder is bind-mounted from
+     the real home onto a new mount point under `Moved from <source name>/`
+     (made in the upper layer), and its old path is a restic `--exclude`;
    - the report is written as `Moved from <source name>/README.txt`.
    The real home is never written: changes go to the tmpfs upper layer.
-4. Run restic. Unmount when it ends, also after an error or Ctrl-C.
+4. Become restic (exec). The mounts go with the process, also when it is
+   killed: nothing is unmounted by hand.
+
+As built: binds plus excludes, not a rename in the overlay. A rename of a
+lower folder needs `redirect_dir=on`, and a rename of a file copies it up
+into memory; a bind does neither. The helper is `sengu migrate __stage
+SPEC`, started with Go's `SysProcAttr.Unshareflags = CLONE_NEWNS` (which
+also makes `/` private in the child). restic is copied into the temporary
+folder first, because the tmpfs over `/usr/local` hides a sengu and restic
+unpacked there. The overlay's upper and work folders are in the same tmpfs,
+under `/usr/local/.sengu-migrate`, which the backup excludes.
 
 If overlayfs cannot use a home as its lower layer (for example a home on
 NFS or ecryptfs), stage that home as a plain read-only bind mount instead,
@@ -276,13 +288,34 @@ translated (CLAUDE.md, Translations), and this report is its output:
    the command to install each (`flatpak install flathub <id>`).
 4. The old system's apps with no match.
 5. Omarchy web apps: name and URL.
-6. Files that could not be read.
 
-App list: the explicitly installed packages (`apt-mark showmanual`,
-`dnf repoquery --userinstalled`, `zypper search -i -t package` minus the
-pattern packages, `pacman -Qqe` and `pacman -Qqm` for the AUR), joined with
-the `.desktop` files they ship, so only apps with a launcher are listed, not
-libraries.
+As built: files that could not be read are not in the report, which is in
+the archive before restic reads the files; restic names them on the
+terminal, and `sengu migrate` says so at the end (restic's exit 3 keeps the
+snapshot).
+
+App list, as built: the launchers in `/usr/share/applications` and
+`/var/lib/snapd/desktop/applications`, without `NoDisplay`, `Hidden`,
+`Terminal` and `OnlyShowIn` (a part of one desktop) entries. One way for
+the five package managers, it lists only apps with a launcher, and it sees
+snaps and AUR packages too. The cost: an app the distribution installed by
+default (a calculator) is listed as well.
+
+## App data for the Flatpak apps
+
+Added while building, from the user's question whether Thunderbird comes
+along. A carried `~/.thunderbird` is useless on Sengu, where apps come from
+Flathub and the Flatpak keeps its profile in
+`~/.var/app/org.mozilla.Thunderbird/.thunderbird`. So `migrateAdopt` in
+`cmd/sengu/migrate_rules.go` maps the data of common apps (Firefox,
+Thunderbird, Chrome, Chromium, Brave, Vivaldi, VS Code, Signal, Discord,
+Slack, Telegram, LibreOffice, GIMP, KeePassXC, OBS) from the package's and
+the snap's folder to the Flatpak's, with the same bind-and-exclude as the
+moved settings. The first source that exists wins (the package's before the
+snap's); an app whose Flatpak folder already exists in the old home is left
+alone. The plan and the report list each one. The Flatpak paths come from
+each app's Flathub manifest (`--persist=.mozilla`, `config/...` under
+XDG_CONFIG_HOME); check them when an app changes its manifest.
 
 Flathub match, in order: the `.desktop` file ID is a Flathub app ID
 (`org.gimp.GIMP`); a short table in the tool maps common IDs
@@ -363,12 +396,9 @@ it. The Backup and restore row of CLAUDE.md names `sengu migrate`.
 
 ## Left to the builder
 
-- Check the Omarchy facts above on a current release.
-- The overlayfs rename of a lower folder: `redirect_dir=on` against bind
-  mounts plus whiteouts. Pick what works on the five sources' default
-  kernels.
-- The exact text of the report and of restore's new messages.
-- Whether the release asset is a tarball or a self-extracting script; the
-  README one-liner follows from it. The asset goes in release.yml's asset
-  list and its expected asset count.
-- The size of the Flathub mapping table.
+- Check the Omarchy facts above on a current release. The test uses a
+  stand-in of its home layout, not a real Omarchy.
+- As built: the release asset is `sengu-migrate-amd64.tar.gz` (no tag, so
+  `releases/latest/download/` is a stable link) with its `.sha256`, built by
+  release.yml's `migrate-tool` job; the release job's ISO count now globs
+  `*.iso.sha256`. The Flathub table has about sixty lines.

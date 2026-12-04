@@ -76,3 +76,7 @@ sengu restore --only homes,apps,extensions
 ```
 
 Type `sengu restore help` for all the choices.
+
+## Move from another Linux system
+
+To bring your files from Ubuntu, Fedora, openSUSE, Arch Linux, Omarchy or another Linux system, see [Move to Sengu from another Linux](move-from-linux.md).
