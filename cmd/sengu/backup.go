@@ -882,6 +882,26 @@ func encryptionMode(p backupPaths) string {
 	return "none"
 }
 
+// flatpakLists are the manifest files that list the Flatpak apps: the
+// system installation's, and each user's that has any. Empty when there is
+// no Flatpak; a listing that fails is left out.
+func flatpakLists(users []string) map[string][]byte {
+	out := map[string][]byte{}
+	if !flatpakPresent() {
+		return out
+	}
+	if b, err := sysCommand("flatpak", "list", "--system", "--app", "--columns=application,origin").Output(); err == nil {
+		out[manifestFlatpakSys] = b
+	}
+	for _, u := range users {
+		b, err := sysCommand("runuser", "-u", u, "--", "flatpak", "list", "--user", "--app", "--columns=application,origin").Output()
+		if err == nil && len(strings.TrimSpace(string(b))) > 0 {
+			out[manifestFlatpakUser+u] = b
+		}
+	}
+	return out
+}
+
 // writeManifest writes what a restore needs to know besides the files.
 func writeManifest(p backupPaths) error {
 	dir := p.manifest()
@@ -892,7 +912,7 @@ func writeManifest(p backupPaths) error {
 		return err
 	}
 	if b, err := os.ReadFile(p.Release); err == nil {
-		if err := os.WriteFile(filepath.Join(dir, "release"), b, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, manifestRelease), b, 0o644); err != nil {
 			return err
 		}
 	}
@@ -904,29 +924,25 @@ func writeManifest(p backupPaths) error {
 	for _, u := range users {
 		fmt.Fprintf(&ub, "%s %d\n", u.Name, u.UID)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "users"), []byte(ub.String()), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, manifestUsers), []byte(ub.String()), 0o644); err != nil {
 		return err
 	}
 	// The apps, when this edition has Flatpak. A failed listing leaves the
 	// file out rather than failing the backup of the files.
-	if flatpakPresent() {
-		if out, err := sysCommand("flatpak", "list", "--system", "--app", "--columns=application,origin").Output(); err == nil {
-			_ = os.WriteFile(filepath.Join(dir, "flatpak-system"), out, 0o644)
-		}
-		for _, u := range users {
-			out, err := sysCommand("runuser", "-u", u.Name, "--", "flatpak", "list", "--user", "--app", "--columns=application,origin").Output()
-			if err == nil && len(strings.TrimSpace(string(out))) > 0 {
-				_ = os.WriteFile(filepath.Join(dir, "flatpak-user-"+u.Name), out, 0o644)
-			}
-		}
+	names := make([]string, 0, len(users))
+	for _, u := range users {
+		names = append(names, u.Name)
+	}
+	for name, out := range flatpakLists(names) {
+		_ = os.WriteFile(filepath.Join(dir, name), out, 0o644)
 	}
 	// How the disk boots and is encrypted: a whole-machine restore brings
 	// back /oem, which must match the new disk.
-	if err := os.WriteFile(filepath.Join(dir, "layout"), []byte(diskLayout(p)+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, manifestLayout), []byte(diskLayout(p)+"\n"), 0o644); err != nil {
 		return err
 	}
 	if host, err := os.Hostname(); err == nil {
-		if err := os.WriteFile(filepath.Join(dir, "hostname"), []byte(host+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, manifestHostname), []byte(host+"\n"), 0o644); err != nil {
 			return err
 		}
 	}
@@ -943,7 +959,7 @@ func writeManifest(p backupPaths) error {
 		}
 		fmt.Fprintf(&xb, "%s %s %t\n", x.File, x.Source, x.Enabled)
 	}
-	return os.WriteFile(filepath.Join(dir, "extensions"), []byte(xb.String()), 0o644)
+	return os.WriteFile(filepath.Join(dir, manifestExtensions), []byte(xb.String()), 0o644)
 }
 
 func backupList(p backupPaths, stdout, stderr io.Writer) int {

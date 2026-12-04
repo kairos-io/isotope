@@ -27,6 +27,9 @@ settings, then the machine restarts. Files that are only on this machine
 stay. Do it right after installing Sengu, before you use the new system.
 The disk must be encrypted the same way as the one that was backed up.
 
+An archive that "sengu migrate" wrote on another Linux system restores
+as --only homes,apps: the files of its users and their Flatpak apps.
+
 With --only, only some parts, into the users this machine already has:
   homes                the files of each user, into the home of the local
                        user of the same name (or --user)
@@ -115,7 +118,8 @@ func cmdRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	r := restorer{p: defaultBackupPaths(), snap: snap, host: *host, users: users, parts: parts,
-		in: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, interrupt: onInterrupt}
+		in: bufio.NewReader(stdin), stdout: stdout, stderr: stderr, interrupt: onInterrupt,
+		migrationParts: true}
 	if *finish {
 		if err := r.finish(); err != nil {
 			fmt.Fprintln(stderr, "sengu: restore --finish:", err)
@@ -141,6 +145,10 @@ type restorer struct {
 	stdout, stderr io.Writer
 	failed         []string      // what could not be restored, said at the end
 	interrupt      interruptHook // onInterrupt for the CLI, nil in the daemon
+	// migrationParts: an archive of `sengu migrate` restores as --only
+	// homes,apps when no --only is given (the CLI). Off in the daemon, whose
+	// Restore is a whole restore with a restart: it refuses such an archive.
+	migrationParts bool
 }
 
 func (r *restorer) whole() bool { return r.parts == nil }
@@ -178,7 +186,10 @@ type plan struct {
 	skipped           []string          // backed-up users with no local user
 	apps              []appLine
 	exts              []extLine
+	source            sourceInfo // set for an archive of `sengu migrate`
 }
+
+func (pl plan) migration() bool { return pl.source.Family != "" }
 
 type appLine struct{ user, id, origin string } // user "" is a system app
 type extLine struct {
@@ -308,6 +319,11 @@ func (r *restorer) run(from string, yes bool) error {
 	pl, err := r.readPlan(filepath.Join(stage, r.p.manifest()))
 	if err != nil {
 		return err
+	}
+	if pl.migration() {
+		if pl, err = r.migrationPlan(filepath.Join(stage, r.p.manifest()), pl, yes); err != nil {
+			return err
+		}
 	}
 	if r.whole() {
 		return r.runWhole(stage, pl, cfg, yes)
@@ -630,9 +646,15 @@ func (r *restorer) readPlan(dir string) (plan, error) {
 		b, _ := os.ReadFile(filepath.Join(dir, name))
 		return strings.TrimSpace(string(b))
 	}
-	pl.hostname = read("hostname")
-	pl.layout = read("layout")
-	b, err := os.ReadFile(filepath.Join(dir, "users"))
+	pl.hostname = read(manifestHostname)
+	pl.layout = read(manifestLayout)
+	if src := read(manifestSource); src != "" {
+		pl.source = parseSourceInfo(src)
+		if pl.source.Family == "" {
+			pl.source.Family = "generic"
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(dir, manifestUsers))
 	if err != nil {
 		return pl, fmt.Errorf("the backup has no list of users: %w", err)
 	}
@@ -702,6 +724,49 @@ func (r *restorer) readPlan(dir string) (plan, error) {
 	return pl, nil
 }
 
+// migrationPlan is the plan of an archive of `sengu migrate`: it has no
+// /oem and no extensions, so it restores only homes and apps. With no
+// --only that is the default; and when its one user has no local user of
+// the same name and this machine has one user, it offers that user's home.
+func (r *restorer) migrationPlan(dir string, pl plan, yes bool) (plan, error) {
+	if r.whole() {
+		if !r.migrationParts {
+			return pl, fmt.Errorf("this archive was made on %s with sengu migrate, not by a Sengu backup. "+
+				"Restore it in a terminal with `sengu restore --from ...`", pl.source.Name)
+		}
+		r.parts = map[string]bool{"homes": true, "apps": true}
+	}
+	if r.parts["extensions"] {
+		return pl, fmt.Errorf("this archive was made on %s with sengu migrate and has no system extensions; use --only homes,apps", pl.source.Name)
+	}
+	// Read again: who maps to whom depends on the parts.
+	pl, err := r.readPlan(dir)
+	if err != nil {
+		return pl, err
+	}
+	if r.parts["homes"] && len(pl.homes) == 0 && len(pl.skipped) == 1 && !yes {
+		if local := r.localUsers(); len(local) == 1 {
+			old := pl.skipped[0]
+			if r.ask(fmt.Sprintf("There is no user %s here. Put the files of %s into the home of %s?", old, old, local[0])) {
+				r.users[old] = local[0]
+			}
+		}
+	}
+	return r.readPlan(dir)
+}
+
+// localUsers are this machine's users with a home.
+func (r *restorer) localUsers() []string {
+	users, _ := homeUsers(r.p.homeState())
+	var out []string
+	for _, u := range users {
+		if _, _, err := lookupUser(u.Name); err == nil {
+			out = append(out, u.Name)
+		}
+	}
+	return out
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -714,6 +779,12 @@ func contains(list []string, s string) bool {
 func (r *restorer) showPlan(pl plan) {
 	if pl.release != "" {
 		fmt.Fprintf(r.stdout, "This backup was made on %s.\n", pl.release)
+	}
+	if pl.migration() {
+		fmt.Fprintf(r.stdout, "This archive was made on %s with sengu migrate.\n", pl.source.Name)
+		if pl.source.Moved != "" && len(pl.homes) > 0 {
+			fmt.Fprintf(r.stdout, "The settings of the old desktop are in ~/%s, where they have no effect.\n", pl.source.Moved)
+		}
 	}
 	for _, old := range sortedKeys(pl.homes) {
 		if nw := pl.homes[old]; nw == old {
