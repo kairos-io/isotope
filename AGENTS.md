@@ -77,8 +77,13 @@ One Go module at the root (`github.com/kairos-io/sengu`).
   other loops 1.5 MiB, the click-only `tour` 12 MiB, all clips 25 MiB;
   `clip_budget_problems` fails the build on a breach. The first load stays
   under 400 KB without fonts (`site/test_site.py` checks it). `app.js` plays
-  clips in view, never with reduced motion or Save-Data, and opens the tour in
-  a `<dialog>` only when `site/clips/tour.webm` exists.
+  clips in view (a WebM, an MP4 or both: a slot plays when either is wired),
+  never with reduced motion or Save-Data, and opens the tour in a `<dialog>`
+  only when `site/clips/tour.webm` or `tour.mp4` exists. A "Pause motion"
+  button (hidden until `app.js` finds a clip; the choice is kept in
+  localStorage) stops every clip. `site/img/` holds pictures made for the
+  site: `system-network.png` is the network golden cropped above its Firewall
+  section, because every network golden shows the firewall off.
 
 ## Every desktop variant has the same feature set
 

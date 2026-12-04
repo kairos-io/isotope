@@ -16,6 +16,9 @@ import build  # noqa: E402
 import check  # noqa: E402
 
 MIB = 1024 * 1024
+HERE = os.path.dirname(os.path.abspath(__file__))
+# "signed" always says what is signed: updates, an image, or "by the project".
+SIGNED_BARE = r"\bsigned\b(?! (updates|images?|by the project))"
 
 
 def touch(d, name, size=10):
@@ -180,7 +183,7 @@ class Frame(unittest.TestCase):
 
     def test_signed_is_qualified(self):
         text = re.sub(r"<[^>]+>", " ", self.home)
-        self.assertNotRegex(text, r"\bsigned\b(?! (updates|image))")
+        self.assertNotRegex(text, SIGNED_BARE)
 
     def test_every_slot_is_complete(self):
         slots = re.findall(r'<figure class="clip[^"]*" data-slot="([a-z-]+)">(.*?)</figure>', self.home, re.S)
@@ -210,6 +213,103 @@ class Frame(unittest.TestCase):
             self.assertTrue(text.strip())
         self.assertEqual(meta, "amd64 · signed updates")
         self.assertNotRegex(self.home, r"\{\{[a-z_]+\}\}")
+
+
+class ReleaseBuild(unittest.TestCase):
+    """The same guards on a page built from a release (--release-json), which
+    adds the download buttons and the Trusted Boot text the offline page lacks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        subprocess.run(
+            [sys.executable, os.path.join(HERE, "build.py"), "--offline",
+             "--release-json", os.path.join(HERE, "testdata", "release.json"), "--out", cls._tmp.name],
+            check=True, capture_output=True)
+        with open(os.path.join(cls._tmp.name, "index.html")) as f:
+            cls.home = f.read()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_built_from_the_release(self):
+        self.assertIn("sengu-cosmic-v1.2.0-amd64.iso", self.home)
+        self.assertIn("Trusted Boot edition", self.home)
+        self.assertNotRegex(self.home, r"\{\{[a-z_]+\}\}")
+
+    def test_no_upstream_above_inside(self):
+        above = self.home.split('id="inside"')[0]
+        # An ISO's file name is the release's own and says what it is.
+        above = re.sub(r"sengu-[a-z0-9.-]+-amd64\.iso(\.sha256)?", "", above)
+        above = re.sub(r"(href|src|data-[a-z-]+|title)=\"[^\"]*\"", "", above)
+        for name in ("COSMIC", "cosmic", "Hadron", "Kairos"):
+            self.assertNotIn(name, above)
+        self.assertNotIn("Sengu Sengu", above)
+
+    def test_signed_is_qualified(self):
+        text = re.sub(r"<[^>]+>", " ", self.home)
+        self.assertNotRegex(text, SIGNED_BARE)
+
+
+class MotionControl(unittest.TestCase):
+    """The page-level pause (WCAG 2.2.2) and the MP4-only clip."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(HERE, "index.html")) as f:
+            cls.html = f.read()
+        with open(os.path.join(HERE, "app.js")) as f:
+            cls.js = f.read()
+
+    def test_toggle_is_hidden_until_js(self):
+        tag = re.search(r'<button class="motion-toggle"[^>]*>', self.html)[0]
+        self.assertRegex(tag, r"\bhidden\b")
+        self.assertIn('aria-pressed="false"', tag)
+        self.assertIn('type="button"', tag)
+
+    def test_state_spans_use_hidden_not_css(self):
+        self.assertRegex(self.html, r'<span class="when-paused" hidden>')
+        self.assertRegex(self.html, r'<span class="mt-play" hidden>')
+
+    def test_js_remembers_pause_and_stops_new_clips(self):
+        self.assertIn("localStorage", self.js)
+        self.assertIn("aria-pressed", self.js)
+        self.assertIn("if (!paused) play(v)", self.js)
+        self.assertIn("toggle.hidden = false", self.js)
+
+    def test_js_takes_either_source(self):
+        self.assertIn("hasSource", self.js)
+        self.assertIn('[["webm", "video/webm"], ["mp4", "video/mp4"]]', self.js)
+        self.assertNotIn('clip-video[data-src-webm]', self.js)
+        self.assertNotIn('hasAttribute("data-src-webm")', self.js)
+
+    def test_mp4_only_slot_is_wired(self):
+        with tempfile.TemporaryDirectory() as d:
+            touch(d, "hero.mp4")
+            out = build.render_clips('<video data-clip="hero"></video>', d)
+        self.assertIn('data-src-mp4="clips/hero.mp4"', out)
+        self.assertNotIn("data-src-webm", out)
+
+    def test_network_picture_hides_the_firewall(self):
+        src = os.path.join(HERE, "img", "system-network.png")
+        self.assertTrue(os.path.isfile(src))
+        self.assertNotIn("system-network", " ".join(dst for _, dst in build.SCREENSHOTS))
+        with open(src, "rb") as f:
+            head = f.read(24)
+        h = int.from_bytes(head[20:24], "big")
+        self.assertLess(h, 440)  # ends above the Firewall heading (y 438 in the golden)
+
+    def test_nav_is_sticky(self):
+        with open(os.path.join(HERE, "base.css")) as f:
+            css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        self.assertRegex(re.search(r"(?m)^\.top\s*\{[^}]*\}", css)[0], r"position:\s*sticky")
+
+    def test_band_rule_is_home_only(self):
+        with open(os.path.join(HERE, "base.css")) as f:
+            self.assertNotIn(".band h2::before", f.read())
+        with open(os.path.join(HERE, "home.css")) as f:
+            self.assertIn(".band h2::before", f.read())
 
 
 if __name__ == "__main__":

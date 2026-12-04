@@ -55,6 +55,7 @@
       <a class="button button--ghost" href="#make-it-yours" data-tour>Watch the tour</a>
     </div>
     <p class="hero-meta">{{hero_meta}}</p>
+    <button class="motion-toggle" type="button" aria-pressed="false" hidden><span class="mt-pause">Pause motion</span><span class="mt-play" hidden>Play motion</span></button>
   </div>
   <div class="hero-stage">
     <figure class="clip clip--16x10 clip--hero" data-slot="hero">
@@ -187,7 +188,7 @@
         <video class="clip-video" data-clip="cant-break" muted loop playsinline preload="none" tabindex="-1"></video>
         <figcaption class="visually-hidden">An update arrives beside the system you use, the oldest copy is dropped, and after a restart the new system runs while the one before it is kept, next to the recovery system.</figcaption>
       </figure>
-      <label class="upd-toggle" for="upd-pause"><span class="when-playing">Pause</span><span class="when-paused">Play</span></label>
+      <label class="upd-toggle" for="upd-pause"><span class="when-playing">Pause</span><span class="when-paused" hidden>Play</span></label>
       <ol class="upd-steps">
         <li>
           <svg class="upd-fig" viewBox="-44 12 194 86" aria-hidden="true"><path class="u-line" d="M8 20H92"/><rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text><rect class="u-amber" x="8" y="30" width="38" height="38"/><rect class="u-open" x="56" y="32" width="34" height="34"/><text x="27" y="80"><tspan x="27">the system</tspan><tspan x="27" dy="8.6">you use</tspan></text><text x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></svg>
@@ -282,9 +283,9 @@
       <li class="cell s3">
         <div class="cell-text"><h3><a href="guide/network.html">Wi-Fi, VPN and Bluetooth in Sengu System</a></h3><p>One window for your networks, your company VPN or WireGuard, and your devices.</p></div>
         <figure class="clip clip--16x10" data-slot="bento-system">
-          <div class="scene" data-scene="cell" aria-hidden="true"><div class="sc-win" style="--x:6%;--y:9%;--w:100%"><img src="img/system-network.png" width="960" height="680" loading="lazy" alt=""></div></div>
+          <div class="scene" data-scene="cell" aria-hidden="true"><div class="sc-win" style="--x:6%;--y:20%;--w:100%"><img src="img/system-network.png" width="960" height="412" loading="lazy" alt=""></div></div>
           <video class="clip-video" data-clip="bento-system" muted loop playsinline preload="none" tabindex="-1"></video>
-          <figcaption class="visually-hidden">The Network page of Sengu System: devices, Wi-Fi, VPN and the firewall.</figcaption>
+          <figcaption class="visually-hidden">The Network page of Sengu System: devices, Wi-Fi and VPN.</figcaption>
         </figure>
       </li>
     </ul>

@@ -11,7 +11,8 @@ What it does:
   tree, Inter and JetBrains Mono as woff2 from the release zips the Dockerfile
   pins (same version and SHA-256). When that download fails, it uses the TTFs
   in pkg/guikit/fonts instead. The licences are copied next to them.
-- Copies the GUI screenshot goldens it shows from cmd/*/testdata.
+- Copies the GUI screenshot goldens it shows from cmd/*/testdata, and the
+  pictures made for the site alone from site/img.
 - Renders the user guide, site/guide/*.md, into guide/ (site/guide.py), and
   site/under-the-hood.md into under-the-hood.html with the same renderer.
 - Copies the home page's script and styles (app.js, home.css) and its video
@@ -72,7 +73,6 @@ SCREENSHOTS = [
     ("cmd/sengu-system/testdata/look-effects.png", "img/look-effects.png"),
     ("cmd/sengu-system/testdata/apps-browse.png", "img/apps-browse.png"),
     ("cmd/sengu-welcome/testdata/live-cosmic-1440x900.png", "img/live-desktop.png"),
-    ("cmd/sengu-system/testdata/native-network-dark.png", "img/system-network.png"),
 ]
 
 # The home page's video slots: name to the byte limit of each file (WebM or
@@ -327,7 +327,8 @@ def render_downloads(isos):
         # One ISO per desktop since v0.3.4: the vm ISOs of older releases
         # are not offered.
         head = "Sengu Desktop" if flavor == "cosmic" else title
-        cell = download_item(flavor, "full", f"Sengu {head}", isos.get((flavor, "full")))
+        label = head if flavor == "cosmic" else f"Sengu {head}"
+        cell = download_item(flavor, "full", label, isos.get((flavor, "full")))
         rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{slug(flavor)}">{e(head)}</h3>'
                     f'<div class="dl-cells">{cell}'
                     '<p class="dl-note">For PCs, laptops and virtual machines.</p></div></div>')
@@ -540,8 +541,10 @@ def main():
     os.makedirs(os.path.join(out, "img"))
 
     shutil.copy(os.path.join(SITE, "favicon.svg"), out)
-    # site/img holds pictures made for the site alone. There are none now: the
-    # hero is the brand ground and the mark, drawn by the page itself.
+    # site/img holds pictures made for the site alone: system-network.png is
+    # the golden native-network-dark.png cropped above its Firewall section
+    # (every network golden shows the firewall off, which a page about safety
+    # must not show).
     site_img = os.path.join(SITE, "img")
     for name in os.listdir(site_img) if os.path.isdir(site_img) else ():
         shutil.copy(os.path.join(site_img, name), os.path.join(out, "img"))
