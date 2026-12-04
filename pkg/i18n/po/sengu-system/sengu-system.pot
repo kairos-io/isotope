@@ -2239,6 +2239,24 @@ msgid "The connection to file transfer was lost."
 msgstr ""
 
 #: cmd/sengu-system/page_apps.go
+msgid "your apps"
+msgstr ""
+
+#: cmd/sengu-system/page_apps.go
+#: cmd/sengu-system/page_extensions.go
+#, go-format
+msgid "Could not install %s"
+msgstr ""
+
+#: cmd/sengu-system/page_apps.go
+#: cmd/sengu-system/page_extensions.go
+#: cmd/sengu-system/page_printers.go
+#: cmd/sengu-system/page_users.go
+#, go-format
+msgid "Could not remove %s"
+msgstr ""
+
+#: cmd/sengu-system/page_apps.go
 msgid "Installing your apps…"
 msgstr ""
 
@@ -2276,12 +2294,6 @@ msgid "Flathub is not set up for this user."
 msgstr ""
 
 #: cmd/sengu-system/page_apps.go
-#: cmd/sengu-system/page_extensions.go
-#, go-format
-msgid "Could not install %s"
-msgstr ""
-
-#: cmd/sengu-system/page_apps.go
 msgid "Could not open the app"
 msgstr ""
 
@@ -2297,14 +2309,6 @@ msgstr ""
 
 #: cmd/sengu-system/page_apps.go
 msgid "Keep"
-msgstr ""
-
-#: cmd/sengu-system/page_apps.go
-#: cmd/sengu-system/page_extensions.go
-#: cmd/sengu-system/page_printers.go
-#: cmd/sengu-system/page_users.go
-#, go-format
-msgid "Could not remove %s"
 msgstr ""
 
 #: cmd/sengu-system/page_apps.go
@@ -2326,7 +2330,8 @@ msgid "Could not change the setting"
 msgstr ""
 
 #: cmd/sengu-system/page_apps.go
-msgid "your apps"
+#: cmd/sengu-system/page_updates.go
+msgid "Cannot cancel"
 msgstr ""
 
 #: cmd/sengu-system/page_apps.go
@@ -4212,10 +4217,6 @@ msgstr ""
 #: cmd/sengu-system/page_updates.go
 #, go-format
 msgid "Could not check for updates: %s"
-msgstr ""
-
-#: cmd/sengu-system/page_updates.go
-msgid "Cannot cancel"
 msgstr ""
 
 #: cmd/sengu-system/page_updates.go

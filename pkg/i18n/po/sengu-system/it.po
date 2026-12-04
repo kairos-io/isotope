@@ -2245,6 +2245,24 @@ msgid "The connection to file transfer was lost."
 msgstr "La connessione al trasferimento di file si è interrotta."
 
 #: cmd/sengu-system/page_apps.go
+msgid "your apps"
+msgstr "le tue app"
+
+#: cmd/sengu-system/page_apps.go
+#: cmd/sengu-system/page_extensions.go
+#, go-format
+msgid "Could not install %s"
+msgstr "Impossibile installare %s"
+
+#: cmd/sengu-system/page_apps.go
+#: cmd/sengu-system/page_extensions.go
+#: cmd/sengu-system/page_printers.go
+#: cmd/sengu-system/page_users.go
+#, go-format
+msgid "Could not remove %s"
+msgstr "Impossibile rimuovere %s"
+
+#: cmd/sengu-system/page_apps.go
 msgid "Installing your apps…"
 msgstr "Installazione delle tue app…"
 
@@ -2282,12 +2300,6 @@ msgid "Flathub is not set up for this user."
 msgstr "Flathub non è configurato per questo utente."
 
 #: cmd/sengu-system/page_apps.go
-#: cmd/sengu-system/page_extensions.go
-#, go-format
-msgid "Could not install %s"
-msgstr "Impossibile installare %s"
-
-#: cmd/sengu-system/page_apps.go
 msgid "Could not open the app"
 msgstr "Impossibile aprire l'app"
 
@@ -2304,14 +2316,6 @@ msgstr "Elimina anche i suoi dati"
 #: cmd/sengu-system/page_apps.go
 msgid "Keep"
 msgstr "Mantieni"
-
-#: cmd/sengu-system/page_apps.go
-#: cmd/sengu-system/page_extensions.go
-#: cmd/sengu-system/page_printers.go
-#: cmd/sengu-system/page_users.go
-#, go-format
-msgid "Could not remove %s"
-msgstr "Impossibile rimuovere %s"
 
 #: cmd/sengu-system/page_apps.go
 #, go-format
@@ -2337,8 +2341,9 @@ msgid "Could not change the setting"
 msgstr "Impossibile cambiare l'impostazione"
 
 #: cmd/sengu-system/page_apps.go
-msgid "your apps"
-msgstr "le tue app"
+#: cmd/sengu-system/page_updates.go
+msgid "Cannot cancel"
+msgstr "Impossibile annullare"
 
 #: cmd/sengu-system/page_apps.go
 msgid "Apps from Flathub. They install for you only and update without a restart."
@@ -4224,10 +4229,6 @@ msgstr "Aggiornamenti automatici"
 #, go-format
 msgid "Could not check for updates: %s"
 msgstr "Impossibile controllare gli aggiornamenti: %s"
-
-#: cmd/sengu-system/page_updates.go
-msgid "Cannot cancel"
-msgstr "Impossibile annullare"
 
 #: cmd/sengu-system/page_updates.go
 msgid "Restart into the previous system?"
