@@ -1309,6 +1309,67 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # `sengu migrate`, for people moving from another Linux: the static
+  # sengu (pure Go, so it runs on any distribution) and the restic of the
+  # Dockerfile's pin, in one archive. No tag in the name, so the user guide's
+  # releases/latest/download link always gives the newest. See
+  # docs/superpowers/specs/2026-12-04-migrate-from-other-linux-design.md.
+  migrate-tool:
+    name: Build the sengu migrate archive
+    needs: [hold-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Not go-version-file: the restic build needs Go 1.25.8 or later.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25"
+          cache: false
+      - name: Build sengu and restic
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=dist/sengu-migrate
+          mkdir -p "$out"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$out/sengu" ./cmd/sengu
+          v=$(sed -n 's/^ARG RESTIC_VERSION=//p' Dockerfile)
+          GOBIN="$PWD/$out" CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            scripts/retry.sh 4 15 go install -trimpath -ldflags="-s -w" "github.com/restic/restic/cmd/restic@v$v"
+          [ "$("$out/restic" version | awk '{ print $2 }')" = "$v" ]
+          # Both must run without a loader on any distribution.
+          for b in "$out/sengu" "$out/restic"; do
+            file "$b" | grep -q 'statically linked' || { file "$b"; exit 1; }
+          done
+          cat > "$out/README.txt" <<EOF
+          Move to Sengu ${RELEASE_TAG} from another Linux system.
+
+            sudo ./sengu migrate
+
+          writes your files and the list of your Flatpak apps to an archive on
+          a USB disk or a server. Then install Sengu and run
+          "sengu restore --from ARCHIVE" there. Read "./sengu migrate help"
+          and https://sengu.io/guide/move-from-linux.html.
+          EOF
+          tar -C dist -czf dist/sengu-migrate-amd64.tar.gz sengu-migrate
+          rm -rf "$out"
+          cd dist
+          sha256sum sengu-migrate-amd64.tar.gz > sengu-migrate-amd64.tar.gz.sha256
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      - name: Upload the archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-migrate
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   release:
     name: Publish GitHub Release
     needs:
@@ -1317,10 +1378,11 @@ jobs:
       - build-cosmic
       - build-uki
       - build-agent
+      - migrate-tool
     # Spelled out because the default would also skip this job when only the
     # LLVM or a COSMIC prebuild failed, which the builds recover from. build-uki may be
     # skipped only while the Trusted Boot line is off.
-    if: ${{ !cancelled() && needs.hold-release.result == 'success' && needs.build.result == 'success' && needs.build-cosmic.result == 'success' && needs.build-agent.result == 'success' && (needs.build-uki.result == 'success' || (needs.build-uki.result == 'skipped' && vars.TRUSTED_BOOT_RELEASE != 'true')) }}
+    if: ${{ !cancelled() && needs.hold-release.result == 'success' && needs.build.result == 'success' && needs.build-cosmic.result == 'success' && needs.build-agent.result == 'success' && needs.migrate-tool.result == 'success' && (needs.build-uki.result == 'success' || (needs.build-uki.result == 'skipped' && vars.TRUSTED_BOOT_RELEASE != 'true')) }}
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -1350,7 +1412,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           isos=(release/*.iso)
-          checksums=(release/*.sha256)
+          checksums=(release/*.iso.sha256)
+          migrate=(release/sengu-migrate-amd64.tar.gz release/sengu-migrate-amd64.tar.gz.sha256)
+          for f in "${migrate[@]}"; do
+            [[ -f "$f" ]] || { echo "$f is missing" >&2; exit 1; }
+          done
           sboms=(release/*.spdx.json)
           manifests=(release/*.build.json)
 
@@ -1487,6 +1553,7 @@ jobs:
             release/*.sha256
             release/*.spdx.json
             release/*.build.json
+            release/*.tar.gz
           )
 
           # Every call is retried, and each one can run again safely: a new
