@@ -353,7 +353,7 @@ def render_recommended(isos):
         button = (f'<a class="button button--primary pick-button" href="{LATEST_URL}">'
                   'Open the release page</a>')
         note = ('<p class="rec-file">The <a href="guide/install.html#download-the-iso">user guide</a> '
-                'says which file to take.</p>')
+                'says which file to take: the one without <code>-vm</code> or <code>-uki</code> in its name.</p>')
     return ('    <div class="rec">\n'
             '      <div class="rec-text">\n'
             '        <p class="rec-kicker">Not sure? Take this one.</p>\n'

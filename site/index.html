@@ -59,13 +59,13 @@
   <div class="hero-stage">
     <figure class="clip clip--16x10 clip--hero" data-slot="hero">
       <div class="scene" data-scene="desk" aria-hidden="true">
-        <div class="sc-bar"><svg class="sc-mark" viewBox="0 0 100 100"><use href="#mark"/></svg><b>Sengu System</b><span class="sc-clock">Thu 4 Dec&ensp;14:32</span><span class="sc-tray"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3"/></svg><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/></svg><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/></svg></span></div>
+        <div class="sc-bar"><svg class="sc-mark" viewBox="0 0 100 100"><use href="#mark"/></svg><b>Sengu System</b><span class="sc-clock">Fri 4 Dec&ensp;14:32</span><span class="sc-tray"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3"/></svg><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/></svg><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/></svg></span></div>
         <div class="sc-win" style="--x:6%;--y:11%;--w:50%"><img src="img/look-effects.png" width="960" height="680" alt=""></div>
         <div class="sc-win sc-win--front" style="--x:41%;--y:21%;--w:53%"><img src="img/apps-browse.png" width="1100" height="720" alt=""></div>
         <div class="sc-dock"><i class="a"></i><i></i><i class="hop"></i><i></i><i></i><i></i></div>
       </div>
       <video class="clip-video" data-clip="hero" muted loop playsinline preload="none" tabindex="-1"></video>
-      <figcaption class="visually-hidden">Sengu Desktop: windows spring open, an app bounces in the dock while it starts, and a window folds into the dock like a genie.</figcaption>
+      <figcaption class="visually-hidden">The Sengu Desktop: a top bar, two open windows (Look &amp; feel in the back, the app browser in front) and a dock along the bottom.</figcaption>
     </figure>
   </div>
 </section>
@@ -85,7 +85,7 @@
         <div class="sc-dock"><i class="a"></i><i></i><i></i><i></i><i></i></div>
       </div>
       <video class="clip-video" data-clip="make-it-yours" muted loop playsinline preload="none" tabindex="-1"></video>
-      <figcaption class="visually-hidden">The Look &amp; feel page of Sengu System: the desktop goes from dark to light, the dock becomes a panel, and the window effects change while the apps stay open.</figcaption>
+      <figcaption class="visually-hidden">The Look &amp; feel page of Sengu System, where the dock or panel style and the window effects are set.</figcaption>
     </figure>
   </div>
 
@@ -360,5 +360,10 @@
     <p class="foot-licence">Sengu is licensed under the <a href="LICENSE.txt">Apache License 2.0</a>. Sengu Desktop is built on <a href="https://system76.com/cosmic">COSMIC</a>, and Sengu's panel applets for it are GPL-3.0-only. The fonts are under the <a href="fonts/OFL-Urbanist.txt">SIL Open Font Licence</a>.</p>
   </div>
 </footer>
+<dialog id="tour" class="tour" aria-label="Sengu tour video">
+  <video data-clip="tour" controls playsinline preload="none"></video>
+  <button type="button" class="button button--ghost tour-close">Close</button>
+</dialog>
+<script src="app.js" defer></script>
 </body>
 </html>

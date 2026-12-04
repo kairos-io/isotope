@@ -184,7 +184,7 @@ class Frame(unittest.TestCase):
 
     def test_every_slot_is_complete(self):
         slots = re.findall(r'<figure class="clip[^"]*" data-slot="([a-z-]+)">(.*?)</figure>', self.home, re.S)
-        self.assertEqual({s for s, _ in slots} - set(build.CLIPS), set())
+        self.assertEqual({s for s, _ in slots}, set(build.CLIPS) - {"tour"})
         for name, body in slots:
             self.assertIn('class="scene"', body)
             self.assertIn("figcaption", body)
