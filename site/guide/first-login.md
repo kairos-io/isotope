@@ -61,7 +61,7 @@ When you change a text in the code, run `go run ./tools/i18n update` again and t
 Sengu Welcome opens only at the first login of each user. To open it again:
 
 1. Press [[Super+Escape]] to open the Sengu menu.
-2. Choose **Welcome**.
+2. Type `welcome` and press Enter. Or choose **Welcome**.
 
 You can also open one step from a terminal, for example `sengu welcome apps`. The steps are `apps`, `language`, `network`, `appearance`, `accessibility` and `shortcuts`.
 

@@ -13,31 +13,64 @@ To change to another desktop, see [Desktop and image](desktop-and-image.md).
 
 ## The Sengu menu
 
-Press [[Super+Escape]] to open the Sengu menu. Super is the key with the Windows logo. On COSMIC, you can also click the Sengu mark at the left of the top panel.
+Press [[Super+Escape]] to open the Sengu menu. Super is the key with the Windows logo. On COSMIC, you can also click the Sengu mark at the left of the top panel. Press [[Super+Escape]] again to close the menu.
 
-Type a part of the name of an entry to find it. Press Enter to open it.
+![The Sengu menu: quick settings, one-tap actions and recent items.](../../cmd/sengu-launcher/testdata/launcher-empty.png)
 
-| Entry | What it opens |
+The menu is a panel over your windows. It stays ready in the background, so it opens at once. When you open it, it shows three groups:
+
+- **Quick settings**: switches for **Wi-Fi**, **Bluetooth**, **Do not disturb** and **Dark style**, and bars for the volume and the screen brightness. **Wi-Fi**, **Bluetooth**, the volume bar and the brightness bar show only if the computer has them.
+- One-tap actions: **Screenshot**, **Clipboard**, **Emoji**, **Lock** and **Power**.
+- **Recent**: the last items that you opened. On the live desktop, **Install Sengu** is the first item.
+
+### Find and open an item
+
+1. Start to type. The menu searches your apps, the pages of [Sengu System](sengu-system.md), the actions and the switches. It also knows related words, for example `wifi` for **Wi-Fi**.
+2. Press the up and down arrow keys to move to an item. The first result is in **Best match**.
+3. Press Enter to open the item.
+
+If no installed app has the name that you typed, the menu also shows up to three apps from Flathub. Press Enter on one to see it in the [Apps](apps.md) page of Sengu System.
+
+The menu uses the language of your session. You can type the name in that language or in English.
+
+### Keys in the menu
+
+| Keys | What they do |
 |---|---|
-| **Apps** | The list of your apps. |
+| Up and down arrows, [[Ctrl+N]], [[Ctrl+P]] | Move to the next or the previous item. |
+| Enter | Open the item. |
+| Tab | Show more actions of the item. For an app, these are the actions of its desktop entry. For a switch, this is the page with its settings. |
+| Space | Turn the selected switch on or off. |
+| Left and right arrows | Change the selected bar by 5 percent. |
+| Escape | Cancel a question to confirm. Then clear the text. If the text is empty, close the menu. |
+
+You can also click an item. You can click a switch to turn it on or off. If you change to another window, the menu closes.
+
+### Power actions
+
+Type `power` to see **Lock**, **Log out**, **Suspend**, **Restart** and **Power off**. You can also click **Power** in the one-tap actions. **Log out**, **Restart** and **Power off** can lose your work, so the menu asks first. Press Enter on the action. The menu shows **Press ↵ again to power off** (or the same words for the other action). Press Enter again to continue. Press Escape or move to another item to cancel.
+
+### What you can find
+
+| Item | What it opens |
+|---|---|
+| Your apps | The app. |
 | **Install apps** | The [Apps](apps.md) page of Sengu System. |
-| **Wi-Fi** | The Wi-Fi networks. |
-| **Bluetooth** | The [Bluetooth](bluetooth.md) page of Sengu System. On niri, the Bluetooth panel of the control center. |
-| **Audio** | The sound output and volume. |
-| **Capture** | A screenshot of the whole screen, or of an area or a window. |
+| **Network**, **Bluetooth**, **Printers**, **Users**, **Disks**, **Backup**, **Updates**, **Apps**, **Security**, **Extensions**, **Compatibility**, **Desktop & image**, **About** | The same page of [Sengu System](sengu-system.md). On the live desktop, only the pages that work without an installed system. **Look & feel** shows only on COSMIC. |
+| **Take a screenshot**, **Screenshot of an area or window** | A screenshot of the whole screen, or of an area or a window. |
 | **Emoji** | The emoji picker. It copies the emoji that you choose. |
 | **Night light** | A warmer screen in the evening. Not on COSMIC. |
-| **Clipboard** | The clipboard history. |
-| **System** | [Sengu System](sengu-system.md). |
-| **Update** | The [Updates](updates.md) page of Sengu System. |
-| **Extensions** | The [Extensions](extensions.md) page of Sengu System. |
-| **Backup** | The [Backup](backup.md) page of Sengu System. |
+| **Clipboard history** | The clipboard history. |
+| **Check for updates** | The [Updates](updates.md) page of Sengu System. |
 | **Recovery key** | The [Security](security.md) page of Sengu System. Only on an encrypted disk. |
 | **Welcome** | [Sengu Welcome](first-login.md) again. |
-| **Help** | The keyboard shortcut sheet and the link to this guide. |
-| **Power** | Lock, log out, suspend, restart and power off. |
+| **Keyboard shortcuts** | The keyboard shortcut sheet and the link to this guide. |
+| **Screen reader** | The screen reader. Only on COSMIC and niri. |
+| **Lock**, **Log out**, **Suspend**, **Restart**, **Power off** | The power actions. The live desktop has no **Lock**. |
 
-On the live desktop, the first entry is **Install Sengu**.
+When an update is ready, **Recent** shows an item that names the new version of Sengu. It opens the [Updates](updates.md) page of Sengu System.
+
+If the menu cannot start, [[Super+Escape]] shows a plain list of the same entries. Type a part of a name and press Enter.
 
 ## Keys on every desktop
 
@@ -90,7 +123,7 @@ On COSMIC, the Sengu quick settings are at the right of the top panel. They hold
 
 ## Find every key
 
-To see all the keys of your desktop, open the Sengu menu and choose **Help**. On Sway, i3 and niri, you can also press [[Super+F1]].
+To see all the keys of your desktop, open the Sengu menu and choose **Keyboard shortcuts**. On Sway, i3 and niri, you can also press [[Super+F1]].
 
 ## The update icon
 

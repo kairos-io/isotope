@@ -50,7 +50,7 @@ A welcome window opens. Choose your language and your keyboard at the bottom of 
 - **Install Sengu**: opens the installer in a window.
 - **Try it out**: closes the welcome window. Make sure that the Wi-Fi, the screen and the sound work.
 
-To start the installer later, open the Sengu menu with [[Super+Escape]] and choose **Install Sengu**.
+To start the installer later, open the Sengu menu with [[Super+Escape]] and choose **Install Sengu**. On the live desktop, it is the first item in **Recent**.
 
 The live desktop does not lock the screen, does not install updates and does not make backups.
 

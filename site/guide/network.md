@@ -19,7 +19,7 @@ The computer then joins this network by itself when it is in range.
 
 To stop that, find the network under **Saved networks** and click **Forget**. Sengu deletes its password.
 
-You can also connect from the Sengu menu: press [[Super+Escape]] and choose **Wi-Fi**. On Sway and i3, [[Super+N]] opens the Wi-Fi menu.
+You can also use the Sengu menu: press [[Super+Escape]] and click the **Wi-Fi** switch to turn Wi-Fi on or off. To connect to a network, select the switch, press Tab and choose **Wi-Fi settings**. This opens this page. On Sway and i3, [[Super+N]] opens the Wi-Fi menu.
 
 ## VPN
 
