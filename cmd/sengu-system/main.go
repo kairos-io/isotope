@@ -155,7 +155,9 @@ func main() {
 				// A job the window started keeps running in the daemon;
 				// the tray reports its end. So does the glibc
 				// container's setup or reset, in its own session
-				// (compat.go).
+				// (compat.go), and an app's install, update or removal
+				// (`sengu apps job`, page_apps.go): the Apps page of the
+				// next window shows it, and tells how it ended.
 				if e.Err != nil {
 					fmt.Fprintf(os.Stderr, "sengu-system: %v\n", e.Err)
 					os.Exit(1)

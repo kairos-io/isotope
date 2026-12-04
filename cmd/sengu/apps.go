@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -33,6 +36,10 @@ Commands:
                     back an update that asks for more permissions
   auto [status|on|off]
                     automatic app updates (on unless you turn them off)
+  job install ID | job update [REF...] | job remove [--delete-data] ID
+                    one job of Sengu System's Apps page, which starts it
+                    detached from its window: it holds the apps' state
+                    file while it runs and leaves its outcome there
 `
 
 // The seams of the command, variables for the tests.
@@ -52,6 +59,8 @@ var (
 		return busAutoEnv{conn: conn}, func() { conn.Close() }, nil
 	}
 	appsNow = time.Now
+	// appsRuntimeDir is where a job keeps its state and its outcome.
+	appsRuntimeDir = func() string { return os.Getenv("XDG_RUNTIME_DIR") }
 )
 
 func cmdApps(args []string, stdout, stderr io.Writer) int {
@@ -63,7 +72,7 @@ func cmdApps(args []string, stdout, stderr io.Writer) int {
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, appsUsage)
 		return exitOK
-	case "status", "update", "auto":
+	case "status", "update", "auto", "job":
 	default:
 		fmt.Fprintf(stderr, "sengu apps: unknown command %q\n\n%s", sub, appsUsage)
 		return exitUsage
@@ -85,6 +94,8 @@ func cmdApps(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	case "auto":
 		return cmdAppsAuto(args, stdout, stderr)
+	case "job":
+		return cmdAppsJob(c, args, stdout, stderr)
 	}
 	switch {
 	case len(args) == 0:
@@ -138,17 +149,127 @@ func appsStatusLines(now time.Time) []string {
 	return append(out, "Last run "+time.Unix(r.Time, 0).In(now.Location()).Format("2 January 2006, 15:04")+": "+r.Text())
 }
 
-// appsUpdateAll is `sengu apps update`: everything, the user asked.
+// cmdAppsJob is `sengu apps job`: an install, update or removal that
+// Sengu System's Apps page started, in a program of its own so that it
+// goes on after the window closes. It prints flatpak's lines for the
+// window, keeps its progress in the state file for a window opened later,
+// and leaves its outcome in the result file. A SIGTERM (the page's Cancel)
+// stops flatpak. Its last line on a failure is what failed, alone.
+func cmdAppsJob(c *flatpak.Client, args []string, stdout, stderr io.Writer) int {
+	kind := ""
+	if len(args) > 0 {
+		kind, args = args[0], args[1:]
+	}
+	var start func() (flatpak.Process, error)
+	st := flatpak.InstallState{Kind: kind, Progress: flatpak.Progress{Percent: -1, Step: 1, Steps: 1}}
+	switch {
+	case kind == flatpak.JobInstall && len(args) == 1:
+		st.IDs = args
+		start = func() (flatpak.Process, error) { return c.Install(args[0]) }
+	case kind == flatpak.JobUpdate:
+		st.IDs = args
+		start = func() (flatpak.Process, error) { return c.Update(args...) }
+	case kind == flatpak.JobRemove && len(args) == 1:
+		st.IDs = args
+		start = func() (flatpak.Process, error) { return c.Uninstall(args[0], false) }
+	case kind == flatpak.JobRemove && len(args) == 2 && args[0] == "--delete-data":
+		st.IDs = args[1:]
+		start = func() (flatpak.Process, error) { return c.Uninstall(args[1], true) }
+	default:
+		fmt.Fprintf(stderr, "sengu apps: job takes install ID, update [REF...] or remove [--delete-data] ID\n\n%s", appsUsage)
+		return exitUsage
+	}
+	dir := appsRuntimeDir()
+	lock, err := beginAppsJob(dir, st, stderr)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+	cancelled, err := runAppsJob(lock, start, stdout)
+	r := flatpak.JobResult{Kind: kind, IDs: st.IDs, Cancelled: cancelled, Time: appsNow().Unix()}
+	if err != nil {
+		r.Err = err.Error()
+	}
+	if werr := flatpak.WriteJobResult(dir, r); werr != nil && dir != "" {
+		fmt.Fprintln(stderr, "sengu: could not record the outcome:", werr)
+	}
+	lock.End()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return exitError
+	}
+	return exitOK
+}
+
+// runAppsJob runs flatpak for the job that holds lock: it prints its lines
+// to out (nil: none), records its progress in the state file, and stops it
+// on a SIGTERM or SIGINT. cancelled says the job was stopped that way. A
+// SIGHUP is ignored: the job outlives its terminal.
+func runAppsJob(lock *flatpak.InstallLock, start func() (flatpak.Process, error), out io.Writer) (cancelled bool, err error) {
+	signal.Ignore(syscall.SIGHUP)
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+	defer signal.Stop(sig)
+	p, err := start()
+	if err != nil {
+		return false, err
+	}
+	stopped := make(chan bool, 1)
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-sig:
+			p.Stop()
+			stopped <- true
+		case <-done:
+		}
+	}()
+	r, last := flatpak.NewProgressReader(), flatpak.Progress{Percent: -1}
+	for l := range p.Lines() {
+		if out != nil {
+			fmt.Fprintln(out, l)
+		}
+		pr := r.Line(l)
+		if pr.Percent != last.Percent || pr.Step != last.Step || pr.Steps != last.Steps {
+			last = pr
+			_ = lock.SetProgress(pr)
+		}
+	}
+	err = p.Wait()
+	select {
+	case cancelled = <-stopped:
+	default:
+	}
+	return cancelled, err
+}
+
+// beginAppsJob takes the apps' state file for st. Only another job is an
+// error: without a state file (no XDG_RUNTIME_DIR) the job still runs,
+// unseen by a window opened later.
+func beginAppsJob(dir string, st flatpak.InstallState, stderr io.Writer) (*flatpak.InstallLock, error) {
+	lock, err := flatpak.BeginJob(dir, st)
+	switch {
+	case errors.Is(err, flatpak.ErrInstallBusy):
+		return nil, err
+	case err != nil:
+		fmt.Fprintln(stderr, "sengu: no state file for the job:", err)
+		return nil, nil
+	}
+	return lock, nil
+}
+
+// appsUpdateAll is `sengu apps update`: everything, the user asked. It
+// holds the apps' state file, so the Apps page shows it and starts
+// nothing else meanwhile.
 func appsUpdateAll(c *flatpak.Client, stdout, stderr io.Writer) int {
-	p, err := c.Update()
+	lock, err := beginAppsJob(appsRuntimeDir(), flatpak.InstallState{Kind: flatpak.JobUpdate, Progress: flatpak.Progress{Percent: -1, Step: 1, Steps: 1}}, stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "sengu:", err)
 		return exitError
 	}
-	for l := range p.Lines() {
-		fmt.Fprintln(stdout, l)
-	}
-	if err := p.Wait(); err != nil {
+	defer lock.End()
+	if _, err := runAppsJob(lock, func() (flatpak.Process, error) { return c.Update() }, stdout); err != nil {
 		fmt.Fprintln(stderr, "sengu:", err)
 		return exitError
 	}
@@ -222,12 +343,16 @@ func appsAutoRun(c *flatpak.Client, stdout, stderr io.Writer) int {
 	for i, p := range ready {
 		refs[i] = p.Ref.String()
 	}
-	p, err := c.Update(refs...)
-	if err == nil {
-		for range p.Lines() {
-		}
-		err = p.Wait()
+	// The apps' state file: the Apps page shows the run, and a job of its
+	// own or Sengu Welcome's batch makes the run wait for tomorrow.
+	lock, err := beginAppsJob(appsRuntimeDir(), flatpak.InstallState{Kind: flatpak.JobUpdate, IDs: refs, Progress: flatpak.Progress{Percent: -1, Step: 1, Steps: 1}}, stderr)
+	if err != nil {
+		r.Result, r.Detail = flatpak.RunSkipped, "another app install or update was running"
+		record()
+		return exitOK
 	}
+	_, err = runAppsJob(lock, func() (flatpak.Process, error) { return c.Update(refs...) }, nil)
+	lock.End()
 	if err != nil {
 		r.Result, r.Detail = flatpak.RunFailed, err.Error()
 		record()

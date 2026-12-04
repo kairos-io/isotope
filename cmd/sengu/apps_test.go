@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -32,6 +33,7 @@ case "$*" in
 "--user remote-info --show-metadata flathub app/org.gimp.GIMP/x86_64/stable")
 	cat "$FAKE_FLATPAK_FIX/remote-info-gimp-metadata.txt" ;;
 "--user update -y "*)
+	cat "$XDG_RUNTIME_DIR/sengu/apps-installing.json" > "$FAKE_FLATPAK_DIR/state-seen" 2>/dev/null
 	cat "$FAKE_FLATPAK_FIX/update-one.txt"
 	[ -f "$FAKE_FLATPAK_DIR/updatefail" ] && { echo "error: While pulling app/org.mozilla.firefox/x86_64/stable from remote flathub: Server returned status 503" >&2; exit 1; }
 	exit 0 ;;
@@ -283,5 +285,93 @@ func TestAppsWatchNotifiesEachSetOnce(t *testing.T) {
 	w.once(context.Background())
 	if len(notes) != 2 || !strings.Contains(logged.String(), "Unable to load summary") {
 		t.Errorf("notes %q, log %q", notes, logged.String())
+	}
+}
+
+// stateSeen is the apps' state file as flatpak saw it while it updated,
+// "" when there was none.
+func (f *appsFake) stateSeen() flatpak.InstallState {
+	b, err := os.ReadFile(filepath.Join(f.dir, "state-seen"))
+	if err != nil {
+		return flatpak.InstallState{}
+	}
+	var st flatpak.InstallState
+	_ = json.Unmarshal(b, &st)
+	return st
+}
+
+func TestAppsJob(t *testing.T) {
+	f := newAppsFake(t)
+	ref := "app/org.mozilla.firefox/x86_64/stable"
+	code, out, errOut := runApps("job", "update", ref)
+	if code != exitOK {
+		t.Fatalf("exit %d: %s%s", code, out, errOut)
+	}
+	// flatpak ran under the state file, and its lines went to the window.
+	if st := f.stateSeen(); st.Kind != flatpak.JobUpdate || strings.Join(st.IDs, ",") != ref || st.PID != os.Getpid() {
+		t.Errorf("state while flatpak ran %+v", st)
+	}
+	if !strings.Contains(out, "Updating") {
+		t.Errorf("out %q", out)
+	}
+	if _, ok := flatpak.ReadInstall(f.dir); ok {
+		t.Error("the state file is still held")
+	}
+	r, ok := flatpak.TakeJobResult(f.dir)
+	if !ok || r.Kind != flatpak.JobUpdate || r.Err != "" || r.Cancelled || strings.Join(r.IDs, ",") != ref {
+		t.Errorf("result %+v %v", r, ok)
+	}
+	if _, ok := flatpak.TakeJobResult(f.dir); ok {
+		t.Error("the result is taken twice")
+	}
+
+	// A failure: the result and the last line say what failed.
+	code, _, errOut = runApps("job", "install", "org.example.Nothing")
+	if code != exitError {
+		t.Fatalf("exit %d", code)
+	}
+	r, ok = flatpak.TakeJobResult(f.dir)
+	if !ok || r.Kind != flatpak.JobInstall || !strings.Contains(r.Err, "unexpected call: --user install -y flathub org.example.Nothing") {
+		t.Errorf("result %+v %v", r, ok)
+	}
+	if lines := strings.Split(strings.TrimSpace(errOut), "\n"); lines[len(lines)-1] != r.Err {
+		t.Errorf("last line %q, want %q", errOut, r.Err)
+	}
+
+	// One job at a time: another one holds the state file.
+	l, err := flatpak.BeginInstall(f.dir, []string{"org.videolan.VLC"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := runApps("job", "remove", "--delete-data", "org.mozilla.firefox"); code != exitError || !strings.Contains(errOut, "another app install or update is running") {
+		t.Errorf("busy: exit %d, %q", code, errOut)
+	}
+	if code, out, _ := runApps("update", "--auto"); code != exitOK || !strings.Contains(out, "skipped: another app install or update was running.") {
+		t.Errorf("automatic run while busy: exit %d, %q", code, out)
+	}
+	l.End()
+	for _, c := range f.calls() {
+		if strings.Contains(c, "uninstall -y") || strings.HasPrefix(c, "--user update -y app/org.mozilla.firefox/x86_64/stable runtime") {
+			t.Errorf("ran while busy: %q", c)
+		}
+	}
+
+	for _, args := range [][]string{{"job"}, {"job", "install"}, {"job", "remove", "a", "b"}, {"job", "frobnicate", "a"}} {
+		if code, _, _ := runApps(args...); code != exitUsage {
+			t.Errorf("%v: exit %d", args, code)
+		}
+	}
+}
+
+func TestAppsAutoRunShowsInTheStateFile(t *testing.T) {
+	f := newAppsFake(t)
+	if code, out, errOut := runApps("update", "--auto"); code != exitOK {
+		t.Fatalf("exit %d: %s%s", code, out, errOut)
+	}
+	if st := f.stateSeen(); st.Kind != flatpak.JobUpdate || len(st.IDs) != 2 {
+		t.Errorf("state while flatpak ran %+v", st)
+	}
+	if _, ok := flatpak.ReadInstall(f.dir); ok {
+		t.Error("the state file is still held")
 	}
 }

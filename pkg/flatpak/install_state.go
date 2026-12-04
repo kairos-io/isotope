@@ -8,27 +8,44 @@ import (
 	"syscall"
 )
 
-// Sengu Welcome installs the apps picked on its Apps page in the
-// background, and keeps installing them after its window has closed. While
-// a batch runs it holds an exclusive flock on InstallStatePath and keeps
-// the batch's progress in that file, so Sengu System's Apps page can say
-// "Installing your apps" instead of reading a Flatpak installation that is
-// still being made. The file goes when the batch ends.
+// One job at a time changes the user's installation, and it outlives the
+// window that started it. Sengu Welcome installs the apps picked on its
+// Apps page in the background; Sengu System's Apps page installs, updates
+// and removes apps through `sengu apps job`, a program detached from the
+// window; the daily `sengu apps update --auto` updates them. While a job
+// runs it holds an exclusive flock on InstallStatePath and keeps its
+// progress in that file, so Sengu System's Apps page can show the job
+// after its own window has closed, and nothing starts a second one. The
+// file goes when the job ends. A job of the Apps page also leaves its
+// outcome in JobResultName, for a window that did not see it end.
 
 // InstallStateName is the state file's name under $XDG_RUNTIME_DIR/sengu.
 const InstallStateName = "apps-installing.json"
 
-// ErrInstallBusy: another batch holds the state file.
-var ErrInstallBusy = errors.New("another app install is running")
+// ErrInstallBusy: another job holds the state file.
+var ErrInstallBusy = errors.New("another app install or update is running")
 
-// InstallState is a running batch: the app IDs, how many are done, the
-// one being installed, and the process that installs them.
+// The kinds of job. Sengu Welcome's batch has none.
+const (
+	JobInstall = "install"
+	JobUpdate  = "update"
+	JobRemove  = "remove"
+)
+
+// InstallState is a running job: Sengu Welcome's batch (no Kind: the app
+// IDs, how many are done, the one being installed), or an install, update
+// or removal (Kind, and the app's ID when there is one), with the process
+// that runs it.
 type InstallState struct {
+	Kind    string   `json:"kind,omitempty"`
 	IDs     []string `json:"ids"`
 	Done    int      `json:"done"`
 	Total   int      `json:"total"`
 	Current string   `json:"current,omitempty"`
 	PID     int      `json:"pid"`
+	// Progress is flatpak's progress in a job with a Kind; Percent -1
+	// before the first line.
+	Progress Progress `json:"progress"`
 }
 
 // InstallStatePath is the state file in runtimeDir (the XDG_RUNTIME_DIR),
@@ -47,8 +64,15 @@ type InstallLock struct {
 }
 
 // BeginInstall takes the state file in runtimeDir for a batch of ids and
-// writes its first state. ErrInstallBusy when another batch holds it.
+// writes its first state. ErrInstallBusy when another job holds it.
 func BeginInstall(runtimeDir string, ids []string) (*InstallLock, error) {
+	return BeginJob(runtimeDir, InstallState{IDs: ids, Total: len(ids)})
+}
+
+// BeginJob takes the state file in runtimeDir for the job st, as this
+// process, and writes its first state. ErrInstallBusy when another job
+// holds it.
+func BeginJob(runtimeDir string, st InstallState) (*InstallLock, error) {
 	path := InstallStatePath(runtimeDir)
 	if path == "" {
 		return nil, errors.New("no XDG_RUNTIME_DIR")
@@ -67,7 +91,8 @@ func BeginInstall(runtimeDir string, ids []string) (*InstallLock, error) {
 		}
 		return nil, err
 	}
-	l := &InstallLock{f: f, st: InstallState{IDs: append([]string(nil), ids...), Total: len(ids), PID: os.Getpid()}}
+	st.IDs, st.PID = append([]string(nil), st.IDs...), os.Getpid()
+	l := &InstallLock{f: f, st: st}
 	if err := l.write(); err != nil {
 		l.End()
 		return nil, err
@@ -82,6 +107,15 @@ func (l *InstallLock) Update(done int, current string) error {
 		return nil
 	}
 	l.st.Done, l.st.Current = done, current
+	return l.write()
+}
+
+// SetProgress records flatpak's progress in a job.
+func (l *InstallLock) SetProgress(pr Progress) error {
+	if l == nil || l.f == nil {
+		return nil
+	}
+	l.st.Progress = pr
 	return l.write()
 }
 
@@ -107,10 +141,10 @@ func (l *InstallLock) End() {
 	l.f = nil
 }
 
-// ReadInstall reports a batch that holds the state file in runtimeDir,
-// with its state. A file nobody holds (left by a batch that was killed)
-// is not a batch. A state that cannot be read while the lock is held
-// (being written) is a batch with an empty state.
+// ReadInstall reports a job that holds the state file in runtimeDir,
+// with its state. A file nobody holds (left by a job that was killed)
+// is not a job. A state that cannot be read while the lock is held
+// (being written) is a job with an empty state.
 func ReadInstall(runtimeDir string) (InstallState, bool) {
 	path := InstallStatePath(runtimeDir)
 	if path == "" {
@@ -132,4 +166,71 @@ func ReadInstall(runtimeDir string) (InstallState, bool) {
 		}
 	}
 	return st, true
+}
+
+// JobResultName is the outcome of the last job of the Apps page, under
+// $XDG_RUNTIME_DIR/sengu.
+const JobResultName = "apps-job-result.json"
+
+// JobResult is how a job of the Apps page ended: Err is what failed, ""
+// when it worked; Cancelled when it was stopped.
+type JobResult struct {
+	Kind      string   `json:"kind"`
+	IDs       []string `json:"ids,omitempty"`
+	Err       string   `json:"error,omitempty"`
+	Cancelled bool     `json:"cancelled,omitempty"`
+	Time      int64    `json:"time"`
+}
+
+// JobResultPath is the result file in runtimeDir, "" without one.
+func JobResultPath(runtimeDir string) string {
+	if runtimeDir == "" {
+		return ""
+	}
+	return filepath.Join(runtimeDir, "sengu", JobResultName)
+}
+
+// WriteJobResult keeps r for the window that shows the job's end. The job
+// writes it before it lets the state file go.
+func WriteJobResult(runtimeDir string, r JobResult) error {
+	path := JobResultPath(runtimeDir)
+	if path == "" {
+		return errors.New("no XDG_RUNTIME_DIR")
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	return writeFile(path, b)
+}
+
+// TakeJobResult reads the last job's outcome and removes it, so only one
+// window reports it. ok is false when there is none.
+func TakeJobResult(runtimeDir string) (JobResult, bool) {
+	path := JobResultPath(runtimeDir)
+	if path == "" {
+		return JobResult{}, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return JobResult{}, false
+	}
+	if os.Remove(path) != nil {
+		return JobResult{}, false // another window took it
+	}
+	var r JobResult
+	if json.Unmarshal(b, &r) != nil {
+		return JobResult{}, false
+	}
+	return r, true
+}
+
+// StopJob asks the job that holds the state file in runtimeDir to stop
+// (SIGTERM to its process group), if it is still the process pid.
+func StopJob(runtimeDir string, pid int) error {
+	st, ok := ReadInstall(runtimeDir)
+	if !ok || pid <= 0 || st.PID != pid {
+		return errors.New("the job has already ended")
+	}
+	return syscall.Kill(-pid, syscall.SIGTERM)
 }

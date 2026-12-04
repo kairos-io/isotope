@@ -25,7 +25,9 @@ The details show the developer, the version, the download size and the licence. 
 1. Open the details of the app.
 2. Click **Install**.
 
-The progress shows on the page. You can close the window: the installation continues.
+The progress shows on the page. You can close the window: the installation continues. When you open the page again, it shows the progress, and you can still click **Cancel**. If the installation failed while the window was closed, the page tells you.
+
+Sengu does one installation, update or removal at a time. While one runs, the buttons that start another one are not available. An automatic update that is due at that time waits until the next day.
 
 ## Open or remove an app
 

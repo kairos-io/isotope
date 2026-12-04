@@ -81,3 +81,41 @@ func TestInstallStateWithoutRuntimeDir(t *testing.T) {
 		t.Error("a batch without a runtime dir")
 	}
 }
+
+func TestJobStateAndResult(t *testing.T) {
+	dir := t.TempDir()
+	l, err := BeginJob(dir, InstallState{Kind: JobUpdate, IDs: []string{"app/org.mozilla.firefox/x86_64/stable"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SetProgress(Progress{Percent: 36, Step: 1, Steps: 2}); err != nil {
+		t.Fatal(err)
+	}
+	st, ok := ReadInstall(dir)
+	if !ok || st.Kind != JobUpdate || st.PID != os.Getpid() || st.Progress.Percent != 36 || st.Progress.Steps != 2 {
+		t.Fatalf("state %+v %v", st, ok)
+	}
+	if _, err := BeginInstall(dir, []string{"a"}); !errors.Is(err, ErrInstallBusy) {
+		t.Errorf("Welcome's batch during a job: %v", err)
+	}
+	if err := StopJob(dir, os.Getpid()+1); err == nil {
+		t.Error("stopped a process that is not the job")
+	}
+	if err := WriteJobResult(dir, JobResult{Kind: JobUpdate, Err: "Server returned status 503", Time: 1}); err != nil {
+		t.Fatal(err)
+	}
+	l.End()
+	if err := StopJob(dir, os.Getpid()); err == nil {
+		t.Error("stopped a job that has ended")
+	}
+	r, ok := TakeJobResult(dir)
+	if !ok || r.Kind != JobUpdate || r.Err != "Server returned status 503" {
+		t.Errorf("result %+v %v", r, ok)
+	}
+	if _, ok := TakeJobResult(dir); ok {
+		t.Error("a result taken twice")
+	}
+	if _, ok := TakeJobResult(""); ok {
+		t.Error("a result without a runtime dir")
+	}
+}

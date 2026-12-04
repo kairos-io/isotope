@@ -28,9 +28,10 @@ func init() {
 	pageMakers[PageApps] = func(u *UI) pageView { return newAppsPage(u) }
 }
 
-// appsWelcomePoll is how often the page looks again at a batch Sengu
-// Welcome is installing, in nanoseconds (atomic: tests shorten it while
-// an earlier page's watch may still be reading it).
+// appsWelcomePoll is how often the page looks again at a job it did not
+// start (Sengu Welcome's batch, a closed window's, the automatic
+// updates), in nanoseconds (atomic: tests shorten it while an earlier
+// page's watch may still be reading it).
 var appsWelcomePoll atomic.Int64
 
 func init() { appsWelcomePoll.Store(int64(2 * time.Second)) }
@@ -39,18 +40,21 @@ func init() { appsWelcomePoll.Store(int64(2 * time.Second)) }
 // hundreds; typing more narrows it.
 const appsMaxRows = 30
 
-// The job kinds: one at a time per window.
+// The job kinds: one at a time for the user (flatpak.BeginJob).
 const (
-	jobInstall = "install"
-	jobUpdate  = "update"
-	jobRemove  = "remove"
+	jobInstall = flatpak.JobInstall
+	jobUpdate  = flatpak.JobUpdate
+	jobRemove  = flatpak.JobRemove
 )
 
-// appsJob is the install, update or removal that runs.
+// appsJob is the install, update or removal that runs. proc is this
+// window's; pid a job the page found running, which a window that has
+// closed or the automatic updates started.
 type appsJob struct {
 	Kind, ID, Name, Icon string
 	Progress             flatpak.Progress
 	proc                 flatpak.Process
+	pid                  int
 	cancelled            bool
 }
 
@@ -127,8 +131,9 @@ type appsPage struct {
 	extOpen                     map[string]*widget.Clickable
 	refreshStarted              bool
 	starting                    bool
-	// watching: a goroutine follows Sengu Welcome's batch.
-	watching bool
+	// watching: a goroutine follows a job the page did not start;
+	// watchingWelcome: that job is Sengu Welcome's batch.
+	watching, watchingWelcome bool
 
 	// st is under u.mu.
 	st appsState
@@ -204,8 +209,8 @@ func (p *appsPage) Shown() {
 	}
 	// While Sengu Welcome installs, the user's Flatpak installation and
 	// Flathub's catalog may not be there yet: the page says so and checks
-	// when the batch has ended.
-	if p.watchWelcome() {
+	// when the batch has ended. Another job shows in the page.
+	if p.watchJob() {
 		return
 	}
 	u.mu.Lock()
@@ -253,46 +258,125 @@ func (p *appsPage) Shown() {
 	})
 }
 
-// watchWelcome reports a batch Sengu Welcome is installing. Then it
-// keeps the page on "Installing your apps" and follows the batch every
-// appsWelcomePoll; when the batch has ended, it runs the page's first
-// check again.
-func (p *appsPage) watchWelcome() bool {
+// watchJob looks for a job this window did not start, and follows it
+// every appsWelcomePoll until it ends. It reports a batch Sengu Welcome is
+// installing: the page stays on "Installing your apps" and, when the batch
+// has ended, runs its first check again. Any other job (one a closed
+// window started, the automatic updates) shows as the page's job: the page
+// works around it, Cancel stops it, and its end reloads the lists and says
+// what failed.
+func (p *appsPage) watchJob() bool {
 	u, a := p.u, p.u.hooks.Apps
-	st, on := a.WelcomeInstall()
+	st, on := a.Job()
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	s := p.s()
-	if !on {
+	welcome := on && st.Kind == ""
+	switch {
+	case !on:
 		s.welcome = false
-		return p.watching
+		return p.watching && p.watchingWelcome
+	case welcome:
+		s.welcome, s.welcomeSt = true, st
+	case s.job != nil && s.job.pid == 0:
+		return false // this window's job
+	default:
+		p.adoptLocked(st)
 	}
-	s.welcome, s.welcomeSt = true, st
-	if p.watching {
-		return true
+	if !p.watching {
+		p.watching, p.watchingWelcome = true, welcome
+		go p.follow(welcome)
 	}
-	p.watching = true
-	go func() {
-		for {
-			time.Sleep(time.Duration(appsWelcomePoll.Load()))
-			st, on := a.WelcomeInstall()
-			u.mu.Lock()
-			s := p.s()
+	return welcome
+}
+
+// adoptLocked makes st, a job this window did not start, the page's job.
+func (p *appsPage) adoptLocked(st flatpak.InstallState) {
+	s := p.s()
+	id := ""
+	if len(st.IDs) == 1 {
+		id = st.IDs[0]
+		if r, ok := flatpak.ParseRef(id); ok {
+			id = r.ID
+		}
+	}
+	name, icon := i18n.T("your apps"), ""
+	if id != "" {
+		name, icon = p.nameOfLocked(id)
+	}
+	if s.job == nil || s.job.pid != st.PID {
+		s.job = &appsJob{Kind: st.Kind, pid: st.PID}
+	}
+	j := s.job
+	j.ID, j.Name, j.Icon, j.Progress = id, name, icon, st.Progress
+	if j.Progress.Steps == 0 {
+		j.Progress = flatpak.Progress{Percent: -1, Step: 1, Steps: 1}
+	}
+}
+
+// follow polls the job the page did not start until it ends.
+func (p *appsPage) follow(welcome bool) {
+	u, a := p.u, p.u.hooks.Apps
+	for {
+		time.Sleep(time.Duration(appsWelcomePoll.Load()))
+		st, on := a.Job()
+		u.mu.Lock()
+		s := p.s()
+		var ended *appsJob
+		if welcome {
 			s.welcome, s.welcomeSt = on, st
 			if !on {
-				p.watching = false
 				s.checked, s.catErr, s.catLoaded = false, "", false
 				p.starting, p.refreshStarted = false, false
 			}
-			u.mu.Unlock()
-			u.hooks.Invalidate()
-			if !on {
-				p.Shown()
-				return
+		} else if j := s.job; j != nil && j.pid != 0 {
+			if on && st.Kind != "" && st.PID == j.pid {
+				p.adoptLocked(st)
+			} else {
+				ended, s.job = j, nil
+				on = false
 			}
+		} else {
+			on = false // this window has started a job of its own
 		}
-	}()
-	return true
+		if !on {
+			p.watching = false
+		}
+		u.mu.Unlock()
+		u.hooks.Invalidate()
+		if on {
+			continue
+		}
+		switch {
+		case welcome:
+			p.Shown()
+		case ended != nil:
+			p.ended(ended)
+		}
+		return
+	}
+}
+
+// ended reports a job the page did not start: what failed, unless it was
+// cancelled. Then it reloads the lists.
+func (p *appsPage) ended(j *appsJob) {
+	u, a := p.u, p.u.hooks.Apps
+	if r, ok := a.JobResult(); ok && r.Err != "" && !r.Cancelled && !j.cancelled {
+		u.tell(jobFailed(j.Kind, j.Name), capitalize(r.Err))
+	}
+	p.loadInstalled()
+	p.loadUpdates()
+}
+
+// jobFailed is the title of a failed job's message.
+func jobFailed(kind, name string) string {
+	switch kind {
+	case jobInstall:
+		return i18n.Tf("Could not install %s", name)
+	case jobRemove:
+		return i18n.Tf("Could not remove %s", name)
+	}
+	return i18n.Tf("Could not update %s", name)
 }
 
 // welcomeLine is the page's line while Sengu Welcome installs.
@@ -540,6 +624,9 @@ func (p *appsPage) run(job *appsJob, start func(Apps) (flatpak.Process, error), 
 			}
 			err = proc.Wait()
 		}
+		// The job leaves its outcome for a window that did not see it
+		// end; this one did. Its error is the job's last line already.
+		_, _ = a.JobResult()
 		if err == nil && after != nil {
 			after(a)
 		}
@@ -745,11 +832,23 @@ func (p *appsPage) Update(gtx layout.Context) {
 	}
 	if p.cancel.Clicked(gtx) {
 		u.mu.Lock()
-		if j := p.s().job; j != nil && j.proc != nil {
+		j := p.s().job
+		if j != nil && j.proc != nil {
 			j.cancelled = true
 			j.proc.Stop()
 		}
+		pid := 0
+		if j != nil && j.proc == nil && j.pid != 0 {
+			j.cancelled, pid = true, j.pid
+		}
 		u.mu.Unlock()
+		if pid != 0 {
+			u.async(func() {
+				if err := u.hooks.Apps.StopJob(pid); err != nil {
+					u.tell(i18n.T("Cannot cancel"), capitalize(err.Error()))
+				}
+			})
+		}
 	}
 	busy := sn.job != nil
 	if d := sn.detail; d != nil {

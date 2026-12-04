@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -85,8 +86,12 @@ type fakeApps struct {
 	release chan struct{}
 	// icons are the IDs whose icon decodes (a generated picture).
 	icons map[string]bool
-	// welcome is a batch Sengu Welcome is installing, nil for none.
+	// welcome is the job that holds the apps' state file: a batch Sengu
+	// Welcome is installing (no Kind), or a job another window or the
+	// automatic updates started; nil for none. result is the outcome a
+	// job left.
 	welcome *flatpak.InstallState
+	result  *flatpak.JobResult
 }
 
 func (f *fakeApps) rec(s string) {
@@ -223,13 +228,27 @@ func (f *fakeApps) SetAuto(on bool) error {
 	return nil
 }
 func (f *fakeApps) LastRun() (flatpak.LastRun, bool) { return f.last, f.hasLast }
-func (f *fakeApps) WelcomeInstall() (flatpak.InstallState, bool) {
+func (f *fakeApps) Job() (flatpak.InstallState, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.welcome == nil {
 		return flatpak.InstallState{}, false
 	}
 	return *f.welcome, true
+}
+func (f *fakeApps) JobResult() (flatpak.JobResult, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r := f.result
+	f.result = nil
+	if r == nil {
+		return flatpak.JobResult{}, false
+	}
+	return *r, true
+}
+func (f *fakeApps) StopJob(pid int) error {
+	f.rec("StopJob " + strconv.Itoa(pid))
+	return nil
 }
 
 // appsTestIcon is a generated 64x64 icon: a ring in a colour from the ID,
@@ -891,4 +910,158 @@ func TestShowPageArgForDetails(t *testing.T) {
 	if got := showPageArg(PageBackup, ""); got != "backup" {
 		t.Errorf("%q", got)
 	}
+}
+
+// jobAppsUI is the window on the Apps page while a job it did not start
+// (a closed window's, the automatic updates) holds the apps' state file,
+// the poll made fast.
+func jobAppsUI(t *testing.T, f *fakeApps, st flatpak.InstallState) (*UI, *appsPage) {
+	t.Helper()
+	old := appsWelcomePoll.Load()
+	appsWelcomePoll.Store(int64(10 * time.Millisecond))
+	t.Cleanup(func() { appsWelcomePoll.Store(old) })
+	f.welcome = &st
+	t.Cleanup(func() {
+		f.mu.Lock()
+		f.welcome = nil
+		f.mu.Unlock()
+	})
+	u, p, _ := appsUI(t, f)
+	return u, p
+}
+
+func TestAppsShowsAJobItDidNotStart(t *testing.T) {
+	f := newFakeApps(t)
+	u, p := jobAppsUI(t, f, flatpak.InstallState{Kind: flatpak.JobUpdate, IDs: []string{"app/org.mozilla.firefox/x86_64/stable"},
+		PID: 4242, Progress: flatpak.Progress{Percent: 40, Step: 1, Steps: 2}})
+	eventually(t, "the job, named", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		j := p.s().job
+		return j != nil && j.Name == "Firefox"
+	})
+	u.mu.Lock()
+	j, welcome, checked := *p.s().job, p.s().welcome, p.s().checked
+	u.mu.Unlock()
+	if j.pid != 4242 || j.proc != nil || j.Kind != jobUpdate || j.ID != "org.mozilla.firefox" || j.Progress.Percent != 40 {
+		t.Errorf("job %+v", j)
+	}
+	if welcome || !checked {
+		t.Errorf("the page waits as for Welcome: welcome %v, checked %v", welcome, checked)
+	}
+	u.Layout(gtxOf(1100, 720))
+	// No second job while it runs.
+	p.install("org.videolan.VLC")
+	// The progress moves on.
+	f.mu.Lock()
+	f.welcome.Progress.Percent = 80
+	f.mu.Unlock()
+	eventually(t, "the progress", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().job != nil && p.s().job.Progress.Percent == 80
+	})
+	// It ends with a failure: the page says so and reads the lists again.
+	before := len(f.called())
+	f.mu.Lock()
+	f.welcome = nil
+	f.result = &flatpak.JobResult{Kind: flatpak.JobUpdate, Err: "server returned status 503", Time: 1}
+	f.mu.Unlock()
+	q := waitQuestion(t, u, "Could not update Firefox")
+	if q.body != "Server returned status 503" {
+		t.Errorf("body %q", q.body)
+	}
+	eventually(t, "the lists read again", func() bool {
+		for _, c := range f.called()[before:] {
+			if c == "Updates" {
+				return true
+			}
+		}
+		return false
+	})
+	u.mu.Lock()
+	gone := p.s().job == nil
+	u.mu.Unlock()
+	if !gone {
+		t.Error("the job stays after its end")
+	}
+	for _, c := range f.called() {
+		if strings.HasPrefix(c, "Install ") {
+			t.Errorf("a second job started: %s", c)
+		}
+	}
+}
+
+func TestAppsCancelsAJobItDidNotStart(t *testing.T) {
+	f := newFakeApps(t)
+	u, p := jobAppsUI(t, f, flatpak.InstallState{Kind: flatpak.JobRemove, IDs: []string{"org.gimp.GIMP"}, PID: 77})
+	eventually(t, "the job", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().job != nil
+	})
+	u.mu.Lock()
+	p.s().tab = tabUpdates
+	u.mu.Unlock()
+	u.Layout(gtxOf(1100, 720))
+	p.cancel.Click()
+	p.Update(gtxOf(1100, 720))
+	eventually(t, "StopJob", func() bool {
+		for _, c := range f.called() {
+			if c == "StopJob 77" {
+				return true
+			}
+		}
+		return false
+	})
+	// Cancelled: its end is not a failure to tell.
+	f.mu.Lock()
+	f.welcome = nil
+	f.result = &flatpak.JobResult{Kind: flatpak.JobRemove, Err: "terminated", Cancelled: true, Time: 1}
+	f.mu.Unlock()
+	eventually(t, "the job's end", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().job == nil
+	})
+	time.Sleep(30 * time.Millisecond)
+	if q := u.question(); q != nil {
+		t.Errorf("told %q: %q", q.title, q.body)
+	}
+}
+
+// The window's own job is not taken for one it did not start.
+func TestAppsOwnJobIsNotAdopted(t *testing.T) {
+	f := newFakeApps(t)
+	f.hold = true
+	u, p, _ := appsUI(t, f)
+	old := appsWelcomePoll.Load()
+	appsWelcomePoll.Store(int64(10 * time.Millisecond))
+	t.Cleanup(func() { appsWelcomePoll.Store(old) })
+	p.install("org.videolan.VLC")
+	eventually(t, "the job", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().job != nil && p.s().job.proc != nil
+	})
+	// Its `sengu apps job` holds the state file now.
+	f.mu.Lock()
+	f.welcome = &flatpak.InstallState{Kind: flatpak.JobInstall, IDs: []string{"org.videolan.VLC"}, PID: 99}
+	f.mu.Unlock()
+	p.Shown()
+	u.mu.Lock()
+	j := p.s().job
+	u.mu.Unlock()
+	if j.pid != 0 || j.proc == nil {
+		t.Errorf("own job taken for another: %+v", j)
+	}
+	f.mu.Lock()
+	f.welcome = nil
+	f.mu.Unlock()
+	close(f.release)
+	eventually(t, "the job's end", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().job == nil
+	})
 }

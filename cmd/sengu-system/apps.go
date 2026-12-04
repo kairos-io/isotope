@@ -36,6 +36,9 @@ type Apps interface {
 	RemoteMetadata(ref string) (flatpak.Metadata, error)
 	InstalledMetadata(ref string) (flatpak.Metadata, error)
 	Running() (map[string]bool, error)
+	// Install, Update and Uninstall start the job in a program detached
+	// from the window (`sengu apps job`), so it goes on after the window
+	// closes.
 	Install(id string) (flatpak.Process, error)
 	Update(refs ...string) (flatpak.Process, error)
 	Uninstall(id string, deleteData bool) (flatpak.Process, error)
@@ -48,9 +51,15 @@ type Apps interface {
 	Auto() bool
 	SetAuto(on bool) error
 	LastRun() (flatpak.LastRun, bool)
-	// WelcomeInstall is a batch Sengu Welcome is still installing (the
-	// apps picked on its Apps page), with its progress.
-	WelcomeInstall() (flatpak.InstallState, bool)
+	// Job is the job that changes the user's installation now, with its
+	// progress: Sengu Welcome's batch (the apps picked on its Apps page;
+	// no Kind), a job of an Apps page (this window's, or one that has
+	// closed) or the automatic updates.
+	Job() (flatpak.InstallState, bool)
+	// JobResult takes the outcome of the last job of an Apps page.
+	JobResult() (flatpak.JobResult, bool)
+	// StopJob stops the job pid, which this window did not start.
+	StopJob(pid int) error
 }
 
 // flatpakApps is Apps over pkg/flatpak.
@@ -85,11 +94,23 @@ func (a flatpakApps) RemoteMetadata(ref string) (flatpak.Metadata, error) {
 func (a flatpakApps) InstalledMetadata(ref string) (flatpak.Metadata, error) {
 	return a.c.InstalledMetadata(bg(), ref)
 }
-func (a flatpakApps) Running() (map[string]bool, error)              { return a.c.Running(bg()) }
-func (a flatpakApps) Install(id string) (flatpak.Process, error)     { return a.c.Install(id) }
-func (a flatpakApps) Update(refs ...string) (flatpak.Process, error) { return a.c.Update(refs...) }
+func (a flatpakApps) Running() (map[string]bool, error) { return a.c.Running(bg()) }
+func (a flatpakApps) Install(id string) (flatpak.Process, error) {
+	return a.job(flatpak.JobInstall, id)
+}
+func (a flatpakApps) Update(refs ...string) (flatpak.Process, error) {
+	return a.job(flatpak.JobUpdate, refs...)
+}
 func (a flatpakApps) Uninstall(id string, del bool) (flatpak.Process, error) {
-	return a.c.Uninstall(id, del)
+	if del {
+		return a.job(flatpak.JobRemove, "--delete-data", id)
+	}
+	return a.job(flatpak.JobRemove, id)
+}
+
+// job starts `sengu apps job KIND ARGS…` in its own session.
+func (a flatpakApps) job(kind string, args ...string) (flatpak.Process, error) {
+	return a.c.R.Start(senguBin, append([]string{"apps", "job", kind}, args...)...)
 }
 func (a flatpakApps) RemoveUnused() error      { return a.c.RemoveUnused(bg()) }
 func (a flatpakApps) Run(id string) error      { return a.c.Run(id) }
@@ -100,9 +121,18 @@ func (a flatpakApps) Icon(path string) image.Image {
 func (a flatpakApps) Auto() bool                       { return flatpak.AutoEnabled() }
 func (a flatpakApps) SetAuto(on bool) error            { return flatpak.SetAuto(on) }
 func (a flatpakApps) LastRun() (flatpak.LastRun, bool) { return flatpak.ReadLastRun() }
-func (a flatpakApps) WelcomeInstall() (flatpak.InstallState, bool) {
+func (a flatpakApps) Job() (flatpak.InstallState, bool) {
 	return flatpak.ReadInstall(os.Getenv("XDG_RUNTIME_DIR"))
 }
+func (a flatpakApps) JobResult() (flatpak.JobResult, bool) {
+	return flatpak.TakeJobResult(os.Getenv("XDG_RUNTIME_DIR"))
+}
+func (a flatpakApps) StopJob(pid int) error {
+	return flatpak.StopJob(os.Getenv("XDG_RUNTIME_DIR"), pid)
+}
+
+// senguBin is the sengu CLI, which runs the Apps page's jobs.
+const senguBin = "sengu"
 
 // decodeIcon reads a PNG icon; nil when it cannot.
 func decodeIcon(path string) image.Image {
