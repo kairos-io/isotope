@@ -69,9 +69,11 @@ if [ "${1:-}" = --repo ]; then
             "grep -E '^[[:space:]]*(bindsym \\\$mod|Mod)\\+Escape' $f | grep -q 'sengu-menu'"
     done
     check "Dockerfile.agent removes the launcher, its lines and autostart" \
-        "grep -q 'rm -f /usr/bin/sengu-launcher /etc/xdg/autostart/sengu-launcher.desktop' Dockerfile.agent && grep -q \"sed -i -e '/sengu-launcher/d' /etc/i3/config\" Dockerfile.agent && grep -q \"grep -q 'sengu-launcher'\" Dockerfile.agent"
+        "grep -q 'rm -f /usr/bin/sengu-launcher /etc/xdg/autostart/sengu-launcher.desktop' Dockerfile.agent && grep -qF -- \"sed -i -e '/^# Sengu Launcher, the Super+Esc panel/,/sengu-launcher/d'\" Dockerfile.agent && grep -qF -- \"-e '/^# The launcher is a borderless panel/,/sengu-launcher/d'\" Dockerfile.agent && grep -qF -- \"-e '/sengu-launcher/d' /etc/i3/config\" Dockerfile.agent && grep -qF -- \"grep -qi 'launcher' /etc/i3/config\" Dockerfile.agent && grep -q \"grep -q 'sengu-launcher'\" Dockerfile.agent"
     check "desktop-images.yml and release.yml check the launcher image" \
         "grep -q 'check-launcher.sh \"\${DESKTOP}-desktop:dev\" \"\$DESKTOP\"' .github/workflows/desktop-images.yml && grep -q 'check-launcher.sh \"\${DESKTOP}-desktop:dev\" \"\$DESKTOP\"' .github/workflows/release.yml"
+    check "the agent's sed leaves no launcher line or comment in i3's config" \
+        "! sed -e '/^# Sengu Launcher, the Super+Esc panel/,/sengu-launcher/d' -e '/^# The launcher is a borderless panel/,/sengu-launcher/d' -e '/sengu-launcher/d' rootfs/i3/etc/i3/config | grep -qi launcher"
     check "agent-gates.yml checks the agent has no launcher" \
         "grep -q 'check-launcher.sh agent-desktop:dev agent' .github/workflows/agent-gates.yml"
     exit "$fail"
@@ -95,6 +97,8 @@ if [ "$FLAVOR" = agent ]; then
     check "agent: no launcher autostart file" '! test -e /etc/xdg/autostart/sengu-launcher.desktop'
     check "agent: nothing in the session names sengu-launcher" \
         "! $active /etc/i3 /etc/sway /etc/niri /etc/xdg/autostart | grep -q sengu-launcher"
+    check "agent: no launcher comment left in the i3 config" \
+        "! grep -qi launcher /etc/i3/config"
     exit "$fail"
 fi
 
