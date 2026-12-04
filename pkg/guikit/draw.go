@@ -168,6 +168,19 @@ func Mark(gtx layout.Context, size float32, lit bool, opacity, push float32) lay
 		Glow(gtx, g, ColAccent, 0.22)
 		o.Pop()
 	}
+	return markShapes(gtx, px, ink, fill)
+}
+
+// MarkInk draws the mark size dp wide with the line and the open slot in
+// ink and the filled slot in fill: the mark on a surface of the running
+// theme (a light one too), where Mark's night colours would not show.
+func MarkInk(gtx layout.Context, size float32, ink, fill color.NRGBA) layout.Dimensions {
+	return markShapes(gtx, Fdp(gtx, size), ink, fill)
+}
+
+// markShapes draws the mark px pixels wide.
+func markShapes(gtx layout.Context, px float32, ink, fill color.NRGBA) layout.Dimensions {
+	scale := px / 100
 	markRect(gtx, markLine, scale, ink)
 	markRect(gtx, markFilled, scale, fill)
 	// The open slot: four bars, so the corners are square at any size.
