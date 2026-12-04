@@ -74,6 +74,23 @@ jobs:
             bash "$t"
           done
 
+  # `sengu migrate` on Ubuntu, Fedora, openSUSE, Arch and an Omarchy home,
+  # with the real mount namespace and overlayfs in privileged containers,
+  # then `sengu restore --from` into a Sengu-shaped container.
+  migrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: sengu migrate and restore on five systems
+        run: test/migrate/check-migrate.sh
+
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
