@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
+	xdraw "golang.org/x/image/draw"
 )
 
 // maxSVGBytes caps the SVG files the launcher parses: a hostile or huge
@@ -23,6 +25,11 @@ const maxSVGBytes = 1 << 20
 
 // maxIconPx caps the size an SVG is rendered at.
 const maxIconPx = 1024
+
+// svgRenderVersion is part of the render cache key: a change to how SVGs
+// are drawn (normalizeSVG, renderSVG) bumps it, so icons drawn the old way
+// are not reused.
+const svgRenderVersion = "2"
 
 // Icons finds app icons by name in the freedesktop icon themes and loads
 // them as images. It is safe for concurrent use. A theme's directories are
@@ -409,7 +416,7 @@ func (i *Icons) loadSVG(path string, st os.FileInfo, px int) image.Image {
 	var cached string
 	if i.cache != "" {
 		h := sha256.New()
-		h.Write([]byte(path + "\x00" + strconv.FormatInt(st.ModTime().UnixNano(), 10) +
+		h.Write([]byte(svgRenderVersion + "\x00" + path + "\x00" + strconv.FormatInt(st.ModTime().UnixNano(), 10) +
 			"\x00" + strconv.FormatInt(st.Size(), 10) + "\x00" + strconv.Itoa(px)))
 		cached = filepath.Join(i.cache, hex.EncodeToString(h.Sum(nil))+".png")
 		if f, err := os.Open(cached); err == nil {
@@ -442,7 +449,7 @@ func renderSVG(b []byte, px int) (out image.Image) {
 			out = nil
 		}
 	}()
-	icon, err := oksvg.ReadIconStream(bytes.NewReader(b), oksvg.WarnErrorMode)
+	icon, err := oksvg.ReadIconStream(bytes.NewReader(normalizeSVG(b)), oksvg.WarnErrorMode)
 	if err != nil || icon == nil {
 		return nil
 	}
@@ -450,16 +457,26 @@ func renderSVG(b []byte, px int) (out image.Image) {
 	if vw <= 0 || vh <= 0 {
 		return nil
 	}
-	scale := float64(px) / vw
-	if s := float64(px) / vh; s < scale {
-		scale = s
+	// oksvg places a userSpaceOnUse gradient right only when it draws at
+	// the icon's own size (it leaves out the scale to the target). So an
+	// icon whose own size is at least px, up to maxIconPx, is drawn at
+	// that size and scaled down.
+	n := px
+	if m := int(math.Ceil(max(vw, vh))); m > px && m <= maxIconPx {
+		n = m
 	}
+	scale := min(float64(n)/vw, float64(n)/vh)
 	w, h := vw*scale, vh*scale
-	icon.SetTarget((float64(px)-w)/2, (float64(px)-h)/2, w, h)
-	rgba := image.NewRGBA(image.Rect(0, 0, px, px))
-	sc := rasterx.NewScannerGV(px, px, rgba, rgba.Bounds())
-	icon.Draw(rasterx.NewDasher(px, px, sc), 1)
-	return rgba
+	icon.SetTarget((float64(n)-w)/2, (float64(n)-h)/2, w, h)
+	rgba := image.NewRGBA(image.Rect(0, 0, n, n))
+	sc := rasterx.NewScannerGV(n, n, rgba, rgba.Bounds())
+	icon.Draw(rasterx.NewDasher(n, n, sc), 1)
+	if n == px {
+		return rgba
+	}
+	small := image.NewRGBA(image.Rect(0, 0, px, px))
+	xdraw.CatmullRom.Scale(small, small.Bounds(), rgba, rgba.Bounds(), xdraw.Src, nil)
+	return small
 }
 
 func writePNGAtomic(path string, img image.Image) {
