@@ -1,0 +1,43 @@
+From eccf5d41193f59ed1b6d55462ad3d74ac01a53ca Mon Sep 17 00:00:00 2001
+From: Ettore Di Giacinto <mudler@kairos.io>
+Date: Fri, 4 Dec 2026 22:38:05 +0000
+Subject: [PATCH] Sengu: leave the launcher out of the toplevel lists
+
+What: a window with the app id sengu-launcher (the Super+Esc launcher,
+cmd/sengu-launcher in Sengu) is never added to the toplevel info state,
+so neither zcosmic_toplevel_info_v1 nor ext_foreign_toplevel_list_v1
+announces it. The dock, the panel's window title, the workspaces overview
+and the window switcher do not show it. The other users of the toplevel
+state either check for it (toplevel_enter_output and the like,
+remove_toplevel) or walk only the registered toplevels (refresh,
+overlap-notify), so an unregistered window is safe.
+
+Why: the launcher is a Gio window, not a layer-shell surface, so
+cosmic-comp listed it as an app: while it was open the dock showed a
+second, generic icon for it and the panel title read "Sengu".
+
+Made against: pop-os/cosmic-comp epoch-1.11.0, on top of Sengu's
+patches 0001-0008.
+---
+ src/wayland/protocols/toplevel_info.rs | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/wayland/protocols/toplevel_info.rs b/src/wayland/protocols/toplevel_info.rs
+index 3146adc..c04645c 100644
+--- a/src/wayland/protocols/toplevel_info.rs
++++ b/src/wayland/protocols/toplevel_info.rs
+@@ -338,6 +338,14 @@ where
+     }
+ 
+     pub fn new_toplevel(&mut self, toplevel: &W, workspace_state: &WorkspaceState<D>) {
++        // Sengu: the Super+Esc launcher is not an app window: leave it out
++        // of the toplevel lists, so the dock, the window title in the
++        // panel, the workspaces overview and the window switcher do not
++        // show it. Every other use of the state is behind an Option or
++        // walks only the registered toplevels.
++        if toplevel.app_id() == "sengu-launcher" {
++            return;
++        }
+         let toplevel_handle = self
+             .foreign_toplevel_list
+             .new_toplevel::<D>(toplevel.title(), toplevel.app_id());
