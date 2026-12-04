@@ -234,21 +234,110 @@ func TestControlsDndOn(t *testing.T) {
 	}
 }
 
-func TestControlsCosmicDndUnknown(t *testing.T) {
+func TestControlsCosmicDnd(t *testing.T) {
 	e := newCtlEnv(t, ctlOpts{})
-	os.WriteFile(filepath.Join(filepath.Dir(e.log), "makoctl"),
-		[]byte("#!/bin/sh\necho do-not-disturb\n"), 0o755)
 	e.ctl.desktop = "cosmic"
-	for _, c := range e.ctl.List() {
-		if c.ID == "dnd" && (c.On || c.Detail != "") {
-			t.Fatalf("cosmic dnd = %+v", c)
+	cfg := t.TempDir()
+	e.ctl.getenv = func(k string) string {
+		if k == "XDG_CONFIG_HOME" {
+			return cfg
 		}
+		return ""
+	}
+	dndOn := func() bool {
+		for _, c := range e.ctl.List() {
+			if c.ID == "dnd" {
+				return c.On
+			}
+		}
+		t.Fatal("no dnd")
+		return false
+	}
+	if dndOn() {
+		t.Fatal("no file must be off")
+	}
+	f := filepath.Join(cfg, "cosmic/com.system76.CosmicNotifications/v1/do_not_disturb")
+	os.MkdirAll(filepath.Dir(f), 0o755)
+	os.WriteFile(f, []byte("true\n"), 0o644)
+	if !dndOn() {
+		t.Fatal("true must be on")
+	}
+	os.WriteFile(f, []byte("false"), 0o644)
+	if dndOn() {
+		t.Fatal("false must be off")
+	}
+	// without XDG_CONFIG_HOME the file is under home/.config
+	e.ctl.getenv = func(string) string { return "" }
+	e.ctl.home = t.TempDir()
+	f = filepath.Join(e.ctl.home, ".config/cosmic/com.system76.CosmicNotifications/v1/do_not_disturb")
+	os.MkdirAll(filepath.Dir(f), 0o755)
+	os.WriteFile(f, []byte("true"), 0o644)
+	if !dndOn() {
+		t.Fatal("home fallback")
 	}
 	if err := e.ctl.Toggle("dnd"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.calls(t); got[len(got)-1] != "sengu-notify-key dnd" {
 		t.Fatalf("calls %v", got)
+	}
+}
+
+func TestControlsDndFollowsDesktop(t *testing.T) {
+	e := newCtlEnv(t, ctlOpts{})
+	dir := filepath.Dir(e.log)
+	w := func(name, out string) {
+		os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\necho "+out+"\n"), 0o755)
+	}
+	w("makoctl", "do-not-disturb")
+	w("dunstctl", "false")
+	w("noctalia", "on")
+	for desktop, want := range map[string]bool{"sway": true, "i3": false, "niri": true, "": true} {
+		e.ctl.desktop = desktop
+		for _, c := range e.ctl.List() {
+			if c.ID == "dnd" && c.On != want {
+				t.Errorf("%q: dnd = %v", desktop, c.On)
+			}
+		}
+	}
+	w("dunstctl", "true")
+	w("noctalia", "off")
+	for desktop, want := range map[string]bool{"sway": true, "i3": true, "niri": false} {
+		e.ctl.desktop = desktop
+		for _, c := range e.ctl.List() {
+			if c.ID == "dnd" && c.On != want {
+				t.Errorf("%q: dnd = %v", desktop, c.On)
+			}
+		}
+	}
+	// the exact subcommand, and no loose match
+	w("noctalia", "not-true")
+	e.ctl.desktop = "niri"
+	for _, c := range e.ctl.List() {
+		if c.ID == "dnd" && c.On {
+			t.Error("noctalia output other than on must be off")
+		}
+	}
+}
+
+func TestControlsDndNoctaliaQuery(t *testing.T) {
+	e := newCtlEnv(t, ctlOpts{})
+	dir := filepath.Dir(e.log)
+	os.WriteFile(filepath.Join(dir, "noctalia"),
+		[]byte("#!/bin/sh\n[ \"$*\" = \"msg notification-dnd-status\" ] && echo on\n"), 0o755)
+	e.ctl.desktop = "niri"
+	for _, c := range e.ctl.List() {
+		if c.ID == "dnd" && !c.On {
+			t.Fatal("noctalia msg notification-dnd-status was not asked")
+		}
+	}
+}
+
+func TestToggleWifiHardwareOff(t *testing.T) {
+	e := newCtlEnv(t, ctlOpts{})
+	e.nm.props[nmName]["WirelessHardwareEnabled"] = dbus.MakeVariant(false)
+	if err := e.ctl.Toggle("wifi"); err == nil || !strings.Contains(err.Error(), "hardware switch") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

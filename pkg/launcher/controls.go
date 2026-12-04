@@ -42,17 +42,17 @@ const dbusTimeout = 2 * time.Second
 
 type controls struct {
 	sys     *dbus.Conn
-	session *dbus.Conn // kept for session-bus backends; none needs it yet
 	r       appearance.Runner
 	desktop string
 	home    string
 	sysRoot string // "/sys", a temp dir in tests
+	getenv  func(string) string
 }
 
 // NewControls reads and drives NetworkManager, BlueZ and logind on sys,
 // wpctl, the notification server's ctl and gsettings through r.
-func NewControls(sys, session *dbus.Conn, r appearance.Runner, desktop string, home string) Controls {
-	return &controls{sys: sys, session: session, r: r, desktop: desktop, home: home, sysRoot: "/sys"}
+func NewControls(sys, _ *dbus.Conn, r appearance.Runner, desktop string, home string) Controls {
+	return &controls{sys: sys, r: r, desktop: desktop, home: home, sysRoot: "/sys", getenv: os.Getenv}
 }
 
 const (
@@ -93,7 +93,12 @@ func (c *controls) Toggle(id string) error {
 	case "wifi":
 		on, _, ok := c.wifi()
 		if !ok {
-			return fmt.Errorf("Wi-Fi is not available")
+			return fmt.Errorf("wi-fi is not available")
+		}
+		if hw, err := c.getProp(nmName, nmPath, nmName, "WirelessHardwareEnabled"); err == nil {
+			if b, _ := hw.Value().(bool); !b {
+				return fmt.Errorf("the wi-fi hardware switch is off")
+			}
 		}
 		return c.setProp(nmName, nmPath, nmName, "WirelessEnabled", !on)
 	case "bluetooth":
@@ -239,7 +244,7 @@ func (c *controls) adapter() (dbus.ObjectPath, error) {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("no Bluetooth adapter")
+	return "", fmt.Errorf("no bluetooth adapter")
 }
 
 func (c *controls) bluetooth() (on bool, detail string, ok bool) {
@@ -279,26 +284,66 @@ func (c *controls) bluetooth() (on bool, detail string, ok bool) {
 
 // --- do not disturb
 
-// dnd reads the state from the variant's notification server. COSMIC has
-// no command interface: the state is unknown and shown as off.
+// dnd reads the state from the notification server that sengu-notify-key
+// toggles for this desktop: mako (sway), dunst (i3), Noctalia (niri), and on
+// COSMIC the cosmic-config file the script writes. With an unknown desktop it
+// uses the first of makoctl, dunstctl and noctalia on PATH.
 func (c *controls) dnd() bool {
-	if c.isCosmic() {
-		return false
+	switch strings.ToLower(c.desktop) {
+	case "cosmic":
+		return c.cosmicDnd()
+	case "sway":
+		return c.makoDnd()
+	case "i3":
+		return c.dunstDnd()
+	case "niri":
+		return c.noctaliaDnd()
 	}
 	has := func(n string) bool { _, err := exec.LookPath(n); return err == nil }
 	switch {
 	case has("makoctl"):
-		out, err := c.run("makoctl", "mode")
-		return err == nil && strings.Contains(string(out), "do-not-disturb")
+		return c.makoDnd()
 	case has("dunstctl"):
-		out, err := c.run("dunstctl", "is-paused")
-		return err == nil && strings.TrimSpace(string(out)) == "true"
+		return c.dunstDnd()
 	case has("noctalia"):
-		out, err := c.run("noctalia", "msg", "dnd-status")
-		s := strings.ToLower(strings.TrimSpace(string(out)))
-		return err == nil && (s == "true" || s == "on" || s == "enabled" || strings.Contains(s, "true"))
+		return c.noctaliaDnd()
 	}
 	return false
+}
+
+func (c *controls) makoDnd() bool {
+	out, err := c.run("makoctl", "mode")
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Fields(string(out)) {
+		if l == "do-not-disturb" {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *controls) dunstDnd() bool {
+	out, err := c.run("dunstctl", "is-paused")
+	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+// noctaliaDnd: `noctalia msg notification-dnd-status` prints "on" or "off"
+// (Noctalia v5.4.1, src/app/application_ipc.cpp).
+func (c *controls) noctaliaDnd() bool {
+	out, err := c.run("noctalia", "msg", "notification-dnd-status")
+	return err == nil && strings.TrimSpace(string(out)) == "on"
+}
+
+// cosmicDnd reads the file sengu-notify-key writes: "true" or "false".
+func (c *controls) cosmicDnd() bool {
+	cfg := c.getenv("XDG_CONFIG_HOME")
+	if cfg == "" {
+		cfg = filepath.Join(c.home, ".config")
+	}
+	b, err := os.ReadFile(filepath.Join(cfg, "cosmic", "com.system76.CosmicNotifications", "v1", "do_not_disturb"))
+	return err == nil && strings.TrimSpace(string(b)) == "true"
 }
 
 // --- volume
@@ -385,7 +430,7 @@ func (c *controls) setBrightness(v float64) error {
 	}
 	// As sengu-media-key: the caller's own session, then "auto", then "self".
 	var ids []string
-	if id := os.Getenv("XDG_SESSION_ID"); id != "" {
+	if id := c.getenv("XDG_SESSION_ID"); id != "" {
 		ids = append(ids, id)
 	}
 	ids = append(ids, "auto", "self")
