@@ -786,3 +786,48 @@ func TestParseArgs(t *testing.T) {
 		}
 	}
 }
+
+// A name with no icon is not looked up again until forgetMisses (the apps
+// changed); then the icon installed since shows.
+func TestIconCacheForgetsMisses(t *testing.T) {
+	var mu sync.Mutex
+	loads, have := 0, false
+	load := func(name string, px int) image.Image {
+		mu.Lock()
+		defer mu.Unlock()
+		loads++
+		if !have {
+			return nil
+		}
+		return image.NewNRGBA(image.Rect(0, 0, px, px))
+	}
+	nloads := func() int { mu.Lock(); defer mu.Unlock(); return loads }
+	c := newIconCache(load, nil)
+	done := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		e := c.m[iconKey{"org.new.App", 32}]
+		return e != nil && e.done
+	}
+	if _, ok := c.get("org.new.App", 32); ok {
+		t.Fatal("icon before load")
+	}
+	waitFor(t, "first load", done)
+	if _, ok := c.get("org.new.App", 32); ok || nloads() != 1 {
+		t.Fatalf("miss: ok %v, loads %d", ok, nloads())
+	}
+	mu.Lock()
+	have = true
+	mu.Unlock()
+	c.forgetMisses()
+	c.get("org.new.App", 32)
+	waitFor(t, "second load", done)
+	if _, ok := c.get("org.new.App", 32); !ok || nloads() != 2 {
+		t.Fatalf("after forgetMisses: ok %v, loads %d", ok, nloads())
+	}
+	// A found icon stays.
+	c.forgetMisses()
+	if _, ok := c.get("org.new.App", 32); !ok || nloads() != 2 {
+		t.Fatalf("hit dropped: ok %v, loads %d", ok, nloads())
+	}
+}

@@ -1044,6 +1044,19 @@ func newIconCache(load func(string, int) image.Image, changed func()) *iconCache
 	return &iconCache{m: map[iconKey]*iconEntry{}, load: load, changed: changed, sem: make(chan struct{}, 2)}
 }
 
+// forgetMisses drops the names that had no icon, so the next get looks
+// for them again (after the apps changed). Found icons and loads in
+// flight stay.
+func (c *iconCache) forgetMisses() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, e := range c.m {
+		if e.done && !e.ok {
+			delete(c.m, k)
+		}
+	}
+}
+
 // get is the icon for name at px pixels, or false while it loads (in the
 // background) or when there is none.
 func (c *iconCache) get(name string, px int) (paint.ImageOp, bool) {

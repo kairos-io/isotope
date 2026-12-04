@@ -162,6 +162,11 @@ func newGioHost(session *dbus.Conn) *gioHost {
 	}()
 	h.upd.refresh(h.postUpdate)
 	go watchApps(dirs, func() {
+		// A new app (a Flatpak installed from the launcher) brings its
+		// icon: list the icon themes again and retry the misses before the
+		// new entries are drawn.
+		icons.Reset()
+		h.hooks.Icons.forgetMisses()
 		apps, _ := launcher.LoadApps(dirs, os.Getenv("XDG_CURRENT_DESKTOP"))
 		h.idx.Update(func(d *Data) { d.Apps = apps })
 	})

@@ -179,6 +179,15 @@ func (i *Icons) Load(name string, px int) image.Image {
 	return nil
 }
 
+// Reset forgets the theme indexes, so the next Load lists the icon
+// directories again: an app installed since (a Flatpak export) then finds
+// its icon. Call it when the apps change; it does no I/O itself.
+func (i *Icons) Reset() {
+	i.mu.Lock()
+	i.loaded = map[string]*iconTheme{}
+	i.mu.Unlock()
+}
+
 func (i *Icons) find(name string, px int) (string, bool) {
 	i.mu.Lock()
 	defer i.mu.Unlock()

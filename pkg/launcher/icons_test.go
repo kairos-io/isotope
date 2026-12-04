@@ -243,3 +243,22 @@ func TestIconsThemeDirWithoutIndexTheme(t *testing.T) {
 		t.Fatalf("SVG from an index.theme-less hicolor not found: %v", img)
 	}
 }
+
+// An icon installed after the first lookup (an app installed from the
+// launcher's own Flathub result) is found once Reset drops the indexes.
+func TestIconsResetFindsNewIcon(t *testing.T) {
+	i, root := iconEnv(t)
+	if i.Load("org.new.App", 48) != nil {
+		t.Fatal("icon found before it exists")
+	}
+	green := color.NRGBA{0, 255, 0, 255}
+	iconPNG(t, filepath.Join(root, "data", "icons", "hicolor", "48x48", "apps", "org.new.App.png"), green, 48)
+	if i.Load("org.new.App", 48) != nil {
+		t.Fatal("the theme index was listed again without Reset")
+	}
+	i.Reset()
+	img := i.Load("org.new.App", 48)
+	if img == nil || centre(img) != green {
+		t.Fatalf("new icon not found after Reset: %v", img)
+	}
+}
