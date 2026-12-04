@@ -69,6 +69,16 @@ One Go module at the root (`github.com/kairos-io/sengu`).
   does). The download buttons come from the latest release's build manifests;
   keep the page's claims to what this file says ships. The user guide is
   `site/guide/*.md` (see "User guide" in the table below).
+  `site/base.css` is the frame of every page (home, `page.html`, `guide.html`);
+  `site/home.css` and `site/app.js` are the home page's only. Video slots are
+  the `CLIPS` list in `build.py`: a slot plays `site/clips/NAME.webm` and
+  `.mp4` when they exist (wired as `data-src-*` on `data-clip`), and shows its
+  CSS scene with a screenshot golden when they do not. Budgets: hero 3 MiB,
+  other loops 1.5 MiB, the click-only `tour` 12 MiB, all clips 25 MiB;
+  `clip_budget_problems` fails the build on a breach. The first load stays
+  under 400 KB without fonts (`site/test_site.py` checks it). `app.js` plays
+  clips in view, never with reduced motion or Save-Data, and opens the tour in
+  a `<dialog>` only when `site/clips/tour.webm` exists.
 
 ## Every desktop variant has the same feature set
 
