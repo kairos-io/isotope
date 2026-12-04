@@ -77,6 +77,11 @@ kbd {
 }
 .nav .nav-cta:hover { border-color: var(--brand); color: var(--text); }
 @media (max-width: 720px) { .nav-wide { display: none; } }
+/* A phone: the logo, the guide and Download fit on one line. */
+@media (max-width: 440px) {
+  .nav li:nth-child(2) { display: none; }
+  .nav a { white-space: nowrap; }
+}
 
 /* --- buttons --------------------------------------------------------- */
 

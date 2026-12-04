@@ -15,8 +15,9 @@ What it does:
 - Renders the user guide, site/guide/*.md, into guide/ (site/guide.py), and
   site/under-the-hood.md into under-the-hood.html with the same renderer.
 - Copies the home page's script and styles (app.js, home.css) and its video
-  clips (site/clips/*, checked against the byte limits in CLIPS), and wires
-  each data-clip="NAME" element to the files that exist (render_clips).
+  clips (site/clips/*.webm and *.mp4, checked against the byte limits in
+  CLIPS), and wires each data-clip="NAME" element to the files that exist
+  (render_clips).
 - Reads the latest GitHub release and its build manifests
   (scripts/release-manifest.sh) and renders one download button per ISO.
   The first one, Sengu Desktop (the COSMIC image) for PCs and laptops, is the
@@ -68,9 +69,10 @@ TRUSTED = DESKTOPS + [("server", "Server")]
 
 # Screenshots the page shows: (source in the tree, published name).
 SCREENSHOTS = [
-    ("cmd/sengu-welcome/testdata/live-sway-1440x900.png", "img/live-welcome.png"),
-    ("cmd/sengu-install-gui/testdata/5-encryption-1440x900.png", "img/installer-encryption.png"),
-    ("cmd/sengu-welcome/testdata/apps-default-1440x900.png", "img/welcome-apps.png"),
+    ("cmd/sengu-system/testdata/look-effects.png", "img/look-effects.png"),
+    ("cmd/sengu-system/testdata/apps-browse.png", "img/apps-browse.png"),
+    ("cmd/sengu-welcome/testdata/live-cosmic-1440x900.png", "img/live-desktop.png"),
+    ("cmd/sengu-system/testdata/native-network-dark.png", "img/system-network.png"),
 ]
 
 # The home page's video slots: name to the byte limit of each file (WebM or
@@ -292,10 +294,16 @@ def release_date(release):
 e = html.escape
 
 
+def slug(flavor):
+    """The name a flavor has in the page's ids. Sengu Desktop is "desktop":
+    the page does not name what it is built on above the credits."""
+    return "desktop" if flavor == "cosmic" else flavor
+
+
 def download_item(flavor, line, label, iso):
     """One download: a button, and beside it the checksum."""
     if not iso:
-        return (f'<div class="dl" data-flavor="{flavor}" data-line="{line}">'
+        return (f'<div class="dl" data-flavor="{slug(flavor)}" data-line="{line}">'
                 f'<a class="dl-button dl-button--fallback" href="{LATEST_URL}">'
                 f'<span class="dl-what">{e(label)}</span>'
                 f'<span class="dl-file">Get it from the release page</span></a></div>')
@@ -305,7 +313,7 @@ def download_item(flavor, line, label, iso):
         short = f' <code class="dl-hash" title="{e(sha)}">{e(sha[:12])}…</code>' if sha else ""
         sum_html = (f'<p class="dl-sum"><a href="{e(iso["sha256_url"])}">SHA-256 checksum</a>'
                     f'{short}</p>')
-    return (f'<div class="dl" data-flavor="{flavor}" data-line="{line}">'
+    return (f'<div class="dl" data-flavor="{slug(flavor)}" data-line="{line}">'
             f'<a class="dl-button" href="{e(iso["url"])}" data-size="{e(human_size(iso["size"]))}">'
             f'<span class="dl-what">{e(label)}</span>'
             f'<span class="dl-file">{e(iso["name"])}</span>'
@@ -320,7 +328,7 @@ def render_downloads(isos):
         # are not offered.
         head = "Sengu Desktop" if flavor == "cosmic" else title
         cell = download_item(flavor, "full", f"Sengu {head}", isos.get((flavor, "full")))
-        rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{flavor}">{e(head)}</h3>'
+        rows.append(f'<div class="dl-row"><h3 class="dl-row-title" id="dl-{slug(flavor)}">{e(head)}</h3>'
                     f'<div class="dl-cells">{cell}'
                     '<p class="dl-note">For PCs, laptops and virtual machines.</p></div></div>')
     server = download_item("server", "full", "Sengu Server", isos.get(("server", "full")))
@@ -344,7 +352,8 @@ def render_recommended(isos):
     else:
         button = (f'<a class="button button--primary pick-button" href="{LATEST_URL}">'
                   'Open the release page</a>')
-        note = '<p class="rec-file">Choose the file whose name starts with sengu-cosmic and has no -vm or -uki in it.</p>'
+        note = ('<p class="rec-file">The <a href="guide/install.html#download-the-iso">user guide</a> '
+                'says which file to take.</p>')
     return ('    <div class="rec">\n'
             '      <div class="rec-text">\n'
             '        <p class="rec-kicker">Not sure? Take this one.</p>\n'
@@ -402,13 +411,21 @@ def render_clips(page, clips_dir):
     return re.sub(r'data-clip="([a-z-]+)"', wire, page)
 
 
+def clip_files(clips_dir):
+    """The video files in clips_dir (.webm and .mp4), sorted. Dotfiles,
+    folders and other files are not clips and are not published."""
+    if not os.path.isdir(clips_dir):
+        return []
+    return sorted(n for n in os.listdir(clips_dir)
+                  if not n.startswith(".") and n.endswith((".webm", ".mp4"))
+                  and os.path.isfile(os.path.join(clips_dir, n)))
+
+
 def clip_budget_problems(clips_dir):
     """One sentence per clip over its slot's limit, per file that is no slot,
     and one when the total is over CLIPS_TOTAL."""
-    if not os.path.isdir(clips_dir):
-        return []
     problems, total = [], 0
-    for name in sorted(os.listdir(clips_dir)):
+    for name in clip_files(clips_dir):
         size = os.path.getsize(os.path.join(clips_dir, name))
         total += size
         stem = os.path.splitext(name)[0]
@@ -537,8 +554,11 @@ def main():
     problems = clip_budget_problems(clips_dir)
     if problems:
         raise SystemExit("build-site: clips:\n  " + "\n  ".join(problems))
-    if os.path.isdir(clips_dir):
-        shutil.copytree(clips_dir, os.path.join(out, "clips"))
+    names = clip_files(clips_dir)
+    if names:
+        os.makedirs(os.path.join(out, "clips"))
+        for name in names:
+            shutil.copy(os.path.join(clips_dir, name), os.path.join(out, "clips"))
 
     fonts_css, preload = build_fonts(out, args.offline)
     with open(os.path.join(SITE, "base.css")) as f:

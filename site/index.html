@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sengu: Linux for people who have other hobbies</title>
-<meta name="description" content="Sengu is Linux for people who have other hobbies. Install it once. Each update arrives in one piece, and Sengu keeps the system you had before it.">
+<meta name="description" content="Sengu is Linux for people who have other hobbies. A calm, beautiful operating system. It updates in one piece, and it can always go back.">
 <meta name="theme-color" content="#14120f">
 <meta property="og:title" content="Sengu: Linux for people who have other hobbies">
-<meta property="og:description" content="Install it once. Each update arrives in one piece, and Sengu keeps the system you had before it.">
+<meta property="og:description" content="A calm, beautiful operating system. It updates in one piece, and it can always go back.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {{font_preload}}
@@ -46,216 +46,246 @@
 <main id="main">
 
 <section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="hero-inner">
-    <div class="hero-text">
-      <h1 id="hero-title">Linux for people who have other hobbies.</h1>
-      <p class="lede">Install it once. Each update arrives in one piece, and Sengu keeps the system you had before it.</p>
-      <div class="actions">
-        <a class="button button--primary" href="#download">Download Sengu</a>
-        <a class="button" href="#updates">See how updates work</a>
-      </div>
-      <p class="version">{{version_line}}</p>
+  <div class="hero-text">
+    <p class="eyebrow">{{eyebrow}}</p>
+    <h1 id="hero-title">Linux for people who have other hobbies.</h1>
+    <p class="lede">A calm, beautiful operating system. It updates in one piece, and it can always go back.</p>
+    <div class="actions">
+      <a class="button button--primary" href="#download">Download Sengu</a>
+      <a class="button button--ghost" href="#make-it-yours" data-tour>Watch the tour</a>
     </div>
-    <svg class="hero-mark" viewBox="4 12 94 62" role="img" aria-label="The Sengu mark: two slots under a line, one of them filled">
-      <path class="m-line" d="M8 20H92" pathLength="1"/>
-      <rect class="m-body" x="8" y="30" width="38" height="38"/>
-      <rect class="m-fill" x="8" y="30" width="38" height="38"/>
-      <rect class="m-open" x="54" y="30" width="38" height="38"/>
-    </svg>
+    <p class="hero-meta">{{hero_meta}}</p>
+  </div>
+  <div class="hero-stage">
+    <figure class="clip clip--16x10 clip--hero" data-slot="hero">
+      <div class="scene" data-scene="desk" aria-hidden="true">
+        <div class="sc-bar"><svg class="sc-mark" viewBox="0 0 100 100"><use href="#mark"/></svg><b>Sengu System</b><span class="sc-clock">Thu 4 Dec&ensp;14:32</span><span class="sc-tray"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.3"/></svg><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7"/></svg><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21.5 10.5v3"/></svg></span></div>
+        <div class="sc-win" style="--x:6%;--y:11%;--w:50%"><img src="img/look-effects.png" width="960" height="680" alt=""></div>
+        <div class="sc-win sc-win--front" style="--x:41%;--y:21%;--w:53%"><img src="img/apps-browse.png" width="1100" height="720" alt=""></div>
+        <div class="sc-dock"><i class="a"></i><i></i><i class="hop"></i><i></i><i></i><i></i></div>
+      </div>
+      <video class="clip-video" data-clip="hero" muted loop playsinline preload="none" tabindex="-1"></video>
+      <figcaption class="visually-hidden">Sengu Desktop: windows spring open, an app bounces in the dock while it starts, and a window folds into the dock like a genie.</figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="band less" aria-labelledby="less-title">
-  <div class="wrap">
-    <h2 id="less-title">Less to look after</h2>
-    <ul class="facts">
-      <li>
-        <h3>The system is one piece</h3>
-        <p>You do not install parts into it, and you cannot change it by accident. There is no list of packages to repair or to keep in step.</p>
+<section class="chapter" id="make-it-yours" aria-labelledby="mine-title">
+  <div class="chapter-row">
+    <div class="chapter-text">
+      <p class="num">01 · Make it yours</p>
+      <h2 id="mine-title">Make it yours.</h2>
+      <p>On Sengu Desktop, pick light or dark, a dock or a panel, and windows that spring, fade or fold away like a genie. Change any of it, live, with no logout.</p>
+      <p class="more"><a href="guide/look-and-feel.html">Look &amp; feel in the user guide</a></p>
+    </div>
+    <figure class="clip clip--16x10" data-slot="make-it-yours">
+      <div class="scene" data-scene="warm" aria-hidden="true">
+        <div class="sc-bar"><svg class="sc-mark" viewBox="0 0 100 100"><use href="#mark"/></svg><b>Look &amp; feel</b><span class="sc-clock">14:32</span></div>
+        <div class="sc-win sc-win--front" style="--x:19%;--y:10%;--w:62%"><img src="img/look-effects.png" width="960" height="680" loading="lazy" alt=""></div>
+        <div class="sc-dock"><i class="a"></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <video class="clip-video" data-clip="make-it-yours" muted loop playsinline preload="none" tabindex="-1"></video>
+      <figcaption class="visually-hidden">The Look &amp; feel page of Sengu System: the desktop goes from dark to light, the dock becomes a panel, and the window effects change while the apps stay open.</figcaption>
+    </figure>
+  </div>
+
+  <div class="styles">
+    <h3>Even the way windows work</h3>
+    <p class="styles-lede">Prefer tiling or scrolling? Switch styles any time; your files and apps stay.</p>
+    <ul class="style-list">
+      <li class="style-card">
+        <figure class="clip clip--4x3" data-slot="styles-tiling">
+          <div class="scene" data-scene="fig" aria-hidden="true">
+            <svg class="desk-fig" viewBox="0 0 280 175">
+              <rect class="scr" width="280" height="175" rx="6"/>
+              <rect class="bar" width="280" height="14"/>
+              <rect class="win-focus" x="6" y="20" width="132" height="149" rx="3"/>
+              <rect class="win" x="144" y="20" width="130" height="72" rx="3"/>
+              <rect class="win" x="144" y="97" width="130" height="72" rx="3"/>
+            </svg>
+          </div>
+          <video class="clip-video" data-clip="styles-tiling" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">Tiling: windows share the screen side by side under a top bar.</figcaption>
+        </figure>
+        <h4>Tiling</h4>
+        <p>Windows side by side, driven from the keyboard.</p>
+        <p class="engine">Sway</p>
       </li>
-      <li>
-        <h3>Your things are kept apart</h3>
-        <p>Your files, your apps and your settings are not in the system. An update replaces the system and leaves them as they are.</p>
+      <li class="style-card">
+        <figure class="clip clip--4x3" data-slot="styles-scrolling">
+          <div class="scene" data-scene="fig" aria-hidden="true">
+            <svg class="desk-fig" viewBox="0 0 280 175">
+              <rect class="scr" width="280" height="175" rx="6"/>
+              <rect class="bar" width="280" height="12"/>
+              <rect class="win" x="-60" y="22" width="90" height="144" rx="8"/>
+              <rect class="win-focus" x="40" y="22" width="124" height="144" rx="8"/>
+              <rect class="win" x="174" y="22" width="80" height="68" rx="8"/>
+              <rect class="win" x="174" y="98" width="80" height="68" rx="8"/>
+              <rect class="win" x="264" y="22" width="100" height="144" rx="8"/>
+            </svg>
+          </div>
+          <video class="clip-video" data-clip="styles-scrolling" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">Scrolling: a row of window columns that runs off both sides of the screen and scrolls.</figcaption>
+        </figure>
+        <h4>Scrolling</h4>
+        <p>A row of windows that you scroll through.</p>
+        <p class="engine">niri</p>
       </li>
-      <li>
-        <h3>Apps from one place</h3>
-        <p>You find and install apps in Sengu System. They come from Flathub: browsers, office, music, games and more.</p>
+      <li class="style-card">
+        <figure class="clip clip--4x3" data-slot="styles-classic">
+          <div class="scene" data-scene="fig" aria-hidden="true">
+            <svg class="desk-fig" viewBox="0 0 280 175">
+              <rect class="scr" width="280" height="175" rx="6"/>
+              <rect class="win" x="6" y="6" width="86" height="149" rx="3"/>
+              <rect class="win-focus" x="97" y="6" width="86" height="149" rx="3"/>
+              <rect class="win" x="188" y="6" width="86" height="149" rx="3"/>
+              <rect class="bar" y="161" width="280" height="14"/>
+            </svg>
+          </div>
+          <video class="clip-video" data-clip="styles-classic" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">Classic tiling: three tiled columns over a bottom bar.</figcaption>
+        </figure>
+        <h4>Classic tiling</h4>
+        <p>The same idea, on the older X display system.</p>
+        <p class="engine">i3, on X11</p>
       </li>
     </ul>
+    <p class="more"><a href="guide/desktops.html">The styles and their keys in the user guide</a></p>
   </div>
 </section>
 
-<section class="band updates" id="updates" aria-labelledby="updates-title">
-  <div class="wrap">
-    <h2 id="updates-title">A working system, always kept</h2>
-    <p class="section-lede">Your computer keeps three systems: the system you use, the previous system, and the recovery system. An update replaces only one of them.</p>
+<section class="chapter chapter--flip" id="updates" aria-labelledby="updates-title">
+  <div class="chapter-row">
+    <div class="chapter-text">
+      <p class="num">02 · It can&rsquo;t break</p>
+      <h2 id="updates-title">Updates that can&rsquo;t ruin your day.</h2>
+      <p>Every update is one signed image. The system you had before is always one restart away, and a recovery system stays from the day you installed.</p>
+      <p class="more"><a href="guide/rollback.html">How going back works</a></p>
+    </div>
 
     <div class="upd">
       <input class="upd-pause" id="upd-pause" type="checkbox" aria-label="Pause the animation">
-      <div class="upd-stage" aria-hidden="true">
-        <svg viewBox="-44 12 194 86">
-          <path class="u-line" d="M8 20H92"/>
-          <rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text>
-          <g class="u-prev"><rect class="u-open" x="56" y="32" width="34" height="34"/><text class="u-prev-lab" x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></g>
-          <g class="u-next"><rect class="u-open" x="56" y="32" width="34" height="34"/><text class="u-next-lab" x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></g>
-          <g class="u-run"><rect class="u-amber" x="8" y="30" width="38" height="38"/><text class="u-run-lab" x="27" y="80"><tspan x="27">the system</tspan><tspan x="27" dy="8.6">you use</tspan></text></g>
-          <g class="u-new">
-            <rect class="u-open u-new-edge" x="-36" y="32" width="34" height="34"/>
-            <rect class="u-amber u-new-lit" x="-38" y="30" width="38" height="38"/>
-            <text class="u-new-lab" x="-19" y="80"><tspan x="-19">the</tspan><tspan x="-19" dy="8.6">update</tspan></text>
-            <text class="u-new-lab2" x="-19" y="80"><tspan x="-19">the system</tspan><tspan x="-19" dy="8.6">you use</tspan></text>
-          </g>
-        </svg>
-      </div>
+      <figure class="clip clip--16x10" data-slot="cant-break">
+        <div class="scene" data-scene="upd" aria-hidden="true">
+          <div class="upd-stage">
+            <svg viewBox="-44 12 194 86">
+              <path class="u-line" d="M8 20H92"/>
+              <rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text>
+              <g class="u-prev"><rect class="u-open" x="56" y="32" width="34" height="34"/><text class="u-prev-lab" x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></g>
+              <g class="u-next"><rect class="u-open" x="56" y="32" width="34" height="34"/><text class="u-next-lab" x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></g>
+              <g class="u-run"><rect class="u-amber" x="8" y="30" width="38" height="38"/><text class="u-run-lab" x="27" y="80"><tspan x="27">the system</tspan><tspan x="27" dy="8.6">you use</tspan></text></g>
+              <g class="u-new">
+                <rect class="u-open u-new-edge" x="-36" y="32" width="34" height="34"/>
+                <rect class="u-amber u-new-lit" x="-38" y="30" width="38" height="38"/>
+                <text class="u-new-lab" x="-19" y="80"><tspan x="-19">the</tspan><tspan x="-19" dy="8.6">update</tspan></text>
+                <text class="u-new-lab2" x="-19" y="80"><tspan x="-19">the system</tspan><tspan x="-19" dy="8.6">you use</tspan></text>
+              </g>
+            </svg>
+          </div>
+          <svg class="upd-still" viewBox="-44 12 194 86"><path class="u-line" d="M8 20H92"/><rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text><rect class="u-amber" x="8" y="30" width="38" height="38"/><rect class="u-open" x="56" y="32" width="34" height="34"/><text x="27" y="80"><tspan x="27">the system</tspan><tspan x="27" dy="8.6">you use</tspan></text><text x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></svg>
+        </div>
+        <video class="clip-video" data-clip="cant-break" muted loop playsinline preload="none" tabindex="-1"></video>
+        <figcaption class="visually-hidden">An update arrives beside the system you use, the oldest copy is dropped, and after a restart the new system runs while the one before it is kept, next to the recovery system.</figcaption>
+      </figure>
       <label class="upd-toggle" for="upd-pause"><span class="when-playing">Pause</span><span class="when-paused">Play</span></label>
       <ol class="upd-steps">
         <li>
           <svg class="upd-fig" viewBox="-44 12 194 86" aria-hidden="true"><path class="u-line" d="M8 20H92"/><rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text><rect class="u-amber" x="8" y="30" width="38" height="38"/><rect class="u-open" x="56" y="32" width="34" height="34"/><text x="27" y="80"><tspan x="27">the system</tspan><tspan x="27" dy="8.6">you use</tspan></text><text x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></svg>
           <div>
             <h3>Today</h3>
-            <p>The computer runs the system you use. Beside it are the system you had before, and a recovery system from the day you installed Sengu.</p>
+            <p>You use one system. The one you had before is kept beside it.</p>
           </div>
         </li>
         <li>
           <svg class="upd-fig" viewBox="-44 12 194 86" aria-hidden="true"><path class="u-line" d="M8 20H92"/><rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text><rect class="u-open" x="10" y="32" width="34" height="34"/><rect class="u-amber" x="54" y="30" width="38" height="38"/><path class="u-chev" d="M-2 45l4 4-4 4M48 45l4 4-4 4"/><text x="27" y="80"><tspan x="27">the</tspan><tspan x="27" dy="8.6">update</tspan></text><text x="73" y="80"><tspan x="73">the system</tspan><tspan x="73" dy="8.6">you use</tspan></text></svg>
           <div>
-            <h3>You install an update</h3>
-            <p>The new system takes the first place. The system you use moves over and is kept, and the older one is replaced. You keep working: nothing you are using changes.</p>
+            <h3>An update arrives</h3>
+            <p>It goes in whole, in place of the oldest copy. You keep working.</p>
           </div>
         </li>
         <li>
           <svg class="upd-fig" viewBox="-44 12 194 86" aria-hidden="true"><path class="u-line" d="M8 20H92"/><rect class="u-rec" x="110" y="32" width="34" height="34"/><text x="127" y="80"><tspan x="127">the recovery</tspan><tspan x="127" dy="8.6">system</tspan></text><rect class="u-amber" x="8" y="30" width="38" height="38"/><rect class="u-open" x="56" y="32" width="34" height="34"/><text x="27" y="80"><tspan x="27">the new</tspan><tspan x="27" dy="8.6">system</tspan></text><text x="73" y="80"><tspan x="73">the previous</tspan><tspan x="73" dy="8.6">system</tspan></text></svg>
           <div>
             <h3>You restart, when it suits you</h3>
-            <p>The computer starts the new system. The one you used until now is the previous system.</p>
+            <p>The new system starts. The one before it is one restart away.</p>
           </div>
         </li>
       </ol>
     </div>
-
-    <div class="keep">
-      <h3>Don&rsquo;t let an update ruin your day</h3>
-      <p>An update changes only the system. Your files, your apps and your settings stay where they are, and they stay when the computer goes back to the previous system.</p>
-    </div>
-
-    <ul class="facts facts--ifs">
-      <li>
-        <h3>If the new system does not start</h3>
-        <p>The computer tries it again, then starts the previous system. If the screen stays frozen, turn the computer off and on.</p>
-      </li>
-      <li>
-        <h3>If both systems fail</h3>
-        <p>Sengu keeps a third system, the recovery system, from the day you installed it. It is in the boot menu, to repair the computer. Starting it changes nothing. Your files are kept unless you choose to reset the computer.</p>
-      </li>
-    </ul>
-    <p class="fine">Did something stop working after an update? The Updates page can <a href="guide/rollback.html">restart into the previous system</a>. You choose when to restart. The <a href="guide/updates.html">user guide</a> has the details.</p>
   </div>
 </section>
 
-<section class="band desktops" id="make-it-yours" aria-labelledby="desktop-title">
-  <div class="wrap">
-    <h2 id="desktop-title">Sengu Desktop</h2>
-    <div class="desk-main">
-      <svg class="desk-fig" viewBox="0 0 280 175" role="img" aria-label="Sengu Desktop: windows placed freely, a top panel and a dock">
-          <rect class="scr" width="280" height="175" rx="6"/>
-          <rect class="bar" width="280" height="12"/>
-          <rect class="win-focus" x="22" y="30" width="150" height="96" rx="6"/>
-          <rect class="win-title" x="22" y="30" width="150" height="14" rx="6"/>
-          <rect class="win" x="112" y="58" width="146" height="88" rx="6"/>
-          <rect class="dock" x="88" y="154" width="104" height="16" rx="8"/>
-          <circle class="dot" cx="104" cy="162" r="4"/><circle class="dot" cx="122" cy="162" r="4"/><circle class="dot" cx="140" cy="162" r="4"/><circle class="dot" cx="158" cy="162" r="4"/><circle class="dot" cx="176" cy="162" r="4"/>
-        </svg>
-      <div>
-        <p class="section-lede">It works the way you expect a computer to work. Windows go where you put them. There is a bar at the top and a dock at the bottom. Wi-Fi, sound, printers and the look are all in settings.</p>
-        <p>It comes with apps for your files, for notes and for settings, and with an app store. At your first login, you pick a web browser, a PDF viewer, a photo viewer and a media player, and Sengu installs them.</p>
+<section class="chapter" id="one-menu" aria-labelledby="menu-title">
+  <div class="chapter-row">
+    <div class="chapter-text">
+      <p class="num">03 · It stays out of your way</p>
+      <h2 id="menu-title">One menu. Everything.</h2>
+      <p>Press <kbd>Super</kbd>+<kbd>Esc</kbd>: apps, Wi-Fi, Bluetooth, screenshots, emoji, clipboard history, updates and power. Apps come from Flathub and update themselves.</p>
+      <p class="more"><a href="guide/desktops.html#the-sengu-menu">The Sengu menu in the user guide</a></p>
+    </div>
+    <figure class="clip clip--16x10" data-slot="one-menu">
+      <div class="scene" data-scene="desk" aria-hidden="true">
+        <div class="sc-bar"><svg class="sc-mark" viewBox="0 0 100 100"><use href="#mark"/></svg><span class="sc-clock">14:32</span></div>
+        <div class="sc-win sc-win--dim" style="--x:7%;--y:12%;--w:62%"><img src="img/apps-browse.png" width="1100" height="720" loading="lazy" alt=""></div>
+        <div class="sc-menu">
+          <p class="sc-menu-head">Sengu</p>
+          <ul>
+            <li class="on">Apps</li><li>Install apps</li><li>Wi-Fi</li><li>Bluetooth</li><li>Audio</li><li>Capture</li><li>Emoji</li><li>Clipboard</li><li>System</li><li>Update</li><li>Help</li><li>Power</li>
+          </ul>
+        </div>
+        <div class="sc-dock"><i class="a"></i><i></i><i></i><i></i></div>
       </div>
-    </div>
-
-    <div class="alt">
-      <h3>Want a different feel?</h3>
-      <p>For people who like to set up their own way of working, Sengu comes in three more styles. In Sway and i3, the windows share the screen and you drive them from the keyboard. In niri, the windows sit in a row that you scroll. Each one has the same Sengu underneath: the same updates, the same apps and the same Sengu menu. Each is a smaller download to install.</p>
-      <ul class="desk-list">
-        <li class="desk">
-          <svg class="desk-fig" viewBox="0 0 280 175" role="img" aria-label="niri: a strip of window columns that runs off both sides of the screen">
-          <rect class="scr" width="280" height="175" rx="6"/>
-          <rect class="bar" width="280" height="12"/>
-          <rect class="win" x="-60" y="22" width="90" height="144" rx="8"/>
-          <rect class="win-focus" x="40" y="22" width="124" height="144" rx="8"/>
-          <rect class="win" x="174" y="22" width="80" height="68" rx="8"/>
-          <rect class="win" x="174" y="98" width="80" height="68" rx="8"/>
-          <rect class="win" x="264" y="22" width="100" height="144" rx="8"/>
-        </svg>
-          <h4>niri</h4>
-          <p>A row of windows that you scroll, with a bar, a dock and a launcher.</p>
-        </li>
-        <li class="desk">
-          <svg class="desk-fig" viewBox="0 0 280 175" role="img" aria-label="Sway: tiled windows under a top bar">
-          <rect class="scr" width="280" height="175" rx="6"/>
-          <rect class="bar" width="280" height="14"/>
-          <rect class="win-focus" x="6" y="20" width="132" height="149" rx="3"/>
-          <rect class="win" x="144" y="20" width="130" height="72" rx="3"/>
-          <rect class="win" x="144" y="97" width="130" height="72" rx="3"/>
-        </svg>
-          <h4>Sway</h4>
-          <p>Windows side by side, from the keyboard.</p>
-        </li>
-        <li class="desk">
-          <svg class="desk-fig" viewBox="0 0 280 175" role="img" aria-label="i3: three tiled columns over a bottom bar">
-          <rect class="scr" width="280" height="175" rx="6"/>
-          <rect class="win" x="6" y="6" width="86" height="149" rx="3"/>
-          <rect class="win-focus" x="97" y="6" width="86" height="149" rx="3"/>
-          <rect class="win" x="188" y="6" width="86" height="149" rx="3"/>
-          <rect class="bar" y="161" width="280" height="14"/>
-        </svg>
-          <h4>i3</h4>
-          <p>The same idea, on the older X display system.</p>
-        </li>
-      </ul>
-      <p class="switch">You do not have to decide for good. Sengu System moves an installed computer to another desktop and keeps your files.</p>
-    </div>
+      <video class="clip-video" data-clip="one-menu" muted loop playsinline preload="none" tabindex="-1"></video>
+      <figcaption class="visually-hidden">The Sengu menu, opened with Super+Esc: Apps, Install apps, Wi-Fi, Bluetooth, Audio, Capture, Emoji, Clipboard, System, Update, Help and Power.</figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="band features" id="features" aria-labelledby="features-title">
+<section class="built" id="built-in" aria-labelledby="built-title">
   <div class="wrap">
-    <h2 id="features-title">What comes with it</h2>
-
-    <div class="show">
-      <div class="show-text">
-        <h3>Try it before you install</h3>
-        <p>Start the computer from the USB stick, and you get a working desktop. Check that the Wi-Fi, the screen and the sound work. Nothing is written to your disk until you choose &ldquo;Install Sengu&rdquo;.</p>
-      </div>
-      <img class="shot" src="img/live-welcome.png" width="1440" height="900" loading="lazy" alt="The live desktop's welcome window: Install Sengu or Try it out, with the language and keyboard at the bottom.">
-    </div>
-
-    <div class="show show--flip">
-      <div class="show-text">
-        <h3>Encrypt your files</h3>
-        <p>The installer can encrypt the disk, so nobody can read your files from a lost or stolen computer. You type a passphrase at every start. You can add a recovery key, which opens the disk if you forget the passphrase. Encryption is off unless you choose it.</p>
-      </div>
-      <img class="shot" src="img/installer-encryption.png" width="1440" height="900" loading="lazy" alt="The graphical installer's encryption step: Don't encrypt or Encrypt my files, a passphrase typed twice, and a recovery key option.">
-    </div>
-
-    <div class="show">
-      <div class="show-text">
-        <h3>Apps on the first login</h3>
-        <p>A short checklist installs a browser and the everyday apps: an image viewer, a media player, a PDF viewer.</p>
-      </div>
-      <img class="shot" src="img/welcome-apps.png" width="1440" height="900" loading="lazy" alt="Sengu Welcome's Install apps page: pick a browser, and essentials such as an image viewer, a media player and a PDF viewer.">
-    </div>
-
-    <ul class="facts facts--more">
-      <li>
-        <h3>Backups</h3>
-        <p>Back up the whole computer, encrypted, to a USB disk or to a server: files, users, settings and the list of your apps. After the first backup only the changes are copied. It can run every day or every week.</p>
+    <p class="num">And everything else</p>
+    <h2 id="built-title">Built in, already working.</h2>
+    <p class="built-lede">The everyday things, in the box from the first start.</p>
+    <ul class="bento">
+      <li class="cell s4 r2">
+        <div class="cell-text"><h3><a href="guide/apps.html">Apps from Flathub</a></h3><p>Find an app, see what it can reach, and install it. No password, no terminal.</p></div>
+        <figure class="clip clip--16x10" data-slot="bento-apps">
+          <div class="scene" data-scene="cell" aria-hidden="true"><div class="sc-win" style="--x:6%;--y:9%;--w:100%"><img src="img/apps-browse.png" width="1100" height="720" loading="lazy" alt=""></div></div>
+          <video class="clip-video" data-clip="bento-apps" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">The Apps page of Sengu System: categories, picks and a search over Flathub.</figcaption>
+        </figure>
       </li>
-      <li>
-        <h3>A firewall, on from the start</h3>
-        <p>New connections from outside are blocked, except remote login (SSH) and what a network needs to work. You allow more in Sengu System.</p>
+      <li class="cell s2">
+        <div class="cell-text"><h3><a href="guide/bluetooth.html">Headphones that sound right</a></h3><p>AAC, aptX, LDAC and LC3 for your Bluetooth headphones.</p></div>
+        <p class="caps" aria-hidden="true"><kbd>AAC</kbd><kbd>aptX</kbd><kbd>LDAC</kbd><kbd>LC3</kbd></p>
       </li>
-      <li>
-        <h3>Extras when you need them</h3>
-        <p>Fingerprint sign-in, typing in Chinese, Japanese and Korean, mobile broadband, smart cards and security keys. You add and remove them in Sengu System.</p>
+      <li class="cell s2">
+        <div class="cell-text"><h3><a href="guide/security.html">Encrypted if you want, with a recovery key</a></h3><p>One step in the installer. Off unless you choose it.</p></div>
+        <svg class="cell-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="21" width="28" height="20" rx="4"/><path d="M16 21v-6a8 8 0 0 1 16 0v6"/><circle cx="24" cy="31" r="2.5" class="fill"/></svg>
+      </li>
+      <li class="cell s3 small">
+        <div class="cell-text"><h3><a href="guide/printers.html">Printers without drivers</a></h3><p>Driverless network and USB printers work as they are. Add one in Sengu System.</p></div>
+        <svg class="cell-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 18V7h20v11"/><rect x="6" y="18" width="36" height="16" rx="4"/><rect x="14" y="28" width="20" height="13" rx="1"/><circle cx="35" cy="24" r="1.6" class="fill"/></svg>
+      </li>
+      <li class="cell s3 small">
+        <div class="cell-text"><h3><a href="guide/backup.html">Backups to a USB disk or a server, daily or weekly</a></h3><p>Encrypted. After the first one, only the changes are copied.</p></div>
+        <svg class="cell-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M39 24a15 15 0 1 1-4.4-10.6"/><path d="M36 6v8h-8"/><path d="M24 16v9l6 4"/></svg>
+      </li>
+      <li class="cell s3">
+        <div class="cell-text"><h3><a href="guide/install.html">Try it before you install</a></h3><p>Start from the USB stick and check the <span class="nb">Wi-Fi</span>, the screen and the sound first.</p></div>
+        <figure class="clip clip--16x10" data-slot="bento-live">
+          <div class="scene" data-scene="cell" aria-hidden="true"><div class="sc-win" style="--x:6%;--y:9%;--w:100%"><img src="img/live-desktop.png" width="1440" height="900" loading="lazy" alt=""></div></div>
+          <video class="clip-video" data-clip="bento-live" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">The live desktop's welcome, from the USB stick: Install Sengu or Try it out.</figcaption>
+        </figure>
+      </li>
+      <li class="cell s3">
+        <div class="cell-text"><h3><a href="guide/network.html">Wi-Fi, VPN and Bluetooth in Sengu System</a></h3><p>One window for your networks, your company VPN or WireGuard, and your devices.</p></div>
+        <figure class="clip clip--16x10" data-slot="bento-system">
+          <div class="scene" data-scene="cell" aria-hidden="true"><div class="sc-win" style="--x:6%;--y:9%;--w:100%"><img src="img/system-network.png" width="960" height="680" loading="lazy" alt=""></div></div>
+          <video class="clip-video" data-clip="bento-system" muted loop playsinline preload="none" tabindex="-1"></video>
+          <figcaption class="visually-hidden">The Network page of Sengu System: devices, Wi-Fi, VPN and the firewall.</figcaption>
+        </figure>
       </li>
     </ul>
   </div>
@@ -287,6 +317,16 @@
 
       <p class="fine">To check a download: <code>sha256sum --check sengu-*.iso.sha256</code>. Every ISO comes with an SPDX SBOM and a build manifest that names every source it was built from. The agent appliance is on the <a href="{{latest_url}}">release page</a>.</p>
     </details>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="closing-title">
+  <div class="wrap closing-band">
+    <div>
+      <h2 id="closing-title">Install it once.</h2>
+      <p>Then get back to your other hobbies.</p>
+    </div>
+    <a class="button button--primary" href="#download">Download Sengu</a>
   </div>
 </section>
 

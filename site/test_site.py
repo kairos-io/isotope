@@ -64,6 +64,15 @@ class Clips(unittest.TestCase):
         touch(self.d, "one-menu.webm", MIB)
         self.assertEqual(build.clip_budget_problems(self.d), [])
 
+    def test_clip_files_skip_dotfiles_and_dirs(self):
+        touch(self.d, "hero.webm")
+        touch(self.d, "hero.mp4")
+        touch(self.d, ".DS_Store")
+        touch(self.d, "notes.txt")
+        os.mkdir(os.path.join(self.d, "raw"))
+        self.assertEqual(build.clip_files(self.d), ["hero.mp4", "hero.webm"])
+        self.assertEqual(build.clip_budget_problems(self.d), [])
+
     def test_clip_budget_missing_dir(self):
         self.assertEqual(build.clip_budget_problems("/nonexistent"), [])
 
@@ -156,6 +165,51 @@ class Frame(unittest.TestCase):
         self.assertIsNotNone(base)
         self.assertIsNotNone(over)
         self.assertGreater(over.start(), base.start())
+
+
+    # --- the home page (Task 3) ---
+
+    def test_home_sections(self):
+        for i in ("top", "make-it-yours", "updates", "one-menu", "built-in", "download", "inside"):
+            self.assertIn(f'id="{i}"', self.home)
+
+    def test_no_upstream_above_inside(self):
+        above = self.home.split('id="inside"')[0]
+        for name in ("COSMIC", "cosmic", "Hadron", "Kairos"):
+            self.assertNotIn(name, above)
+
+    def test_signed_is_qualified(self):
+        text = re.sub(r"<[^>]+>", " ", self.home)
+        self.assertNotRegex(text, r"\bsigned\b(?! (updates|image))")
+
+    def test_every_slot_is_complete(self):
+        slots = re.findall(r'<figure class="clip[^"]*" data-slot="([a-z-]+)">(.*?)</figure>', self.home, re.S)
+        self.assertEqual({s for s, _ in slots} - set(build.CLIPS), set())
+        for name, body in slots:
+            self.assertIn('class="scene"', body)
+            self.assertIn("figcaption", body)
+            self.assertIn(f'data-clip="{name}"', body)
+
+    def test_home_without_js(self):
+        self.assertRegex(self.home, r'href="#make-it-yours"[^>]*data-tour')
+        self.assertNotIn("data-src-webm", self.home)        # no clips in the tree yet
+
+    def test_first_load_budget(self):
+        eager = [m for m in re.findall(r'<img [^>]*>', self.home) if 'loading="lazy"' not in m]
+        size = sum(os.path.getsize(os.path.join(self.DIR, f)) for f in ("index.html", "site.css", "home.css", "app.js"))
+        size += sum(os.path.getsize(os.path.join(self.DIR, re.search(r'src="([^"]+)"', m)[1])) for m in eager)
+        self.assertLess(size, 400_000)
+
+    def test_hero_placeholders_filled(self):
+        eyebrow = re.search(r'<p class="eyebrow">(.*?)</p>', self.home, re.S)[1]
+        meta = re.search(r'<p class="hero-meta">(.*?)</p>', self.home, re.S)[1]
+        for text in (eyebrow, meta):
+            self.assertNotIn("{{", text)
+            self.assertNotIn("}}", text)
+            self.assertNotRegex(text, r"(^|\s)v\s*·|·\s*·|^\s*·|·\s*$")
+            self.assertTrue(text.strip())
+        self.assertEqual(meta, "amd64 · signed updates")
+        self.assertNotRegex(self.home, r"\{\{[a-z_]+\}\}")
 
 
 if __name__ == "__main__":
