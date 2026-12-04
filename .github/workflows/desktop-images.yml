@@ -69,6 +69,11 @@ on:
       - "go.mod"
       - "go.sum"
       - "pkg/guikit/**"
+      - "pkg/launcher/**"
+      - "pkg/appearance/**"
+      - "pkg/cosmictheme/**"
+      - "pkg/cosmiclayout/**"
+      - "pkg/cosmicconfig/**"
       - "pkg/installer/**"
       - "pkg/isorelease/**"
       - "pkg/recoverykey/**"
@@ -168,7 +173,7 @@ jobs:
               case "$f" in
                 Dockerfile|Makefile|rootfs/common/*|test/graphics/*|test/boot-ux/check-boot-units.sh|test/live/check-live.sh|tools/stage-key.py|test/glibc/*|tools/sengu-glibc-loader.c|tools/sengu-appimage.c|docs/glibc-programs.md|\
                 test/welcome/*|cmd/sengu-welcome/*|cmd/sengu-system/*|cmd/sengu-launcher/*|test/launcher/*|patches/gio/*|cmd/sengu-install-ui/*|cmd/sengu-install-gui/*|\
-                go.mod|go.sum|pkg/guikit/*|pkg/installer/*|pkg/isorelease/*|pkg/recoverykey/*|pkg/shares/*|pkg/printing/*|pkg/fwupd/*|pkg/flatpak/*|pkg/i18n/*|test/i18n/*|pkg/remotedesktop/*|test/remote-desktop/*|test/shares/*|test/printing/*|test/fingerprint/*|test/firmware/check-firmware.sh|test/apps/*|test/input-method/*|extensions/fcitx5/image-libs.txt|test/smartcards/*|test/accessibility/*|extensions/screen-reader/image-libs.txt|test/system/*|test/bluetooth/*|test/network/*|test/vm/*|\
+                go.mod|go.sum|pkg/guikit/*|pkg/launcher/*|pkg/appearance/*|pkg/cosmictheme/*|pkg/cosmiclayout/*|pkg/cosmicconfig/*|pkg/installer/*|pkg/isorelease/*|pkg/recoverykey/*|pkg/shares/*|pkg/printing/*|pkg/fwupd/*|pkg/flatpak/*|pkg/i18n/*|test/i18n/*|pkg/remotedesktop/*|test/remote-desktop/*|test/shares/*|test/printing/*|test/fingerprint/*|test/firmware/check-firmware.sh|test/apps/*|test/input-method/*|extensions/fcitx5/image-libs.txt|test/smartcards/*|test/accessibility/*|extensions/screen-reader/image-libs.txt|test/system/*|test/bluetooth/*|test/network/*|test/vm/*|\
                 scripts/ci-containerd-store.sh|.github/workflows/desktop-images.yml)
                   for d in "${all[@]}"; do want[$d]=1; done ;;
                 rootfs/sway/*) want[sway]=1 ;;
