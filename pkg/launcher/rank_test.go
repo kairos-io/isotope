@@ -1,0 +1,117 @@
+package launcher
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestMatchWordPrefixBeatsSubstring(t *testing.T) {
+	a, _ := Match("fire", "Firefox")
+	b, _ := Match("fire", "Campfire")
+	if a <= b || b == 0 {
+		t.Fatalf("Firefox=%d Campfire=%d, want Firefox > Campfire > 0", a, b)
+	}
+}
+
+func TestMatchAccents(t *testing.T) {
+	sc, spans := Match("cafe", "Café")
+	if sc == 0 || !reflect.DeepEqual(spans, [][2]int{{0, 4}}) {
+		t.Fatalf("score=%d spans=%v", sc, spans)
+	}
+	if sc, _ := Match("café", "Cafe"); sc == 0 {
+		t.Fatal("accented query must match plain text")
+	}
+}
+
+func TestMatchSpansMapBackAfterLengthChange(t *testing.T) {
+	// ß folds to "ss": span for "ss" covers the one original rune.
+	_, spans := Match("ss", "Straße")
+	if !reflect.DeepEqual(spans, [][2]int{{4, 5}}) && !reflect.DeepEqual(spans, [][2]int{{0, 1}}) {
+		t.Fatalf("spans=%v", spans)
+	}
+	_, spans = Match("e", "Straße")
+	if !reflect.DeepEqual(spans, [][2]int{{5, 6}}) {
+		t.Fatalf("spans=%v", spans)
+	}
+	_, spans = Match("fe", "ßßfe")
+	if !reflect.DeepEqual(spans, [][2]int{{2, 4}}) {
+		t.Fatalf("spans=%v", spans)
+	}
+}
+
+func TestMatchMultiWord(t *testing.T) {
+	sc, spans := Match("  fox  fire ", "Firefox")
+	if sc == 0 || !reflect.DeepEqual(spans, [][2]int{{0, 7}}) {
+		t.Fatalf("score=%d spans=%v", sc, spans)
+	}
+	if sc, _ := Match("fire zzz", "Firefox"); sc != 0 {
+		t.Fatal("a missing word must fail the match")
+	}
+	if sc, sp := Match("   ", "x"); sc != 0 || sp != nil {
+		t.Fatal("blank query matches nothing")
+	}
+}
+
+func fixtures() []Result {
+	return []Result{
+		{ID: "toggle:bluetooth", Kind: KindToggle, Title: "Bluetooth"},
+		{ID: "action:bt-send", Kind: KindAction, Title: "Send a file over Bluetooth…"},
+		{ID: "setting:bluetooth", Kind: KindSetting, Title: "Bluetooth settings", Detail: "Pair devices"},
+		{ID: "app:blue.desktop", Kind: KindApp, Title: "Blue Recorder"},
+		{ID: "flathub:org.blue", Kind: KindFlathub, Title: "Blueprint Designer"},
+		{ID: "app:firefox.desktop", Kind: KindApp, Title: "Firefox"},
+	}
+}
+
+func TestSearchSections(t *testing.T) {
+	secs := Search("blu", fixtures(), nil)
+	var names []string
+	for _, s := range secs {
+		names = append(names, s.Name)
+	}
+	if want := []string{"Best match", "Actions", "Settings", "Apps"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("sections %v, want %v", names, want)
+	}
+	if secs[0].Results[0].ID != "toggle:bluetooth" || len(secs[0].Results) != 1 {
+		t.Fatalf("best match %+v", secs[0].Results)
+	}
+	if len(secs[1].Results) != 1 || secs[1].Results[0].Title != "Send a file over Bluetooth…" {
+		t.Fatalf("actions %+v", secs[1].Results)
+	}
+	apps := secs[3].Results
+	if len(apps) != 2 || apps[0].Title != "Blue Recorder" || apps[1].Kind != KindFlathub {
+		t.Fatalf("apps %+v", apps)
+	}
+}
+
+func TestSearchEdges(t *testing.T) {
+	if Search("  ", fixtures(), nil) != nil {
+		t.Fatal("blank query must return nil")
+	}
+	if Search("zzzz", fixtures(), nil) != nil {
+		t.Fatal("no hits must return nil")
+	}
+	secs := Search(" firefox ", fixtures(), nil)
+	if len(secs) != 1 || secs[0].Name != "Best match" {
+		t.Fatalf("got %+v", secs)
+	}
+}
+
+func TestRecentBreaksTies(t *testing.T) {
+	all := []Result{
+		{ID: "app:a", Kind: KindApp, Title: "Term A"},
+		{ID: "app:b", Kind: KindApp, Title: "Term B"},
+	}
+	secs := Search("term", all, nil)
+	if secs[0].Results[0].ID != "app:a" {
+		t.Fatalf("title tiebreak failed: %+v", secs)
+	}
+	r := OpenRecent(t.TempDir())
+	if err := r.Add("app:b"); err != nil {
+		t.Fatal(err)
+	}
+	secs = Search("term", all, r)
+	if secs[0].Results[0].ID != "app:b" {
+		t.Fatalf("recent tiebreak failed: %+v", secs)
+	}
+}
