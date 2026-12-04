@@ -105,9 +105,11 @@ type appClicks struct {
 // Updates), a search that also finds system extensions, and an app's
 // details with what it can reach.
 type appsPage struct {
-	u      *UI
-	list   widget.List
-	search *guikit.Field
+	u *UI
+	// wantDetail is an app ID `apps details ID` asked for, under u.mu.
+	wantDetail string
+	list       widget.List
+	search     *guikit.Field
 
 	tabs                        [3]widget.Clickable
 	chips                       []widget.Clickable
@@ -150,6 +152,18 @@ func (p *appsPage) s() *appsState { return &p.st }
 
 // SetTab opens a tab (`sengu system apps updates`), closing the details.
 func (p *appsPage) SetTab(tab string) {
+	if id, ok := strings.CutPrefix(tab, detailsTab); ok {
+		// `sengu system apps details ID`: open the details once the page
+		// has checked Flathub (Shown), or now when it has.
+		p.u.mu.Lock()
+		p.wantDetail = id
+		checked := p.s().checked
+		p.u.mu.Unlock()
+		if checked {
+			p.applyWantedDetail()
+		}
+		return
+	}
 	p.u.mu.Lock()
 	s := p.s()
 	for _, t := range appTabs {
@@ -158,6 +172,20 @@ func (p *appsPage) SetTab(tab string) {
 		}
 	}
 	p.u.mu.Unlock()
+}
+
+// applyWantedDetail opens the details a `apps details ID` asked for.
+func (p *appsPage) applyWantedDetail() {
+	p.u.mu.Lock()
+	id := p.wantDetail
+	p.wantDetail = ""
+	if id != "" {
+		p.s().tab = tabBrowse
+	}
+	p.u.mu.Unlock()
+	if id != "" {
+		p.openDetail(id)
+	}
 }
 
 func (p *appsPage) Footer() (leading, trailing []guikit.Action) { return nil, nil }
@@ -192,6 +220,7 @@ func (p *appsPage) Shown() {
 		p.loadUpdates()
 		p.loadAuto()
 		p.loadExtensions()
+		p.applyWantedDetail()
 		return
 	}
 	u.async(func() {
@@ -212,6 +241,7 @@ func (p *appsPage) Shown() {
 			p.loadCatalog()
 			p.loadUpdates()
 		}
+		p.applyWantedDetail()
 	})
 }
 

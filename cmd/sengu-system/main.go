@@ -55,6 +55,9 @@ func (i instance) ShowPage(page string) *dbus.Error {
 // handOff asks a running window to show page (and tab). ok is true when
 // one did.
 func handOff(conn *dbus.Conn, page Page, tab string) bool {
+	if id, ok := strings.CutPrefix(tab, detailsTab); ok {
+		tab = "details " + id
+	}
 	return conn.Object(instanceName, instancePath).Call(instanceIface+".ShowPage", dbus.FlagNoAutoStart, strings.TrimSpace(string(page)+" "+tab)).Err == nil
 }
 

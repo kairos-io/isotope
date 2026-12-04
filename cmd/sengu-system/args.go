@@ -1,6 +1,10 @@
 package main
 
-import "github.com/kairos-io/sengu/pkg/i18n"
+import (
+	"strings"
+
+	"github.com/kairos-io/sengu/pkg/i18n"
+)
 
 // Page is one page of the window, and the argument that opens on it:
 // `sengu system PAGE`.
@@ -72,11 +76,45 @@ func (p Page) index() int {
 	return 0
 }
 
-const usage = "usage: sengu-system [apps [browse | installed | updates] | updates | desktop | look | extensions | backup | security | network | bluetooth | printers | users | disks | compatibility | about]"
+const usage = "usage: sengu-system [apps [browse | installed | updates | details APP_ID] | updates | desktop | look | extensions | backup | security | network | bluetooth | printers | users | disks | compatibility | about]"
+
+// detailsTab is the tab string `apps details ID` gives: "details:ID".
+const detailsTab = "details:"
+
+// validAppID reports whether id is a Flatpak application ID: reverse-DNS,
+// at least three dot-separated elements of [A-Za-z0-9_-], the first not
+// starting with a digit, at most 255 bytes (the same bound as flatpak's).
+func validAppID(id string) bool {
+	if id == "" || len(id) > 255 {
+		return false
+	}
+	parts := strings.Split(id, ".")
+	if len(parts) < 3 {
+		return false
+	}
+	for i, p := range parts {
+		if p == "" || (i == 0 && p[0] >= '0' && p[0] <= '9') {
+			return false
+		}
+		for _, r := range p {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 // ParseTarget is ParseArgs with a tab of the Apps page after it:
-// `sengu system apps updates`.
+// `sengu system apps updates`, or `sengu system apps details APP_ID`,
+// whose tab is "details:APP_ID".
 func ParseTarget(args []string) (Page, string, bool) {
+	if len(args) == 3 && args[0] == string(PageApps) && args[1] == "details" {
+		if !validAppID(args[2]) {
+			return "", "", false
+		}
+		return PageApps, detailsTab + args[2], true
+	}
 	if len(args) == 2 && args[0] == string(PageApps) {
 		for _, t := range appTabs {
 			if args[1] == t {

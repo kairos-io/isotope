@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseArgs(t *testing.T) {
 	if p, ok := ParseArgs(nil); !ok || p != PageUpdates {
@@ -38,5 +41,30 @@ func TestEveryPageHasATitleAndAPlace(t *testing.T) {
 		if p.index() != i {
 			t.Errorf("%s: index %d, want %d", p, p.index(), i)
 		}
+	}
+}
+
+func TestParseTargetAppsDetails(t *testing.T) {
+	p, tab, ok := ParseTarget([]string{"apps", "details", "org.gimp.GIMP"})
+	if !ok || p != PageApps || tab != "details:org.gimp.GIMP" {
+		t.Errorf("got %q %q %v", p, tab, ok)
+	}
+	for _, args := range [][]string{
+		{"apps", "details"},
+		{"apps", "details", "a", "b"},
+		{"apps", "details", "nodots"},
+		{"apps", "details", "org.gimp"},
+		{"apps", "details", "org.gimp.GI MP"},
+		{"apps", "details", "org..GIMP"},
+		{"apps", "details", "1org.gimp.GIMP"},
+		{"apps", "details", "org.gimp.GIMP/../x"},
+	} {
+		if _, _, ok := ParseTarget(args); ok {
+			t.Errorf("%q parsed", args)
+		}
+	}
+	// The bus string is the command line, joined.
+	if _, tab, ok := ParseTarget(strings.Fields("apps details org.gimp.GIMP")); !ok || tab != "details:org.gimp.GIMP" {
+		t.Error("bus form")
 	}
 }
