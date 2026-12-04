@@ -541,10 +541,10 @@ def main():
         shutil.copytree(clips_dir, os.path.join(out, "clips"))
 
     fonts_css, preload = build_fonts(out, args.offline)
-    with open(os.path.join(SITE, "style.css")) as f:
-        style = f.read()
+    with open(os.path.join(SITE, "base.css")) as f:
+        base = f.read()
     with open(os.path.join(out, "site.css"), "w") as f:
-        f.write(palette_css() + fonts_css + style)
+        f.write(palette_css() + fonts_css + base)
 
     release = fetch_release(args.offline, args.release_json)
     isos = release_isos(release, args.offline or bool(args.release_json))

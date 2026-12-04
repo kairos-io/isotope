@@ -24,7 +24,8 @@
   </a>
   <nav aria-label="Site">
     <ul class="nav">
-      <li class="nav-wide"><a href="under-the-hood.html" aria-current="page">Under the hood</a></li>
+      <li class="nav-wide"><a href="index.html#make-it-yours">Tour</a></li>
+      <li><a href="index.html#updates">Updates</a></li>
       <li><a href="guide/">User guide</a></li>
       <li class="nav-wide"><a href="{{repo_url}}">GitHub</a></li>
       <li><a class="nav-cta" href="index.html#download">Download</a></li>
@@ -40,8 +41,25 @@
 </main>
 
 <footer class="foot">
-  <div class="wrap">
-    <p class="foot-licence">Sengu, built on Hadron, by Kairos. Sengu is licensed under the <a href="LICENSE.txt">Apache License 2.0</a>.</p>
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+        <rect x="8" y="30" width="38" height="38" fill="#d9a35b"/>
+        <rect x="54" y="30" width="38" height="38" fill="none" stroke="#efe6d4" stroke-width="4"/>
+        <path d="M8 20H92" stroke="#efe6d4" stroke-width="4"/>
+      </svg>
+      <p><b>Sengu</b><br>Built on Hadron, by Kairos.</p>
+    </div>
+    <ul class="foot-links">
+      <li><a href="{{repo_url}}">GitHub</a></li>
+      <li><a href="guide/">User guide</a></li>
+      <li><a href="under-the-hood.html">Under the hood</a></li>
+      <li><a href="{{repo_url}}/blob/main/docs/DEVELOPMENT.md">Build it yourself</a></li>
+      <li><a href="{{repo_url}}/releases">All releases</a></li>
+      <li><a href="https://github.com/kairos-io/hadron">Hadron</a></li>
+      <li><a href="https://kairos.io">Kairos</a></li>
+    </ul>
+    <p class="foot-licence">Sengu is licensed under the <a href="LICENSE.txt">Apache License 2.0</a>. Sengu Desktop is built on <a href="https://system76.com/cosmic">COSMIC</a>, and Sengu's panel applets for it are GPL-3.0-only. The fonts are under the <a href="fonts/OFL-Urbanist.txt">SIL Open Font Licence</a>.</p>
   </div>
 </footer>
 </body>

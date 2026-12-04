@@ -1,1 +1,336 @@
-/* Sengu home page styles: filled by a later change. */
+/* The home page only (index.html). The frame every page shares is base.css. */
+
+/* --- hero ------------------------------------------------------------ */
+
+/* The brand ground and nothing else: the charcoal, a little amber warmth
+   from above, the tagline, and the mark. */
+.hero {
+  position: relative; isolation: isolate;
+  min-height: min(100svh, 900px);
+  display: flex; align-items: center;
+  padding: 132px clamp(16px, 4vw, 40px) clamp(56px, 9vh, 104px);
+  background:
+    radial-gradient(120% 90% at 50% -30%, rgb(217 163 91 / 0.10) 0%, rgb(217 163 91 / 0) 60%),
+    linear-gradient(180deg, var(--base) 0%, var(--crust) 100%);
+  overflow: hidden;
+}
+.hero-inner {
+  width: min(1180px, 100%); margin-inline: auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(32px, 6vw, 96px); align-items: center;
+}
+.hero h1 {
+  font-size: clamp(2.6rem, 1.1rem + 5.2vw, 5.5rem);
+  line-height: 1.02; letter-spacing: -0.025em;
+  max-width: 12ch; margin: 0 0 0.32em;
+  text-wrap: balance;
+}
+.lede { max-width: 33rem; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.4375rem); line-height: 1.55; color: var(--subtext); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 2rem 0 1.25rem; }
+.version { font-size: 0.9375rem; color: var(--dim); }
+.version a { color: var(--subtext); }
+
+/* The mark plays the boot splash once: the line is drawn, the two slots
+   come up, and the amber rises in the first one. */
+.hero-mark { width: clamp(180px, 26vw, 360px); height: auto; display: block; }
+.m-line { fill: none; stroke: var(--brand-glow); stroke-width: 4; stroke-dasharray: 1; }
+.m-open { fill: none; stroke: var(--brand-glow); stroke-width: 4; }
+.m-body { fill: var(--overlay); }
+.m-fill { fill: var(--brand); transform-box: fill-box; transform-origin: bottom; }
+@media (prefers-reduced-motion: no-preference) {
+  .m-line { animation: line 0.55s cubic-bezier(.2,.7,.2,1) 0.2s both; }
+  .m-open, .m-body { animation: slots 0.45s ease-out 0.5s both; }
+  .m-fill { animation: fill 1.5s cubic-bezier(.3,.6,.2,1) 0.65s both; }
+}
+@keyframes line  { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes slots { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fill  {
+  0%   { transform: scaleY(0); }
+  40%  { transform: scaleY(0.36); }
+  60%  { transform: scaleY(0.36); }
+  100% { transform: none; }
+}
+
+/* --- bands ----------------------------------------------------------- */
+
+.band { padding: clamp(64px, 9vw, 128px) 0; }
+.band + .band { border-top: 1px solid var(--overlay); }
+.section-lede { max-width: 40rem; margin: 1.1rem 0 0; font-size: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem); }
+.fine { font-size: 0.9375rem; color: var(--dim); max-width: 46rem; }
+.fine code { color: var(--subtext); }
+.fine a { color: var(--subtext); }
+
+/* Three short things side by side: a heading and one paragraph each. */
+.facts { list-style: none; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px clamp(28px, 4vw, 56px); }
+.facts li { border-top: 1px solid var(--border); padding-top: 20px; }
+.facts h3 { margin-bottom: 0.5rem; }
+.facts p { max-width: 30rem; }
+
+.less { border-top: 0; padding-top: clamp(40px, 6vw, 72px); }
+
+/* --- updates --------------------------------------------------------- */
+
+/* The update story. Without motion it is three stills, one in each step.
+   With motion the stills are hidden and one stage plays the same story in a
+   loop, as a tape of boxes that only move: a new box falls in on the left,
+   the tape goes one place to the right and the oldest box falls off, and at
+   the restart the light goes to the new box. Amber is the system that runs.
+   The recovery system stands apart and never moves. The steps light up in
+   time with it. */
+.upd {
+  --t: 14s;
+  position: relative; margin: clamp(36px, 5vw, 56px) 0 0; padding: clamp(18px, 3vw, 40px);
+  background: var(--base); border: 1px solid var(--overlay); border-radius: 16px;
+}
+.upd-pause, .upd-toggle, .upd-stage { display: none; }
+.upd-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px clamp(20px, 3vw, 40px); counter-reset: step; }
+.upd-steps li { counter-increment: step; }
+.upd-steps h3 { font-size: 1.25rem; margin: 0.9rem 0 0.4rem; }
+.upd-steps h3::before { content: counter(step); display: inline-block; min-width: 1.4em; color: var(--brand); }
+.upd-steps p { font-size: 1rem; }
+.upd-fig { display: block; width: 100%; max-width: 340px; height: auto; }
+.upd svg text { font: 600 6.6px Inter, system-ui, sans-serif; fill: var(--subtext); text-anchor: middle; }
+.u-line { fill: none; stroke: var(--brand-glow); stroke-width: 4; }
+.u-open { fill: none; stroke: var(--brand-glow); stroke-width: 4; }
+.u-amber { fill: var(--brand); }
+.u-rec { fill: none; stroke: var(--dim); stroke-width: 4; }
+.u-chev { fill: none; stroke: var(--subtext); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .upd { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px clamp(24px, 4vw, 64px); align-items: center; }
+  .upd-fig { display: none; }
+  .upd-stage { display: block; grid-row: 1 / span 2; }
+  .upd-stage svg { display: block; width: 100%; height: auto; }
+  .upd-steps { grid-template-columns: 1fr; gap: 6px; grid-column: 2; grid-row: 1; align-self: end; }
+  .upd-steps li { padding: 14px 0 14px 20px; border-left: 3px solid var(--overlay); animation: var(--t) linear infinite both; }
+  .upd-steps h3 { margin-top: 0; animation: inherit; }
+  .upd-steps li:nth-child(1), .upd-steps li:nth-child(1) h3 { animation-name: step-1; }
+  .upd-steps li:nth-child(2), .upd-steps li:nth-child(2) h3 { animation-name: step-2; }
+  .upd-steps li:nth-child(3), .upd-steps li:nth-child(3) h3 { animation-name: step-3; }
+
+  /* A real checkbox, so it works with the keyboard and without JavaScript. */
+  .upd-pause { display: block; position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .upd-toggle {
+    display: inline-flex; grid-column: 2; grid-row: 2; justify-self: start; align-self: start; align-items: center; gap: 8px; cursor: pointer;
+    margin-left: 23px; min-height: 40px; padding: 0 1.1em; border: 1px solid var(--border); border-radius: 999px;
+    color: var(--subtext); font-size: 0.875rem; font-weight: 600;
+  }
+  .upd-toggle:hover { border-color: var(--dim); color: var(--text); }
+  .upd-toggle::before { content: ""; width: 9px; height: 10px; border-inline: 3px solid currentColor; }
+  .upd-pause:checked ~ .upd-toggle::before { width: 0; height: 0; border: 5px solid transparent; border-left: 9px solid currentColor; border-right: 0; }
+  .upd-pause:focus-visible ~ .upd-toggle { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .when-paused, .upd-pause:checked ~ .upd-toggle .when-playing { display: none; }
+  .upd-pause:checked ~ .upd-toggle .when-paused { display: inline; }
+  .upd-pause:checked ~ .upd-stage *, .upd-pause:checked ~ .upd-steps li, .upd-pause:checked ~ .upd-steps h3 { animation-play-state: paused; }
+
+  .upd-stage svg * { animation: var(--t) linear infinite both; }
+  .upd-stage .u-new { animation-name: u-new; }
+  .upd-stage .u-run { animation-name: u-run; }
+  .upd-stage .u-prev { animation-name: u-prev; }
+  .upd-stage .u-prev-lab { animation-name: u-prev-lab; }
+  .upd-stage .u-next, .upd-stage .u-new-lit { animation-name: u-on; }
+  .upd-stage .u-new-edge { animation-name: u-off; }
+  .upd-stage .u-run-lab, .upd-stage .u-new-lab { animation-name: u-lab-off; }
+  .upd-stage .u-next-lab, .upd-stage .u-new-lab2 { animation-name: u-lab-on; }
+}
+
+/* The loop is 14 s. 0 to 2.5 s: today. 2.5 s: the new system falls in on the
+   left. 5 s: the tape goes one place to the right, and the old previous
+   system falls off; all this is the install, before any restart. 9 s: the
+   restart; no box moves, the amber goes to the new system. Then it rests on
+   the mark, which is also the first frame, so the loop has no seam. A label
+   is gone before another comes in at its place. */
+@keyframes u-new {
+  0%, 17.8% { opacity: 0; transform: translateY(-34px); }
+  23.6%, 35.7% { opacity: 1; transform: none; }
+  44.3%, 100% { opacity: 1; transform: translateX(46px); }
+}
+@keyframes u-run {
+  0%, 35.7% { opacity: 1; transform: none; }
+  44.3%, 64.3% { opacity: 1; transform: translateX(46px); }
+  68.6%, 100% { opacity: 0; transform: translateX(46px); }
+}
+@keyframes u-prev {
+  0%, 35.7% { opacity: 1; transform: none; }
+  42%, 100% { opacity: 0; transform: translate(8px, 30px); }
+}
+@keyframes u-prev-lab { 0%, 35.7% { opacity: 1; } 37%, 100% { opacity: 0; } }
+@keyframes u-on { 0%, 64.3% { opacity: 0; } 68.6%, 100% { opacity: 1; } }
+@keyframes u-off { 0%, 64.3% { opacity: 1; } 68.6%, 100% { opacity: 0; } }
+@keyframes u-lab-off { 0%, 64.3% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes u-lab-on { 0%, 67% { opacity: 0; } 69%, 100% { opacity: 1; } }
+@keyframes step-1 {
+  0%, 16.8% { border-color: var(--brand); color: var(--subtext); }
+  18.8%, 98% { border-color: var(--overlay); color: var(--dim); }
+  100% { border-color: var(--brand); color: var(--subtext); }
+}
+@keyframes step-2 {
+  0%, 16.8% { border-color: var(--overlay); color: var(--dim); }
+  18.8%, 63.3% { border-color: var(--brand); color: var(--subtext); }
+  65.3%, 100% { border-color: var(--overlay); color: var(--dim); }
+}
+@keyframes step-3 {
+  0%, 63.3% { border-color: var(--overlay); color: var(--dim); }
+  65.3%, 98% { border-color: var(--brand); color: var(--subtext); }
+  100% { border-color: var(--overlay); color: var(--dim); }
+}
+
+/* What an update does not touch: the selling point, so it stands out. */
+.keep {
+  margin: 28px 0 0; padding: clamp(20px, 3vw, 36px);
+  border: 1px solid var(--brand-deep); border-radius: 16px; background: var(--base);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+.keep h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.5rem; letter-spacing: -0.015em; }
+.keep p { max-width: 44rem; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); }
+
+.facts--ifs { grid-template-columns: repeat(2, 1fr); }
+.facts--ifs { margin-bottom: 2rem; }
+
+/* --- the desktop ----------------------------------------------------- */
+
+/* One product, Sengu Desktop, and under it a smaller block for the three
+   other desktops. */
+.desk-main { margin-top: clamp(36px, 5vw, 56px); display: grid; grid-template-columns: 7fr 5fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+.desk-main .section-lede { margin-top: 0; color: var(--text); }
+.desk-main p + p { margin-top: 1rem; }
+.desk-main .desk-fig { --desk: var(--brand); }
+.alt { margin-top: clamp(48px, 6vw, 80px); padding-top: 24px; border-top: 1px solid var(--border); }
+.alt > p { max-width: 44rem; }
+.alt h3 { margin-bottom: 0.5rem; }
+.desk-list { list-style: none; margin: 28px 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 15rem)); gap: 28px; }
+.desk { --desk: var(--subtext); }
+.desk h4 { margin: 0.8rem 0 0.25rem; font: 600 1.125rem/1.2 Urbanist, Inter, sans-serif; color: var(--text); }
+.desk p { font-size: 0.9375rem; color: var(--dim); }
+.desk-fig { width: 100%; height: auto; display: block; border-radius: 8px; }
+.desk-fig .scr { fill: var(--base); stroke: var(--border); }
+.desk-fig .bar { fill: var(--overlay); }
+.desk-fig .win { fill: var(--surface); stroke: var(--muted); }
+.desk-fig .win-focus { fill: var(--overlay); stroke: var(--desk); stroke-width: 2; }
+.desk-fig .win-title { fill: var(--desk); opacity: 0.35; }
+.desk-fig .dock { fill: var(--crust); stroke: var(--border); }
+.desk-fig .dot { fill: var(--desk); }
+.switch { color: var(--dim); }
+
+/* --- what comes with it ---------------------------------------------- */
+
+.show {
+  display: grid; grid-template-columns: 5fr 7fr; gap: clamp(28px, 5vw, 72px); align-items: center;
+  margin-top: clamp(40px, 5vw, 72px);
+}
+.show--flip { grid-template-columns: 7fr 5fr; }
+.show--flip .show-text { order: 2; }
+.show h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.6rem; letter-spacing: -0.015em; }
+.facts--more { margin-top: clamp(56px, 7vw, 96px); }
+
+/* --- download -------------------------------------------------------- */
+
+.download { background: var(--base); }
+.download .section-lede { color: var(--dim); font-size: 1.0625rem; }
+.download .section-lede a { color: var(--subtext); }
+
+/* The one download for a visitor who does not want to choose. */
+.rec {
+  margin: 2.5rem 0 0; padding: clamp(20px, 3vw, 36px);
+  display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; align-items: center;
+  border: 1px solid var(--brand-deep); border-radius: 16px; background: var(--crust);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+.rec-kicker { margin: 0 0 0.5rem; color: var(--brand); font-weight: 600; }
+.rec h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.4rem; letter-spacing: -0.015em; }
+.rec-get .button { width: 100%; min-width: 15rem; min-height: 56px; font-size: 1.125rem; }
+.rec-file { margin: 0.75rem 0 0; font-size: 0.8125rem; color: var(--dim); overflow-wrap: anywhere; max-width: 22rem; }
+.rec-file a { color: var(--subtext); }
+
+.steps { list-style: none; margin: 2.5rem 0 1.5rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px clamp(24px, 4vw, 56px); counter-reset: step; }
+.steps li { counter-increment: step; border-top: 1px solid var(--border); padding-top: 16px; font-size: 1rem; }
+.steps li::before { content: counter(step); display: block; margin-bottom: 0.25rem; font: 600 1.25rem/1.2 Urbanist, Inter, sans-serif; color: var(--brand); }
+.steps b { display: block; color: var(--text); font-weight: 600; }
+.need { max-width: 46rem; color: var(--dim); font-size: 0.9375rem; }
+.need a { color: var(--subtext); }
+
+.all { margin-top: 2.5rem; border-top: 1px solid var(--border); }
+.all summary { padding: 18px 0; cursor: pointer; color: var(--text); font-weight: 600; font-size: 1.125rem; }
+.all summary:hover { color: var(--brand); }
+.all[open] summary { margin-bottom: 8px; }
+.all .fine { margin-top: 1.25rem; }
+
+.matrix-head, .dl-row {
+  display: grid; grid-template-columns: 9rem 1fr; gap: 20px; align-items: start;
+}
+.matrix-head { grid-template-columns: 9rem 1fr; color: var(--dim); font-size: 0.875rem; padding-bottom: 10px; }
+.dl-row { padding: 18px 0; border-top: 1px solid var(--overlay); }
+.dl-row-title { font-size: 1.3rem; padding-top: 12px; }
+.dl-cells { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.dl-button {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--crust); color: var(--text); text-decoration: none;
+}
+.dl-button:hover { border-color: var(--brand); color: var(--text); }
+.dl-what { font-weight: 600; }
+.dl-size { color: var(--brand); font-weight: 600; font-size: 0.9375rem; white-space: nowrap; }
+.dl-file {
+  grid-column: 1 / -1; font: 500 0.8125rem/1.4 "JetBrains Mono", ui-monospace, monospace;
+  color: var(--dim); overflow-wrap: anywhere;
+}
+.dl-button--fallback .dl-file { font-family: inherit; font-size: 0.875rem; color: var(--accent); }
+.dl-sum { margin: 8px 2px 0; font-size: 0.8125rem; color: var(--dim); }
+.dl-sum a { color: var(--subtext); }
+.dl-hash { color: var(--dim); font-size: 0.95em; }
+.dl-note { align-self: center; color: var(--dim); font-size: 0.9375rem; margin: 0; }
+
+/* Trusted Boot: its own block under the matrix, three columns of buttons. */
+.trusted {
+  margin-top: 32px; padding: 24px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface);
+}
+.trusted-title { font-size: 1.3rem; margin-bottom: 0.5rem; }
+.trusted-lede { color: var(--subtext); max-width: 62ch; }
+.trusted-notes { color: var(--dim); font-size: 0.9375rem; margin: 0.75rem 0 20px; padding-left: 1.2em; max-width: 70ch; }
+.trusted-notes li { margin: 0.25rem 0; }
+.trusted-cells { grid-template-columns: repeat(3, 1fr); }
+
+/* --- under the hood -------------------------------------------------- */
+
+/* On the front page: a pointer to under-the-hood.html, and no more. */
+.inside-row { display: grid; grid-template-columns: 1fr auto; gap: 24px 48px; align-items: end; }
+
+
+@media (max-width: 1100px) {
+  .trusted-cells { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 860px) {
+  .upd, .rec { grid-template-columns: 1fr; }
+  .upd-stage { grid-row: 1; }
+  .upd-steps { grid-column: 1; grid-row: 2; }
+  .upd-toggle { grid-column: 1; grid-row: 3; margin-left: 23px; }
+  .rec-get .button { min-width: 0; }
+  .rec-file { max-width: none; }
+}
+@media (max-width: 760px) {
+  .hero { min-height: 0; padding-top: 112px; }
+  .hero-inner { grid-template-columns: 1fr; }
+  .hero-mark { order: -1; width: clamp(120px, 34vw, 180px); }
+  .actions .button { flex: 1 1 auto; }
+  .facts, .steps, .show { grid-template-columns: 1fr; }
+  .upd-steps { grid-template-columns: 1fr; }
+  .upd-fig { max-width: 300px; }
+  .show--flip .show-text { order: 0; }
+  .desk-main, .inside-row { grid-template-columns: 1fr; }
+  .desk-list { grid-template-columns: 1fr; gap: 24px; }
+  .desk { display: grid; grid-template-columns: 2fr 3fr; gap: 0 16px; align-items: center; }
+  .desk .desk-fig { grid-row: 1 / span 2; }
+  .desk h4 { align-self: end; margin-top: 0; }
+  .desk p { align-self: start; }
+  .matrix-head { display: none; }
+  .dl-row { grid-template-columns: 1fr; gap: 10px; }
+  .dl-row-title { padding-top: 0; }
+  .dl-cells { grid-template-columns: 1fr; gap: 14px; }
+  .trusted { padding: 18px; }
+}
+@media (max-width: 520px) {
+  .upd { padding: 14px 14px 18px; }
+  .upd svg text { font-size: 7.4px; }
+  .lede { font-size: 1.0625rem; }
+  .term { font-size: 0.8125rem; padding: 16px; }
+}

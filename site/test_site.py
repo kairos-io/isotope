@@ -4,6 +4,8 @@
 """
 
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -98,3 +100,52 @@ class CheckClips(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Frame(unittest.TestCase):
+    """The header and footer every page shares, and where the CSS lives."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.DIR = cls._tmp.name
+        subprocess.run(
+            [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build.py"),
+             "--offline", "--out", cls.DIR],
+            check=True, capture_output=True)
+
+        def read(*p):
+            with open(os.path.join(cls.DIR, *p)) as f:
+                return f.read()
+        cls.home = read("index.html")
+        cls.page = read("under-the-hood.html")
+        cls.guide_index = read("guide", "index.html")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_every_page_has_the_same_nav(self):
+        def labels(html):
+            nav = re.findall(r'<ul class="nav">(.*?)</ul>', html, re.S)[0]
+            return re.findall(r">([^<]+)</a>", nav)
+        texts = [labels(p) for p in (self.home, self.page, self.guide_index)]
+        self.assertEqual(texts[0], ["Tour", "Updates", "User guide", "GitHub", "Download"])
+        self.assertEqual(texts[0], texts[1])
+        self.assertEqual(texts[0], texts[2])
+
+    def test_footer_credits_on_every_page(self):
+        for html in (self.home, self.page, self.guide_index):
+            self.assertIn('href="https://system76.com/cosmic"', html.split("<footer")[1])
+
+    def test_guide_rules_kept(self):
+        with open(os.path.join(self.DIR, "site.css")) as f:
+            css = f.read()
+        for sel in (".guide-nav", ".prose", ".guide-pn", ".guide-toc"):
+            self.assertIn(sel, css)
+        self.assertNotIn(".hero", css)  # home-only rules left site.css
+
+    def test_home_css_only_on_home(self):
+        self.assertIn('href="home.css"', self.home)
+        self.assertNotIn("home.css", self.page)
+        self.assertNotIn("home.css", self.guide_index)

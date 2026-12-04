@@ -118,8 +118,11 @@ class Build(unittest.TestCase):
         # The pieces of the site the guide links to.
         for name in ("site.css", "favicon.svg", "LICENSE.txt", "under-the-hood.html"):
             open(os.path.join(out, name), "w").close()
+        os.makedirs(os.path.join(out, "fonts"))
+        open(os.path.join(out, "fonts", "OFL-Urbanist.txt"), "w").close()
         with open(os.path.join(out, "index.html"), "w") as f:
-            f.write('<a href="guide/">Guide</a><a id="download" class="dl-button" '
+            f.write('<a href="guide/">Guide</a><i id="make-it-yours"></i><i id="updates"></i>'
+                    '<a id="download" class="dl-button" '
                     f'href="{REPO}/releases/latest">x</a>')
         problems, _, _ = check.check(out, catalog=False, external=False)
         self.assertEqual(problems, [])
