@@ -7014,6 +7014,7 @@ COPY pkg/guikit/ pkg/guikit/
 COPY pkg/cosmictheme/ pkg/cosmictheme/
 COPY pkg/cosmiclayout/ pkg/cosmiclayout/
 COPY pkg/cosmicconfig/ pkg/cosmicconfig/
+COPY pkg/appearance/ pkg/appearance/
 COPY pkg/i18n/ pkg/i18n/
 # The install batch's state file, which Sengu System reads.
 COPY pkg/flatpak/ pkg/flatpak/
