@@ -5,6 +5,7 @@ import (
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 )
 
@@ -60,7 +61,11 @@ func (u *UI) handleKeys(gtx layout.Context) {
 		case key.NameSpace:
 			if u.onSwitch() {
 				u.space()
-				// The same key also types a space into the field: drop it.
+				// Gio's xkb backend delivers one press of Space twice: as
+				// this key.Event and as an EditEvent that types " " into
+				// the field. handleEditor drops that space in the next
+				// two frames; TestToggleRowSpace and TestSpaceInFieldTypes
+				// pin both sides.
 				u.swallow = 2
 			}
 		case key.NameLeftArrow:
@@ -116,7 +121,28 @@ func droppedSpace(txt, old string) bool {
 
 // handleClicks runs what was clicked in the last frame: a row or pill
 // as ↵, a switch flips.
+// menuTag is a tile's right-click target. It has a size, so that each
+// one has an address of its own.
+type menuTag struct{ _ byte }
+
 func (u *UI) handleClicks(gtx layout.Context) {
+	for i, it := range u.items {
+		if it.kind != itTile || i >= len(u.menus) {
+			continue
+		}
+		for {
+			ev, ok := gtx.Event(pointer.Filter{Target: &u.menus[i], Kinds: pointer.Press})
+			if !ok {
+				break
+			}
+			// A right-click on a switch opens its detail, as Tab does.
+			if pe, ok := ev.(pointer.Event); ok && pe.Buttons.Contain(pointer.ButtonSecondary) {
+				u.sel = i
+				u.tab()
+				return
+			}
+		}
+	}
 	for i := range u.items {
 		if i >= len(u.clicks) || !u.clicks[i].Clicked(gtx) {
 			continue

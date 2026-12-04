@@ -108,6 +108,7 @@ type UI struct {
 	status    string
 
 	clicks  []widget.Clickable
+	menus   []menuTag // a tile's right-click target, by item
 	sliders map[string]*sliderState
 	scroll  int // the results' scroll, in pixels
 	wheel   int
@@ -173,6 +174,7 @@ func (u *UI) rebuild(reset bool) {
 	}
 	if len(u.clicks) < len(u.items) {
 		u.clicks = make([]widget.Clickable, len(u.items)+8)
+		u.menus = make([]menuTag, len(u.clicks))
 	}
 	u.sel = defaultSelection(u.items)
 	if u.secondary != nil || strings.TrimSpace(u.query) != "" {

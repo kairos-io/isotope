@@ -194,7 +194,7 @@ func goodAppMatch(sections []launcher.Section, q string) bool {
 			if r.Kind != launcher.KindApp {
 				continue
 			}
-			if sc, _ := launcher.Match(q, r.Title); sc >= 100 {
+			if launcher.StartsWords(q, r.Title) {
 				return true
 			}
 		}

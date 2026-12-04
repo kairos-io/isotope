@@ -211,6 +211,10 @@ func (u *UI) tile(gtx layout.Context, i int) layout.Dimensions {
 	it := u.items[i]
 	c, _ := u.data.control(it.ctl.ID)
 	size := gtx.Constraints.Max
+	// The right-click target, around the Clickable that takes the left
+	// button: a press reaches both.
+	defer clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, &u.menus[i])
 	return u.clicks[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		r := image.Rectangle{Max: size}
 		rad := guikit.Dp(gtx, 12)

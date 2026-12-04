@@ -101,7 +101,10 @@ type gioHost struct {
 	hooks   Hooks
 	cosmic  bool
 	home    string
-	refresh func()
+	ctl     launcher.Controls
+	scheme  scheme
+	upd     updates
+	ctlBusy atomic.Bool
 	drawMu  sync.Mutex
 	current atomic.Pointer[gioWindow]
 }
@@ -114,6 +117,9 @@ func newGioHost(session *dbus.Conn) *gioHost {
 	live := isLive()
 	h := &gioHost{session: session, th: guikit.NewTheme(), idx: &Index{}, cosmic: cosmic, home: home}
 	h.idx.Changed = h.invalidate
+	if !cosmic {
+		h.scheme.follow(session, h.invalidate)
+	}
 
 	var ctl launcher.Controls
 	sys, err := dbus.ConnectSystemBus()
@@ -122,6 +128,7 @@ func newGioHost(session *dbus.Conn) *gioHost {
 	} else {
 		ctl = launcher.NewControls(sys, session, appearance.ExecRunner{}, desktop, home)
 	}
+	h.ctl, h.upd.sys = ctl, sys
 	icons := launcher.NewIcons(os.Getenv)
 	h.hooks = Hooks{
 		Controls: ctl,
@@ -151,24 +158,7 @@ func newGioHost(session *dbus.Conn) *gioHost {
 			h.idx.Update(func(d *Data) { d.Catalog = cat })
 		}
 	}()
-	h.refresh = func() {
-		go func() {
-			if ctl != nil {
-				list := ctl.List()
-				h.idx.Update(func(d *Data) { d.Controls = list })
-			}
-			if sys != nil {
-				u := updateItem(sys)
-				h.idx.Update(func(d *Data) { d.Update = u })
-			}
-		}()
-	}
-	if sys != nil {
-		go func() {
-			u := updateItem(sys)
-			h.idx.Update(func(d *Data) { d.Update = u })
-		}()
-	}
+	h.upd.refresh(h.postUpdate)
 	go watchApps(dirs, func() {
 		apps, _ := launcher.LoadApps(dirs, os.Getenv("XDG_CURRENT_DESKTOP"))
 		h.idx.Update(func(d *Data) { d.Apps = apps })
@@ -183,11 +173,36 @@ func (h *gioHost) invalidate() {
 	}
 }
 
-// open makes a new window with a fresh launcher in it.
-func (h *gioHost) open(d *daemon) window {
+// postUpdate stores a fresh update row; the index redraws the window.
+func (h *gioHost) postUpdate(r *launcher.Result) {
+	h.idx.Update(func(d *Data) { d.Update = r })
+}
+
+// refresh reloads the switches and the update row in the background, one
+// load of each at a time. It never blocks.
+func (h *gioHost) refresh() {
+	if h.ctl != nil && h.ctlBusy.CompareAndSwap(false, true) {
+		go func() {
+			defer h.ctlBusy.Store(false)
+			list := h.ctl.List()
+			h.idx.Update(func(d *Data) { d.Controls = list })
+		}()
+	}
+	h.upd.refresh(h.postUpdate)
+}
+
+// prepare is the part of a Show that is not the window: it clears the
+// status, starts the refresh and picks the palette. It makes no bus call,
+// so a stuck portal or sengu-updated cannot hold a Show.
+func (h *gioHost) prepare() guikit.Palette {
 	h.idx.Update(func(d *Data) { d.Status = "" })
 	h.refresh()
-	u := newUI(h.th, h.palette(), h.idx, h.hooks)
+	return h.palette()
+}
+
+// open makes a new window with a fresh launcher in it.
+func (h *gioHost) open(d *daemon) window {
+	u := newUI(h.th, h.prepare(), h.idx, h.hooks)
 	u.animate = h.animate()
 	gw := &gioWindow{w: new(app.Window), hide: make(chan struct{}, 1)}
 	h.current.Store(gw)
@@ -196,12 +211,12 @@ func (h *gioHost) open(d *daemon) window {
 }
 
 // palette is the running theme's: COSMIC's on COSMIC, else Sengu's day
-// or night palette from the portal, as Sengu System.
+// or night palette from the portal's last known colour scheme.
 func (h *gioHost) palette() guikit.Palette {
 	if h.cosmic {
 		return guikit.CosmicPalette(cosmictheme.Load(cosmictheme.Dirs(os.Getenv, h.home), os.ReadFile))
 	}
-	return guikit.SenguPalette(portalDark(h.session))
+	return guikit.SenguPalette(h.scheme.dark())
 }
 
 // animate says whether the opening motion plays: not with
@@ -256,6 +271,9 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 	shut := func() {
 		if !closing {
 			closing = true
+			// Tell the daemon now, not at DestroyEvent: a Super+Esc in
+			// between must open a new window, not close this one again.
+			d.closed(gw)
 			w.Perform(system.ActionClose)
 		}
 	}
@@ -310,45 +328,6 @@ func menuList() []byte {
 		fmt.Fprintf(os.Stderr, "sengu-launcher: sengu-menu --list: %v\n", err)
 	}
 	return out
-}
-
-// updateItem is the update row from sengu-updated's Status, nil without
-// one (or without the daemon: it is not started for this).
-func updateItem(sys *dbus.Conn) *launcher.Result {
-	var st map[string]dbus.Variant
-	obj := sys.Object("io.kairos.SenguUpdate1", "/io/kairos/SenguUpdate1")
-	if err := obj.Call("io.kairos.SenguUpdate1.Status", dbus.FlagNoAutoStart).Store(&st); err != nil {
-		return nil
-	}
-	if r, ok := launcher.UpdateItem(st); ok {
-		return &r
-	}
-	return nil
-}
-
-// portalDark asks the desktop portal for color-scheme: light only when
-// it says light (2); dark, Sengu's default, otherwise.
-func portalDark(conn *dbus.Conn) bool {
-	if conn == nil {
-		return true
-	}
-	var v dbus.Variant
-	err := conn.Object("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop").
-		Call("org.freedesktop.portal.Settings.ReadOne", dbus.FlagNoAutoStart, "org.freedesktop.appearance", "color-scheme").Store(&v)
-	if err != nil {
-		return true
-	}
-	for range 3 {
-		switch x := v.Value().(type) {
-		case uint32:
-			return x != 2
-		case dbus.Variant:
-			v = x
-			continue
-		}
-		break
-	}
-	return true
 }
 
 // watchApps calls changed once a burst of changes in the applications

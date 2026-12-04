@@ -12,7 +12,10 @@ import (
 )
 
 // terminalPrefix is the terminal a Terminal=true entry runs in: the one
-// the variant's Super+Enter (Super+T on COSMIC) opens.
+// the variant's Super+Enter (Super+T on COSMIC) opens. Keep it in step
+// with the terminals the variants ship. /etc/sengu/session's TERMINAL_EXEC
+// is not used here: it starts the floating variant of the terminal. foot
+// ignores -e, which it accepts only for compatibility.
 func terminalPrefix(desktop string) []string {
 	switch strings.ToLower(desktop) {
 	case "i3":
