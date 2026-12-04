@@ -67,15 +67,17 @@ done
 # logout's SIGTERM) never brings up the list.
 fake sengu 'echo "sengu $*" >> "$T/ran"
 if [ "$1 $2" = "launcher toggle" ]; then
-    (sleep 1; echo "launcher exited 1" >> "$T/ran"; exit 1) </dev/null >/dev/null 2>&1 &
+    (sleep 3; echo "launcher exited 1" >> "$T/ran"; exit 1) </dev/null >/dev/null 2>&1 &
     exit 0
 fi
 exit 0'
 start=$(date +%s)
 run >/dev/null
 took=$(( $(date +%s) - start ))
-[ "$took" -lt 1 ] && ok "sengu-menu does not wait for the resident launcher" || err "sengu-menu took ${took}s"
-sleep 2
+# Whole seconds from date +%s: a prompt return can read 1, a wait for the
+# child (3 s) reads 3 or more.
+[ "$took" -le 1 ] && ok "sengu-menu does not wait for the resident launcher" || err "sengu-menu took ${took}s"
+sleep 4
 expect "a late launcher exit shows no list" "$(cat "$T/ran")" "sengu launcher toggle
 launcher exited 1"
 fake sengu 'echo "sengu $*" >> "$T/ran"
