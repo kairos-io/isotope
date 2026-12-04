@@ -91,6 +91,8 @@ Commands:
                     or one of its pages: apps, updates, desktop, look,
                     extensions, backup, security, network, bluetooth,
                     printers, users, disks, compatibility, about
+  launcher [ACTION] Sengu Launcher, the app launcher; ACTION is toggle
+                    (the default), show or hide
   help              this text
 
 Started by the desktop session and by systemd, not by hand:
@@ -196,6 +198,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdWallpaperFollow(stderr)
 	case "system":
 		return cmdSystem(args, stderr)
+	case "launcher":
+		return cmdLauncher(args, stderr)
 	case "daemon":
 		return cmdDaemon(args, stderr)
 	case "efi-boot-entry":
