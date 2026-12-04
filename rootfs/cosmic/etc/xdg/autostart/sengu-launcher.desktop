@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sengu Launcher
+Comment=The Super+Esc launcher, started hidden
+Exec=sengu-launcher --daemon
+NoDisplay=true
+OnlyShowIn=COSMIC;
+X-GNOME-Autostart-enabled=true

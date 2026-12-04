@@ -53,6 +53,9 @@ exec --no-startup-id $term
 # start-desktop opened. The update icon starts from config.d/30-update-tray.conf.
 # The agent image deletes this line.
 exec --no-startup-id sengu-welcome --login
+# Sengu Launcher, the Super+Esc panel: a daemon that shows on demand.
+# The agent image deletes this line.
+exec --no-startup-id sengu-launcher --daemon
 # Night light (xsct), if the user turned it on in an earlier session.
 exec --no-startup-id sengu-night-light restore
 # One notification when the screen is drawn in software (no Mesa driver for
@@ -231,6 +234,8 @@ for_window [class="SenguFloat"] floating enable, resize set 820 520, move positi
 for_window [class="SenguFloat" title="Keyboard shortcuts"] resize set 900 720, move position center
 # Sengu Welcome is a dialog-sized window, not a tile.
 for_window [class="sengu-welcome"] floating enable
+# The launcher is a borderless panel over every workspace.
+for_window [class="sengu-launcher"] floating enable, border pixel 0, sticky enable
 # So is Sengu System.
 for_window [class="sengu-system"] floating enable
 # And the installer, when the live session runs it as a window.

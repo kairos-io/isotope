@@ -253,6 +253,12 @@ RUN rm -f /usr/bin/sengu-welcome /usr/bin/sengu-first-run-apps \
 # No Sengu System: the appliance has no update service (the agent keeps
 # `sengu upgrade` through sudo) and no admin person. sengu-menu and the
 # tray fall back to the terminal when the app is missing.
+# No Sengu Launcher: the appliance has one i3 session and no Super+Esc
+# panel; sengu-menu falls back to its own list when `sengu launcher toggle`
+# has no daemon.
+RUN rm -f /usr/bin/sengu-launcher /etc/xdg/autostart/sengu-launcher.desktop && \
+    sed -i -e '/sengu-launcher/d' /etc/i3/config && \
+    ! grep -rhsv '^[[:space:]]*#' /etc/i3 /etc/xdg/autostart | grep -q 'sengu-launcher'
 RUN rm -f /usr/bin/sengu-system /usr/share/applications/sengu-system.desktop \
       /usr/share/icons/hicolor/scalable/apps/sengu-system.svg && \
     sed -i -e '/sengu-system/d' /etc/i3/config && \

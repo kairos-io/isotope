@@ -295,6 +295,8 @@ spawn-at-startup "sengu-noctalia"
 // when the user went through it or skipped it), and the update icon in
 // Noctalia's tray, which shows when a new Sengu is out and installs it.
 spawn-at-startup "sengu-welcome" "--login"
+// Sengu Launcher, the Super+Esc panel: a daemon that shows on demand.
+spawn-at-startup "sengu-launcher" "--daemon"
 // Not on the live desktop (sengu-not-live). Noctalia's idle lock is off by
 // default and Sengu does not turn it on, so there is no lock line to gate.
 spawn-at-startup "sengu-not-live" "sengu-update" "tray"
@@ -427,6 +429,19 @@ window-rule {
     match app-id="^sengu-system$"
     match app-id="^sengu-install$"
     open-floating true
+}
+
+// Sengu Launcher is a transparent panel at the top centre, not a column: no
+// corner clipping, shadow or border, so only its own drawing shows.
+window-rule {
+    match app-id="^sengu-launcher$"
+    open-floating true
+    open-focused true
+    default-floating-position x=0 y=96 relative-to="top"
+    geometry-corner-radius 0
+    clip-to-geometry false
+    shadow { off; }
+    draw-border-with-background false
 }
 
 // The blurred wallpaper Noctalia draws for niri's overview.

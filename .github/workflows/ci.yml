@@ -511,6 +511,8 @@ jobs:
         run: test/extensions/check-extensions-menu.sh
       - name: Sengu System from the menu, and its wiring
         run: test/system/check-system-menu.sh
+      - name: Launcher wiring (stages, session lines, agent removal)
+        run: test/launcher/check-launcher.sh --repo
       - name: Launcher first in the menu, --list, sub-choices
         run: test/launcher/check-menu-launcher.sh
       - name: Extension catalog from the registry tags

@@ -82,6 +82,8 @@ exec $term
 # waybar's tray, which shows when a new Sengu is out and installs it. Both
 # use the session bus start-desktop opened.
 exec sengu-welcome --login
+# Sengu Launcher, the Super+Esc panel: a daemon that shows on demand.
+exec sengu-launcher --daemon
 exec sengu-not-live sengu-update tray
 # One notification when the screen is drawn in software (no Mesa driver for
 # the GPU; /usr/libexec/sengu-gpu-env). Nothing otherwise.
@@ -256,6 +258,8 @@ for_window [app_id="floatterm"] floating enable, resize set 820 520, move positi
 for_window [app_id="floatterm" title="Keyboard shortcuts"] resize set 900 720, move position center
 # Sengu Welcome is a dialog-sized window, not a tile.
 for_window [app_id="sengu-welcome"] floating enable
+# The launcher is a borderless panel over every workspace.
+for_window [app_id="sengu-launcher"] floating enable, border none, sticky enable
 # So is Sengu System.
 for_window [app_id="sengu-system"] floating enable
 # And the installer, when the live session runs it as a window.

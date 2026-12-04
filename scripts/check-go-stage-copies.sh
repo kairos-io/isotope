@@ -22,6 +22,7 @@ stages=(
 	"Dockerfile install-gui-build ./cmd/sengu-install-gui"
 	"Dockerfile welcome-build ./cmd/sengu-welcome"
 	"Dockerfile system-build ./cmd/sengu-system"
+	"Dockerfile launcher-build ./cmd/sengu-launcher"
 	"Dockerfile update-build ./cmd/sengu"
 	"Dockerfile.agent agent-gobuild ./cmd/sengu-agent"
 )

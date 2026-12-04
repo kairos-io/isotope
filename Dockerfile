@@ -7081,6 +7081,47 @@ COPY --from=system-build /out/x11/sengu-system /usr/bin/sengu-system
 FROM scratch AS system-server
 FROM system-${DESKTOP} AS system
 
+# Sengu Launcher (cmd/sengu-launcher), the Spotlight-style launcher on
+# Super+Esc, a daemon the session starts (`sengu-launcher --daemon`). Built on
+# welcome-build like Sengu System, with two builds. The Wayland one (sway,
+# COSMIC, niri) links a patched Gio (patches/gio, see its README): the panel
+# is a transparent window with an input region, which stock Gio cannot do. The
+# patch applies to a copy of the module cache's Gio, and the replace goes into
+# go.mod in this stage only; patch fails the build when Gio moved and the
+# patch no longer applies. The X11 build (i3) takes stock Gio and not the
+# sengugio tag. The tests run on stock Gio, before the replace.
+FROM welcome-build AS launcher-build
+COPY pkg/launcher/ pkg/launcher/
+COPY pkg/flatpak/ pkg/flatpak/
+COPY patches/gio/ patches/gio/
+COPY cmd/sengu-launcher/ cmd/sengu-launcher/
+RUN CGO_ENABLED=1 SENGU_GUI_SKIP_SCREENSHOTS=1 go test -tags nox11,novulkan ./cmd/sengu-launcher ./pkg/launcher && \
+    CGO_ENABLED=1 go build -tags novulkan -trimpath -ldflags="-s -w" -o /out/x11/sengu-launcher ./cmd/sengu-launcher && \
+    { /out/x11/sengu-launcher --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+RUN set -e; \
+    gio_version="$(go list -m -f '{{.Version}}' gioui.org)"; \
+    test -n "$gio_version"; \
+    cp -r "$(go env GOMODCACHE)/gioui.org@${gio_version}" /gio; \
+    chmod -R u+w /gio; \
+    for p in patches/gio/*.patch; do \
+      patch -d /gio -p1 < "$p" || { echo "$p does not apply to gioui.org ${gio_version}" >&2; exit 1; }; \
+    done; \
+    go mod edit -replace gioui.org=/gio; \
+    CGO_ENABLED=1 go build -tags sengugio,nox11,novulkan -trimpath -ldflags="-s -w" -o /out/wayland/sengu-launcher ./cmd/sengu-launcher
+RUN { /out/wayland/sengu-launcher --nonsense 2>/dev/null; [ $? -eq 2 ]; }
+
+FROM scratch AS launcher-sway
+COPY --from=launcher-build /out/wayland/sengu-launcher /usr/bin/sengu-launcher
+FROM scratch AS launcher-cosmic
+COPY --from=launcher-build /out/wayland/sengu-launcher /usr/bin/sengu-launcher
+FROM scratch AS launcher-niri
+COPY --from=launcher-build /out/wayland/sengu-launcher /usr/bin/sengu-launcher
+FROM scratch AS launcher-i3
+COPY --from=launcher-build /out/x11/sengu-launcher /usr/bin/sengu-launcher
+# The server has no desktop and takes no launcher.
+FROM scratch AS launcher-server
+FROM launcher-${DESKTOP} AS launcher
+
 
 # ---------------------------------------------------------------------------
 # sengu-update: release checker, desktop notifier, `kairos-agent upgrade`
@@ -7477,6 +7518,9 @@ COPY --from=welcome / /
 # Sengu System, the variant's build (system-${DESKTOP}). The tray and
 # the Sengu menu open its pages; Dockerfile.agent removes it.
 COPY --from=system / /
+# Sengu Launcher, the variant's build (launcher-${DESKTOP}). The sessions
+# start `sengu-launcher --daemon`; Dockerfile.agent removes it.
+COPY --from=launcher / /
 # libX11's Compose tables, data only. libxkbcommon reads them for the locale,
 # and Gio stops ("xkb_compose_table_new_from_locale failed") without them;
 # they also make dead keys work in the GUI. Only i3 ships libX11 itself.
