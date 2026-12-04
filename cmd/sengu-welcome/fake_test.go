@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
+	"testing"
 )
 
 // fakeRunner answers commands from a table and records them. A command
@@ -94,4 +96,13 @@ func (in *Installer) setFinished() {
 	defer in.mu.Unlock()
 	in.running, in.started = false, true
 	in.done, in.current = in.total, ""
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
