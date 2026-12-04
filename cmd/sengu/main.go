@@ -70,6 +70,9 @@ Commands:
   backup [command]  back up this machine to a USB disk or a server; see
                     "sengu backup help"
   restore           restore a backup; see "sengu restore help"
+  migrate           on another Linux system: write its homes to an archive
+                    that "sengu restore" reads on Sengu; see
+                    "sengu migrate help"
   glibc [command]   run programs built for glibc in an Ubuntu container for
                     your user; see "sengu glibc help"
   apps [command]    your apps from Flathub: automatic updates, update now;
@@ -177,6 +180,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdBackup(args, stdin, stdout, stderr)
 	case "restore":
 		return cmdRestore(args, stdin, stdout, stderr)
+	case "migrate":
+		return cmdMigrate(args, stdin, stdout, stderr)
 	case "glibc":
 		return cmdGlibc(args, stdin, stdout, stderr)
 	case "apps":
