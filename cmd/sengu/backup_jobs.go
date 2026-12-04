@@ -71,6 +71,12 @@ func backupJobRunning(s State) bool { return s == StateBackup || s == StateResto
 // word for a run that left out some files ("Backed up, but ..."). The
 // caller holds mu and has checked that the slot is free.
 func (d *Daemon) startBackupJobLocked(state State, detail, done string, fn func(ctx context.Context, progress func(string)) (string, error)) {
+	d.startJobLocked(state, detail, done, state == StateRestore, fn)
+}
+
+// startJobLocked is startBackupJobLocked; restarts says that a job that
+// ends well asked for the restart (a whole restore).
+func (d *Daemon) startJobLocked(state State, detail, done string, restarts bool, fn func(ctx context.Context, progress func(string)) (string, error)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	j := &job{cancel: cancel, prev: d.state, prevDetail: d.detail}
 	d.job = j
@@ -94,7 +100,7 @@ func (d *Daemon) startBackupJobLocked(state State, detail, done string, fn func(
 		default:
 			d.backupResult, d.backupDetail = backupResultOK, msg
 		}
-		if state == StateRestore && err == nil {
+		if restarts && err == nil {
 			// The restore asked for the restart: nothing may start an
 			// install now.
 			d.rebooting = true
@@ -242,6 +248,121 @@ func (d *Daemon) Restore(req restoreRequest) error {
 			return msg, err
 		})
 	return nil
+}
+
+// RestoreMigration puts an archive of `sengu migrate` into this machine,
+// as a job, with no restart: the files of its user into the home of the
+// machine's one user, its Flatpak apps and its Wi-Fi networks. Refused
+// unless the machine is new, as Restore. The users and settings are held
+// while it runs: the home it writes is the one user's.
+func (d *Daemon) RestoreMigration(req restoreRequest) error {
+	usersMu.Lock()
+	defer usersMu.Unlock()
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.migrate == nil {
+		return errBackupUnavailable
+	}
+	if err := d.slotFreeLocked(); err != nil {
+		return err
+	}
+	if restoring {
+		return errRestoring
+	}
+	if ok, _ := machineIsNew(defaultBackupPaths()); !ok {
+		return errMachineInUse
+	}
+	restoring = true
+	migrate := d.migrate
+	d.startJobLocked(StateRestore, "Moving files from another Linux", "Moved", false,
+		func(ctx context.Context, progress func(string)) (string, error) {
+			defer func() {
+				usersMu.Lock()
+				settingsMu.Lock()
+				restoring = false
+				settingsMu.Unlock()
+				usersMu.Unlock()
+			}()
+			return migrate(ctx, progress, req)
+		})
+	return nil
+}
+
+// errNotMigration refuses a Sengu backup in RestoreMigration.
+var errNotMigration = errors.New("this is a backup of a Sengu machine, not an archive of sengu migrate; use Restore from a backup")
+
+// failedParts is a restore that put back some parts and not others: a
+// partial result (errPartial), saying which.
+type failedParts []string
+
+func (f failedParts) Error() string        { return "these were not restored: " + strings.Join(f, "; ") }
+func (f failedParts) Is(target error) bool { return target == errPartial }
+
+// daemonRestoreMigration is the daemon's RestoreMigration: `sengu restore
+// --from SOURCE --yes` as root, as daemonRestore, but of an archive of
+// `sengu migrate` only, and into the machine's one user whatever the name
+// of the archive's user.
+func daemonRestoreMigration(_ context.Context, progress func(string), req restoreRequest) (string, error) {
+	if !exists(restic()) {
+		return "", errBackupUnavailable
+	}
+	into, err := soleUser()
+	if err != nil {
+		return "", err
+	}
+	p := defaultBackupPaths()
+	if err := confirmSFTP(p, req.Source, req.HostKey, req.Port); err != nil {
+		return "", err
+	}
+	envFile, err := tempSecret(p.Run, "env-restore-*", strings.Join(req.Env, "\n"))
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(envFile)
+	w := &lineWriter{line: progress}
+	defer w.Flush()
+	snap := req.Snapshot
+	if snap == "" {
+		snap = "latest"
+	}
+	r := restorer{p: p, snap: snap, host: req.Host, users: userMap{}, envFile: envFile,
+		in: bufio.NewReader(strings.NewReader(req.Password + "\n")), stdout: w, stderr: w,
+		migrationParts: true, migrationOnly: true, adoptInto: into}
+	err = r.run(req.Source, true)
+	if err == nil || len(r.failed) > 0 {
+		// Files arrived: the machine is no longer new, so neither a whole
+		// restore (which would replace them) nor a second move is offered.
+		if werr := os.WriteFile(p.finishResult(), []byte("ok\n"), 0o644); werr != nil {
+			fmt.Fprintln(os.Stderr, "sengu: RestoreMigration:", werr)
+		}
+	}
+	if err != nil {
+		if len(r.failed) > 0 {
+			return "", failedParts(r.failed)
+		}
+		return "", err
+	}
+	return "Moved your files from " + r.sourceName + ".", nil
+}
+
+// soleUser is the machine's one human user, the one machineIsNew allows.
+func soleUser() (string, error) {
+	pw, err := readPasswd()
+	if err != nil {
+		return "", err
+	}
+	var humans []string
+	for _, e := range pw {
+		if isUserUID(e.uid) {
+			humans = append(humans, e.name)
+		}
+	}
+	if len(humans) != 1 {
+		return "", errMachineInUse
+	}
+	return humans[0], nil
 }
 
 // primaryGID is the primary group of the user with uid. A variable for the
@@ -627,6 +748,23 @@ func (a busAPI) BackupCancel(sender dbus.Sender) *dbus.Error {
 	return busError(a.s.d.BackupCancel())
 }
 
+// RestoreMigration puts an archive of `sengu migrate` into the machine's
+// one user, with no restart. The same checks as Restore, and the same
+// polkit action.
+func (a busAPI) RestoreMigration(sender dbus.Sender, source string, options map[string]dbus.Variant, fd dbus.UnixFD) *dbus.Error {
+	done, derr := a.s.enter()
+	if derr != nil {
+		closeFD(fd)
+		return derr
+	}
+	defer done()
+	req, derr := a.restoreArgs(sender, source, "", "", options, fd)
+	if derr != nil {
+		return derr
+	}
+	return busError(a.s.d.RestoreMigration(req))
+}
+
 // Restore puts a whole backup back and restarts. It is refused on a machine
 // that is not new before the fd is read.
 func (a busAPI) Restore(sender dbus.Sender, source, snapshot, host string, options map[string]dbus.Variant, fd dbus.UnixFD) *dbus.Error {
@@ -636,40 +774,52 @@ func (a busAPI) Restore(sender dbus.Sender, source, snapshot, host string, optio
 		return derr
 	}
 	defer done()
+	req, derr := a.restoreArgs(sender, source, snapshot, host, options, fd)
+	if derr != nil {
+		return derr
+	}
+	return busError(a.s.d.Restore(req))
+}
+
+// restoreArgs are the checks of Restore and RestoreMigration, in order:
+// the polkit action, the new machine (before the fd is read), then the
+// arguments. The caller has entered the service.
+func (a busAPI) restoreArgs(sender dbus.Sender, source, snapshot, host string, options map[string]dbus.Variant, fd dbus.UnixFD) (restoreRequest, *dbus.Error) {
+	var none restoreRequest
 	if err := a.s.authorize(sender, actionRestore); err != nil {
 		closeFD(fd)
-		return err
+		return none, err
 	}
 	if ok, _ := machineIsNew(defaultBackupPaths()); !ok {
 		closeFD(fd)
-		return busError(errMachineInUse)
+		return none, busError(errMachineInUse)
 	}
 	secrets, err := readSecrets(fd)
 	if err != nil {
-		return busError(err)
+		return none, busError(err)
 	}
 	defer clear(secrets)
 	opt, err := listOptionsFrom(options)
 	if err != nil {
-		return busError(err)
+		return none, busError(err)
 	}
 	if source != "" {
 		if err := checkBusSource(source); err != nil {
-			return busError(err)
+			return none, busError(err)
 		}
 	}
 	if err := checkEnv(secrets[1:]); err != nil {
-		return busError(err)
+		return none, busError(err)
 	}
 	if err := checkSnapshotArgs(snapshot, host); err != nil {
-		return busError(err)
+		return none, busError(err)
 	}
 	if !exists(restic()) {
-		return busError(errBackupUnavailable)
+		return none, busError(errBackupUnavailable)
 	}
-	return busError(a.s.d.Restore(restoreRequest{
+	return restoreRequest{
 		Source: source, Snapshot: snapshot, Host: host,
 		Password: secrets[0], Env: append([]string(nil), secrets[1:]...),
 		HostKey: opt.HostKey, Port: opt.Port,
-	}))
+	}, nil
 }

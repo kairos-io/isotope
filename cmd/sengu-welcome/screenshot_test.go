@@ -67,6 +67,14 @@ func fixture(t *testing.T, d Desktop) *UI {
 	return u
 }
 
+// moveChosen is the Welcome page of an admin on a new machine, with "Move
+// from another Linux" chosen.
+func moveChosen(u *UI) {
+	p := u.page().(*welcomePage)
+	p.started, p.offered = true, true
+	p.chooseMigrate()
+}
+
 // applied is a flow that set every page it could.
 func applied(u *UI) {
 	o := &u.flow.Outcome
@@ -107,6 +115,21 @@ var pages = []struct {
 	setup func(*UI)
 }{
 	{"1-welcome", Sway, 1, sizes, func(*UI) {}},
+	// An admin on a new machine: the three choices, the move chosen.
+	{"move-welcome", Sway, 1, sizes, func(u *UI) { moveChosen(u) }},
+	{"move-where", Sway, 1, sizes, func(u *UI) {
+		moveChosen(u)
+		u.hooks.USBDisks = func() ([]USBDisk, error) { return []USBDisk{usbDisk}, nil }
+		u.restoreState().loadDisks()
+		u.restoreState().wait()
+		u.restoreState().folder.Editor.SetText("laptop-sengu")
+		to(u, PRestoreWhere)
+	}},
+	{"move-done", Sway, 1, sizes, func(u *UI) {
+		moveChosen(u)
+		to(u, PMoveRun)
+		u.restoreState().run = runMoved
+	}},
 	{"shortcuts-cosmic", Cosmic, 1, sizes, func(u *UI) { to(u, PShortcuts) }},
 	{"shortcuts-sway", Sway, 1, sizes, func(u *UI) { to(u, PShortcuts) }},
 	{"ready-all-applied", Sway, 1, sizes, func(u *UI) { applied(u); to(u, PReady) }},

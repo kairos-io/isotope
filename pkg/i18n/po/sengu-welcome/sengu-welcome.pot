@@ -173,6 +173,11 @@ msgctxt "page"
 msgid "Restore"
 msgstr ""
 
+#: cmd/sengu-welcome/flow.go
+msgctxt "page"
+msgid "Move"
+msgstr ""
+
 #: cmd/sengu-welcome/live.go
 msgid "Help"
 msgstr ""
@@ -772,7 +777,15 @@ msgid "USB disk %s"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Plug in the USB disk with the archive, and choose it."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Plug in the USB disk with the backup, and choose it."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Type the folder that sengu migrate wrote on the disk."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -804,6 +817,11 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 #, go-format
+msgid "%s holds no archive."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
 msgid "%s holds no backup."
 msgstr ""
 
@@ -824,11 +842,33 @@ msgid ""
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Move your files here?"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid ""
+"The files of the archive go into your home, with your app data. The settings of your old desktop go into a folder of their own, where they have no effect. Your Flatpak apps are installed again, and your saved Wi-Fi networks are added.\n"
+"A file in your home with the same name as one in the archive is replaced. Nothing else on this machine changes, and it does not restart."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Move my files"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Restore this machine?"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Restore and restart"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The update service stopped before it said how the move went. Look in your home for your files."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move failed."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -865,7 +905,19 @@ msgid "Looking for USB disks…"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Plug in the USB disk with the archive, then click Look again."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Plug in the USB disk with the backup, then click Look again."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The folder on the disk where the backup is."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The folder that sengu migrate wrote, named after your old computer, such as laptop-sengu."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -874,10 +926,6 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Folder"
-msgstr ""
-
-#: cmd/sengu-welcome/page_restore.go
-msgid "The folder on the disk where the backup is."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -984,6 +1032,14 @@ msgid "Key of %[1]s confirmed: %[2]s"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Where is the archive?"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The USB disk or the server where sengu migrate wrote it on your old system."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Where is the backup?"
 msgstr ""
 
@@ -993,6 +1049,28 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Find the backups"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Open the archive"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The password that sengu migrate showed. Spaces and capitals do not matter."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
+msgid "Reading the archive in %s…"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The archive's password"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
+msgid "Type the password of the archive in %s."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -1031,11 +1109,51 @@ msgid "The backups there, by computer, the newest first."
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
-msgid "The restore did not start"
+msgid "Continue setup"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move did not start"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Nothing on this machine changed."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move failed"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Some of your files may already be in your home. To try again, use sengu restore --from in a terminal."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Your files are here"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Your files, your Flatpak apps and your Wi-Fi networks are on this machine. The settings of your old desktop are in the folder \"Moved from …\" in your home, with a README.txt that lists your old apps and where to get them."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Moving your files"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "This can take a long time for a big home. Leave the computer on."
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Starting the move"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Asking the update service…"
+msgstr ""
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The restore did not start"
 msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
@@ -1064,10 +1182,6 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Starting the restore"
-msgstr ""
-
-#: cmd/sengu-welcome/page_restore.go
-msgid "Asking the update service…"
 msgstr ""
 
 #: cmd/sengu-welcome/page_shortcuts.go
@@ -1106,6 +1220,14 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_welcome.go
 msgid "Bring back a machine from its Sengu backup"
+msgstr ""
+
+#: cmd/sengu-welcome/page_welcome.go
+msgid "Move from another Linux"
+msgstr ""
+
+#: cmd/sengu-welcome/page_welcome.go
+msgid "Bring your files, apps and Wi-Fi from Ubuntu, Fedora, Arch and others"
 msgstr ""
 
 #: cmd/sengu-welcome/shortcuts.go

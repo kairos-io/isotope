@@ -74,6 +74,9 @@ type Backup interface {
 	BackupHostKey(host string, port uint32) ([]string, error)
 	BackupList(source string, opt TargetOptions, cred Credentials) ([]Snapshot, error)
 	Restore(source, snapshot, host string, opt TargetOptions, cred Credentials) error
+	// RestoreMigration puts an archive of `sengu migrate` into this
+	// machine's one user, with no restart.
+	RestoreMigration(source string, opt TargetOptions, cred Credentials) error
 }
 
 // busBackup is Backup over the system bus.
@@ -148,6 +151,12 @@ func (b busBackup) BackupList(source string, opt TargetOptions, cred Credentials
 func (b busBackup) Restore(source, snapshot, host string, opt TargetOptions, cred Credentials) error {
 	return withSecrets(cred, func(fd dbus.UnixFD) error {
 		return b.call(0, 0, "Restore", nil, source, snapshot, host, optionsDict(opt), fd)
+	})
+}
+
+func (b busBackup) RestoreMigration(source string, opt TargetOptions, cred Credentials) error {
+	return withSecrets(cred, func(fd dbus.UnixFD) error {
+		return b.call(0, 0, "RestoreMigration", nil, source, optionsDict(opt), fd)
 	})
 }
 

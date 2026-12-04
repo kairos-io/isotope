@@ -229,7 +229,8 @@ type Daemon struct {
 	backup                     func(ctx context.Context, progress func(string)) (string, error)
 	export                     func(ctx context.Context, progress func(string), file string, uid, gid int) (string, error)
 	restore                    func(ctx context.Context, progress func(string), req restoreRequest) (string, error)
-	backupResult, backupDetail string // guarded by mu
+	migrate                    func(ctx context.Context, progress func(string), req restoreRequest) (string, error) // RestoreMigration
+	backupResult, backupDetail string                                                                               // guarded by mu
 
 	// staged and stagedAuto are Status.Staged and StagedAuto, guarded by
 	// mu; kept in stagedFile across idle exits.
@@ -251,7 +252,7 @@ type Daemon struct {
 // file the system is not a Sengu install this daemon may update, and
 // every mutating call is refused.
 func NewDaemon(b Backend) *Daemon {
-	d := &Daemon{backend: b, state: StateIdle, backup: daemonBackup, export: daemonExport, restore: daemonRestore}
+	d := &Daemon{backend: b, state: StateIdle, backup: daemonBackup, export: daemonExport, restore: daemonRestore, migrate: daemonRestoreMigration}
 	if e, ok := b.(ExtBackend); ok {
 		d.ext = e
 	}

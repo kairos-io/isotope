@@ -117,10 +117,15 @@ type UI struct {
 	*guikit.Theme
 	flow *Flow
 	// setupFlow is the flow Welcome started with; restoreFlow is
-	// "Restore from a backup", made when it is chosen. flow is one of them.
-	setupFlow, restoreFlow *Flow
-	// restore is the state of the restore steps, made with restoreFlow.
+	// "Restore from a backup" and migrateFlow "Move from another Linux",
+	// each made when it is chosen. flow is one of them.
+	setupFlow, restoreFlow, migrateFlow *Flow
+	// restore is the state of the restore steps, made with restoreFlow or
+	// migrateFlow, which share it (restoreState.migrate).
 	restore *restoreState
+	// moved: a move from another Linux ended; Welcome offers no restore
+	// or move again (the daemon refuses them too).
+	moved bool
 	// question is a page's question over the window (the restore's
 	// confirmation), nil when none is shown.
 	question *question

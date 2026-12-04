@@ -153,6 +153,14 @@ type restorer struct {
 	// homes,apps,network when no --only is given (the CLI). Off in the daemon, whose
 	// Restore is a whole restore with a restart: it refuses such an archive.
 	migrationParts bool
+	// migrationOnly refuses an archive that is not of `sengu migrate`
+	// (RestoreMigration). adoptInto is the local user that takes the files
+	// of the archive's user when no local user has its name, without
+	// asking (the daemon's one user). sourceName is the archive's old
+	// system, once read.
+	migrationOnly bool
+	adoptInto     string
+	sourceName    string
 }
 
 func (r *restorer) whole() bool { return r.parts == nil }
@@ -325,7 +333,11 @@ func (r *restorer) run(from string, yes bool) error {
 	if err != nil {
 		return err
 	}
+	if r.migrationOnly && !pl.migration() {
+		return errNotMigration
+	}
 	if pl.migration() {
+		r.sourceName = pl.source.Name
 		if pl, err = r.migrationPlan(filepath.Join(stage, r.p.manifest()), pl, yes); err != nil {
 			return err
 		}
@@ -756,15 +768,26 @@ func (r *restorer) migrationPlan(dir string, pl plan, yes bool) (plan, error) {
 	if err != nil {
 		return pl, err
 	}
-	if r.parts["homes"] && len(pl.homes) == 0 && len(pl.skipped) == 1 && !yes {
-		if local := r.localUsers(); len(local) == 1 {
-			old := pl.skipped[0]
-			if r.ask(fmt.Sprintf("There is no user %s here. Put the files of %s into the home of %s?", old, old, local[0])) {
+	if r.parts["homes"] && len(pl.homes) == 0 && len(pl.skipped) == 1 {
+		old := pl.skipped[0]
+		switch {
+		case r.adoptInto != "":
+			r.users[old] = r.adoptInto
+		case !yes:
+			if local := r.localUsers(); len(local) == 1 &&
+				r.ask(fmt.Sprintf("There is no user %s here. Put the files of %s into the home of %s?", old, old, local[0])) {
 				r.users[old] = local[0]
 			}
 		}
 	}
-	return r.readPlan(dir)
+	if pl, err = r.readPlan(dir); err != nil {
+		return pl, err
+	}
+	if r.adoptInto != "" && len(pl.homes) == 0 {
+		return pl, fmt.Errorf("the archive has the users %s and none of them is %s; restore it in a terminal with sengu restore --from ... --user OLD=%s",
+			strings.Join(pl.users, ", "), r.adoptInto, r.adoptInto)
+	}
+	return pl, nil
 }
 
 // localUsers are this machine's users with a home.

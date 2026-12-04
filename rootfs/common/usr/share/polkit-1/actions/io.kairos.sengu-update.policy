@@ -100,7 +100,7 @@
   </action>
 
   <action id="io.kairos.sengu-update.restore">
-    <description>Restore a whole backup onto this new machine</description>
+    <description>Restore a whole backup, or the files of another Linux system, onto this new machine</description>
     <message>Only members of the admin group can restore a backup onto this machine.</message>
     <defaults>
       <allow_any>no</allow_any>

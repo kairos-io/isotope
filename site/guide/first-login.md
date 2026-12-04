@@ -12,6 +12,7 @@ On the first page, choose one of these:
 
 - **Set up as new**: go through the steps below.
 - **Restore from a backup**: bring back a computer from its Sengu backup. See [Restore on a new computer](backup.md#restore-on-a-new-computer). Only an administrator sees this choice, and only on a new computer.
+- **Move from another Linux**: bring your files, apps and Wi-Fi networks from Ubuntu, Fedora, openSUSE, Arch Linux or Omarchy, from the archive that `sengu migrate` wrote. See [Move to Sengu from another Linux](move-from-linux.md). Only an administrator sees this choice, and only on a new computer.
 - **Skip setup**: close the window. You can open it again later.
 
 Click **Continue** to go to the next step. Click **Skip** to leave a step as it is. Click **Go back** to go to the previous step.

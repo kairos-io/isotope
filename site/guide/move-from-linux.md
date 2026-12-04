@@ -54,20 +54,39 @@ To leave out a big folder, such as your games, add `--exclude ~/Games`. To see t
 ## Restore on Sengu
 
 1. Install Sengu, and make your user in the installer. See [Install Sengu](install.md). The user name can be different from your old one.
-2. Log in, and plug in the USB disk.
-3. Open a terminal and run `sengu restore --from` with the path of the archive, for example:
+2. Plug in the USB disk, and log in.
+3. In Sengu Welcome, choose **Move from another Linux**, then click **Continue**.
+4. Choose the USB disk, and type the name of the archive's folder, for example `laptop-sengu`. If the archive is on a server, choose **A remote server** and type its address.
+5. Type the password of the archive, and click **Open the archive**.
+6. Click **Move my files**.
+7. When Welcome says **Your files are here**, click **Continue setup** to do the other steps of Welcome.
+
+Your files go into your home, even if your old user name is different.
+
+![Sengu Welcome: Move from another Linux.](../../cmd/sengu-welcome/testdata/move-welcome-1440x900.png)
+
+The restore installs your Flatpak apps again and adds your Wi-Fi networks. If Sengu already knows a network, for example the one that you joined in the installer, the restore keeps the Sengu settings for it. You do not have to restart.
+
+Sengu Welcome offers **Move from another Linux** only to an administrator, and only on a new computer: before the first setup is done, with one user, and before any backup or restore. After the move, Welcome does not offer it again.
+
+### Restore in a terminal
+
+Use the terminal for an archive that is one file (`.sengu`), on a computer that is not new, or when the archive has more than one user.
+
+1. Plug in the USB disk.
+2. Open a terminal and run `sengu restore --from` with the path of the archive, for example:
 
    ```
    sengu restore --from /run/media/anna/USB/laptop-sengu
    ```
 
-4. Type the password of the archive.
-5. If your old user name is not on Sengu, `sengu restore` asks if it can put your files into your new home. Type `y`.
-6. Read the plan, and type `y` to restore.
+3. Type the password of the archive.
+4. If your old user name is not on Sengu, `sengu restore` asks if it can put your files into your new home. Type `y`.
+5. Read the plan, and type `y` to restore.
 
-The restore installs your Flatpak apps again and adds your Wi-Fi networks. If Sengu already knows a network, for example the one that you joined in the installer, the restore keeps the Sengu settings for it. You do not have to restart.
+To put the files of an old user into a home with another name, add `--user old=new`.
 
-> **Restore from a backup** in Sengu Welcome is for backups of a Sengu computer. Use the terminal for an archive of `sengu migrate`.
+> **Restore from a backup** in Sengu Welcome is for backups of a Sengu computer. Use **Move from another Linux** for an archive of `sengu migrate`.
 
 ## After the restore
 

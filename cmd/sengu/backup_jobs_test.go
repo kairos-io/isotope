@@ -695,6 +695,7 @@ func TestRestoreAsksTheRestoreAction(t *testing.T) {
 		{"BackupExport", actionBackup, []any{"/tmp/x"}, false},
 		{"BackupCancel", actionBackup, nil, false},
 		{"Restore", actionRestore, []any{"/mnt/x", "", "", map[string]dbus.Variant{}}, true},
+		{"RestoreMigration", actionRestore, []any{"/mnt/x", map[string]dbus.Variant{}}, true},
 	} {
 		n := len(auth.questions())
 		var err *dbus.Error
@@ -1023,5 +1024,67 @@ func TestFailedPasswordWriteIsWhatTheUserSees(t *testing.T) {
 	err := initTarget(p, "rest:https://nas:8000/sengu", initOptions{Existing: true}, typed, []string{})
 	if err == nil || !strings.Contains(err.Error(), "could not try the password as typed") || strings.Contains(err.Error(), "wrong password") {
 		t.Fatalf("the user sees %v", err)
+	}
+}
+
+// TestRestoreMigrationRunsWithoutARestart: an archive of sengu migrate is
+// put back as a job on a new machine, holds the users while it runs, and
+// asks for no restart.
+func TestRestoreMigrationRunsWithoutARestart(t *testing.T) {
+	backupSetup(t)
+	newMachine(t)
+	fakeRestic(t)
+	release := make(chan struct{})
+	d, _, mu := restoreDaemon(t, release)
+	var got restoreRequest
+	d.migrate = func(ctx context.Context, progress func(string), req restoreRequest) (string, error) {
+		mu.Lock()
+		got = req
+		mu.Unlock()
+		progress("restoring the files of carla")
+		<-release
+		return "Moved your files from Omarchy.", nil
+	}
+	f := startService(t, d, &fakeAuth{allow: true})
+	if err := secretCall(t, f, "RestoreMigration", []string{"pw-123"}, "/run/media/anna/USB/laptop-sengu", map[string]dbus.Variant{}); err != nil {
+		t.Fatalf("RestoreMigration: %v", err)
+	}
+	f.waitBusState(t, StateRestore)
+	if err := addUser("ben", "Ben", false, "pw"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("addUser during the restore: %v", err)
+	}
+	close(release)
+	d.wg.Wait()
+	mu.Lock()
+	req := got
+	mu.Unlock()
+	if req.Source != "/run/media/anna/USB/laptop-sengu" || req.Password != "pw-123" {
+		t.Fatalf("got %+v", req)
+	}
+	st := d.Status()
+	if st.BackupResult != backupResultOK || st.BackupDetail != "Moved your files from Omarchy." || st.State != StateIdle {
+		t.Fatalf("after: %+v", st)
+	}
+	d.mu.Lock()
+	rebooting := d.rebooting
+	d.mu.Unlock()
+	usersMu.Lock()
+	still := restoring
+	usersMu.Unlock()
+	if rebooting || still {
+		t.Fatalf("rebooting %v, restoring %v: a migration restore does not restart", rebooting, still)
+	}
+}
+
+func TestRestoreMigrationRefusesAMachineInUse(t *testing.T) {
+	backupSetup(t)
+	newMachine(t)
+	appendLine(t, passwdFile, "ben:x:1001:1001:Ben:/home/ben:/bin/bash")
+	d, _, _ := restoreDaemon(t, make(chan struct{}))
+	f := startService(t, d, &fakeAuth{allow: true})
+	wantBusErr(t, "RestoreMigration", secretCall(t, f, "RestoreMigration", []string{"pw"}, "/mnt/x", map[string]dbus.Variant{}),
+		"Refused", "already in use")
+	if d.Status().State != StateIdle {
+		t.Fatal("the restore ran")
 	}
 }

@@ -14,13 +14,14 @@ import (
 func init() { pageMakers[PWelcome] = func(u *UI) page { return &welcomePage{basePage: basePage{u}} } }
 
 // welcomePage is the first page: the mark, the edition and version, and
-// how to set the machine up: "Set up as new", or "Restore from a backup",
-// which is offered only to an administrator, only in the full flow, and
-// only on a machine the daemon calls new (BackupStatus's can_restore).
+// how to set the machine up: "Set up as new", "Restore from a backup" or
+// "Move from another Linux". The last two are offered only to an
+// administrator, only in the full flow, and only on a machine the daemon
+// calls new (BackupStatus's can_restore).
 type welcomePage struct {
 	basePage
-	list                 widget.List
-	asNew, restore, quit widget.Clickable
+	list                       widget.List
+	asNew, restore, move, quit widget.Clickable
 
 	mu      sync.Mutex // the status call writes under it
 	wg      sync.WaitGroup
@@ -60,7 +61,7 @@ func (p *welcomePage) wait() { p.wg.Wait() }
 func (p *welcomePage) restoreOffered() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.offered
+	return p.offered && !p.u.moved
 }
 
 // restoring: "Restore from a backup" is chosen.
@@ -68,21 +69,48 @@ func (p *welcomePage) restoring() bool {
 	return p.u.restoreFlow != nil && p.u.flow == p.u.restoreFlow
 }
 
+// migrating: "Move from another Linux" is chosen.
+func (p *welcomePage) migrating() bool {
+	return p.u.migrateFlow != nil && p.u.flow == p.u.migrateFlow
+}
+
 // choose picks the flow: the restore steps, or the setup. Leaving the
-// restore drops its secrets.
+// restore (or the move) drops its secrets.
 func (p *welcomePage) choose(restore bool) {
 	u := p.u
 	switch {
-	case restore && p.restoreOffered():
+	case restore && p.restoreOffered() && !p.restoring():
+		if p.migrating() {
+			u.restoreState().leave()
+		}
 		if u.restoreFlow == nil {
 			u.restoreFlow = NewRestoreFlow()
 		}
 		u.flow = u.restoreFlow
+		u.restoreState().setMigrate(false)
 		u.restoreState().start()
-	case !restore && p.restoring():
+	case !restore && (p.restoring() || p.migrating()):
 		u.restoreState().leave()
 		u.flow = u.setupFlow
 	}
+}
+
+// chooseMigrate picks "Move from another Linux": the restore steps for an
+// archive of sengu migrate.
+func (p *welcomePage) chooseMigrate() {
+	u := p.u
+	if !p.restoreOffered() || p.migrating() {
+		return
+	}
+	if p.restoring() {
+		u.restoreState().leave()
+	}
+	if u.migrateFlow == nil {
+		u.migrateFlow = NewMigrateFlow()
+	}
+	u.flow = u.migrateFlow
+	u.restoreState().setMigrate(true)
+	u.restoreState().start()
 }
 
 func (p *welcomePage) Footer(n nav) (leading, trailing []guikit.Action) {
@@ -106,6 +134,9 @@ func (p *welcomePage) Update(gtx layout.Context) {
 	}
 	if p.restore.Clicked(gtx) {
 		p.choose(true)
+	}
+	if p.move.Clicked(gtx) {
+		p.chooseMigrate()
 	}
 }
 
@@ -151,7 +182,7 @@ func (p *welcomePage) Body(gtx layout.Context) layout.Dimensions {
 				guikit.VGap(26),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, guikit.Dp(gtx, 420))
-					return u.ChoiceCard(gtx, &p.asNew, !p.restoring(), i18n.T("Set up as new"), i18n.T("Choose the settings step by step"))
+					return u.ChoiceCard(gtx, &p.asNew, !p.restoring() && !p.migrating(), i18n.T("Set up as new"), i18n.T("Choose the settings step by step"))
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if !p.restoreOffered() {
@@ -160,6 +191,16 @@ func (p *welcomePage) Body(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Top: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, guikit.Dp(gtx, 420))
 						return u.ChoiceCard(gtx, &p.restore, p.restoring(), i18n.T("Restore from a backup"), i18n.T("Bring back a machine from its Sengu backup"))
+					})
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if !p.restoreOffered() {
+						return layout.Dimensions{}
+					}
+					return layout.Inset{Top: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, guikit.Dp(gtx, 420))
+						return u.ChoiceCard(gtx, &p.move, p.migrating(), i18n.T("Move from another Linux"),
+							i18n.T("Bring your files, apps and Wi-Fi from Ubuntu, Fedora, Arch and others"))
 					})
 				}),
 			)

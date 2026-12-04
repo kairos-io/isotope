@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -628,6 +629,32 @@ func TestMigrateAndRestoreWithRestic(t *testing.T) {
 		if !strings.Contains(string(report), w) {
 			t.Errorf("README.txt lacks %q:\n%s", w, report)
 		}
+	}
+
+	// Welcome's RestoreMigration: into the machine's one user, with no
+	// question, whatever the name.
+	os.RemoveAll(ah)
+	os.MkdirAll(ah, 0o755)
+	os.RemoveAll(restoreNMDir)
+	usersFixture(t)
+	writeLines(t, passwdFile, []string{"root:x:0:0:root:/root:/bin/bash", "anna:x:1000:1000:Anna:/home/anna:/bin/bash"})
+	if ok, why := machineIsNew(p); !ok {
+		t.Fatalf("before the daemon's restore the machine is not new: %s", why)
+	}
+	var lines []string
+	msg, err := daemonRestoreMigration(context.Background(), func(l string) { lines = append(lines, l) },
+		restoreRequest{Source: repo, Password: "pw-123"})
+	if err != nil || msg != "Moved your files from Omarchy." {
+		t.Fatalf("daemonRestoreMigration: %q %v\n%s", msg, err, strings.Join(lines, "\n"))
+	}
+	if b, _ := os.ReadFile(filepath.Join(ah, "Documents/thesis.txt")); string(b) != "chapter one\n" {
+		t.Errorf("the daemon's restore: thesis.txt %q", b)
+	}
+	if !exists(filepath.Join(restoreNMDir, "migrated-01-Home.nmconnection")) {
+		t.Error("the daemon's restore: no Wi-Fi")
+	}
+	if ok, _ := machineIsNew(p); ok {
+		t.Error("the machine is still new after a move: a whole restore would replace the files")
 	}
 
 	// The daemon's Restore is a whole restore: it refuses the archive.

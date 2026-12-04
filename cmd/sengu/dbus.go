@@ -44,7 +44,8 @@ const (
 	// and the admin group. A user changes their own password without it.
 	actionUsers = "io.kairos.sengu-update.users"
 	// actionRestore covers restoring a whole backup, which replaces the
-	// users and the settings, on a machine that is still new.
+	// users and the settings, and an archive of `sengu migrate`
+	// (RestoreMigration), on a machine that is still new.
 	actionRestore = "io.kairos.sengu-update.restore"
 	// actionFirewall covers turning the firewall on and off and the ports
 	// it lets in.
@@ -121,6 +122,11 @@ const busIntrospection = introspect.IntrospectDeclarationString + `<node>
       <arg name="source" type="s" direction="in"/>
       <arg name="snapshot" type="s" direction="in"/>
       <arg name="host" type="s" direction="in"/>
+      <arg name="options" type="a{sv}" direction="in"/>
+      <arg name="secrets" type="h" direction="in"/>
+    </method>
+    <method name="RestoreMigration">
+      <arg name="source" type="s" direction="in"/>
       <arg name="options" type="a{sv}" direction="in"/>
       <arg name="secrets" type="h" direction="in"/>
     </method>

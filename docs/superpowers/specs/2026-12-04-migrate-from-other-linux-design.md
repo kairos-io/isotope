@@ -1,8 +1,8 @@
 # Move to Sengu from another Linux
 
 Status: v1 built (2026-12-04): `sengu migrate`, the restore changes, app
-data for the Flatpaks, the release archive, the user guide. Phase 2 (Welcome)
-is not built. Decided with the user: ride the restore path, and give a clean
+data for the Flatpaks, the release archive, the user guide; then Wi-Fi and
+Phase 2 (Welcome). The live ISO's archive writer is next. Decided with the user: ride the restore path, and give a clean
 desktop in v1. "As built" notes below say where the build differs from the
 first design.
 
@@ -371,15 +371,38 @@ archive with no change. The changes above are for a clear first run.
 
 ## Phase 2: Welcome
 
-Sengu Welcome offers "Restore from a backup" to an admin on a new machine,
-and its `Restore` daemon call runs a whole restore and a restart. Add "Move
-from another Linux" next to it, on every variant: the same steps for where
-the archive is and its password, then a parts restore into the user the
-installer made, with no restart. `sengu-updated` has no parts restore call
-today; add one (`RestoreParts`, same polkit action
-`io.kairos.sengu-update.restore`, the same new-machine rule), and translate
-the new strings (`sengu-welcome` domain, `go run ./tools/i18n update`).
-Update the Backup and restore and First-login welcome rows of CLAUDE.md.
+Built. Sengu Welcome offers "Move from another Linux" next to "Restore from
+a backup", on every variant, under the same rule (an admin, the full flow,
+BackupStatus's `can_restore`).
+
+- Steps (`MigratePages`): Welcome, Where, Password, Move. They are the
+  restore's pages with `restoreState.migrate` set: other words, an empty
+  folder field (the archive's folder is `<old hostname>-sengu`), no choice
+  of a backup (the archive has one), and the confirmation over the Password
+  step once `BackupList` has answered.
+- The daemon call is `RestoreMigration(source, options, secrets)`, not the
+  `RestoreParts` planned here: it takes no parts and no user, only an
+  archive of `sengu migrate` (a Sengu backup is refused). Same polkit action
+  (`io.kairos.sengu-update.restore`), the same machine-is-new rule and
+  argument checks as `Restore` (shared `restoreArgs`), the same job slot
+  and `StateRestore`, but no restart. It runs `restorer` with
+  `migrationOnly` and `adoptInto` (the machine's one user): the archive's
+  user goes into that home whatever the names. An archive with several
+  users and none of that name is refused (use the terminal with `--user`).
+- When files arrived (success, or some parts left out), the daemon writes
+  `restore-result`, so the machine is no longer new: neither a whole restore,
+  which would replace the files, nor a second move is offered or allowed.
+- After the move, "Continue setup" goes on with the setup flow from the page
+  after Welcome; the stamp is written as for any setup. A refused move goes
+  back to Where; a failed one goes on too (files may have arrived).
+- Welcome cannot read a `.sengu` file on a USB disk (the daemon's
+  `uuid:` sources are folders); the guide sends that case to the terminal.
+
+## Live ISO
+
+Planned next, at the user's request: the live desktop writes an archive from
+the old system's disk to a USB drive, before the installer erases it, so
+nothing has to be downloaded on the old system.
 
 ## Later
 

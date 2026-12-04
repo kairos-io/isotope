@@ -87,6 +87,14 @@ func (f *fakeBackup) Restore(source, snapshot, host string, opt TargetOptions, c
 	return f.restErr
 }
 
+func (f *fakeBackup) RestoreMigration(source string, opt TargetOptions, cred Credentials) error {
+	f.record("RestoreMigration " + source)
+	f.mu.Lock()
+	f.creds, f.opts = append(f.creds, cred), append(f.opts, opt)
+	f.mu.Unlock()
+	return f.restErr
+}
+
 func (f *fakeBackup) called() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -380,7 +388,7 @@ func TestRestoreJobFailureIsShown(t *testing.T) {
 	// The daemon's job also fails after it moved the files and asked for
 	// the restart: the step never says nothing changed, and offers no Go
 	// back.
-	title, sub := runTexts(runFailed)
+	title, sub := runTexts(runFailed, false)
 	if title != "The restore failed" || strings.Contains(sub, "stays as it was") || !strings.Contains(sub, "may restart") {
 		t.Fatalf("%q, %q", title, sub)
 	}
@@ -543,5 +551,152 @@ func TestRestoreStepsDraw(t *testing.T) {
 		rs.run, rs.runMsg = v, "the daemon's words"
 		rs.mu.Unlock()
 		frame(u)
+	}
+}
+
+var archive = []Snapshot{{ID: "cccc3333", Host: "laptop", Time: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC).Unix()}}
+
+// migrateAt goes through Welcome, with "Move from another Linux", to the
+// Where step.
+func migrateAt(t *testing.T, b *fakeBackup) (*UI, *recorder, *welcomePage, *restoreState) {
+	t.Helper()
+	u, r, p := welcomeWith(t, b, true)
+	p.chooseMigrate()
+	if got := u.flow.Pages(); !slices.Equal(got, []PageID{PWelcome, PRestoreWhere, PRestorePassword, PMoveRun}) {
+		t.Fatalf("pages %v", got)
+	}
+	u.next()
+	rs := u.restoreState()
+	rs.poll = time.Millisecond
+	rs.wait()
+	return u, r, p, rs
+}
+
+// A move: the archive's folder, its password, one question, then
+// RestoreMigration, no restart, and the setup goes on from Language.
+func TestMoveFromAnotherLinux(t *testing.T) {
+	b := &fakeBackup{status: newMachine, snaps: archive, jobs: []JobStatus{{State: "restore"}, {State: "idle", Result: "ok"}}}
+	u, r, p, rs := migrateAt(t, b)
+	if _, problem := rs.formTarget(); !strings.Contains(problem, "sengu migrate") {
+		t.Fatalf("an empty folder: %q", problem)
+	}
+	rs.folder.Editor.SetText("laptop-sengu")
+	u.next()
+	passwordStep(t, u, rs, "abcdef-ghijkl")
+	if got := b.called(); !slices.Contains(got, "BackupList uuid:1234-ABCD/laptop-sengu") {
+		t.Fatalf("calls %v", got)
+	}
+	// No choice of a backup: the question comes over the Password step.
+	if u.flow.Current() != PRestorePassword || u.question == nil || u.focus != &rs.cancel {
+		t.Fatalf("on %s, question %v", u.flow.Current(), u.question)
+	}
+	if !strings.Contains(u.question.body, "does not restart") {
+		t.Fatalf("body %q", u.question.body)
+	}
+	rs.confirm()
+	rs.wait()
+	if got := b.called(); !slices.Contains(got, "RestoreMigration uuid:1234-ABCD/laptop-sengu") || slices.ContainsFunc(got, func(c string) bool { return strings.HasPrefix(c, "Restore ") }) {
+		t.Fatalf("calls %v", got)
+	}
+	if c, _ := b.lastCred(); c.Password != "abcdef-ghijkl" {
+		t.Fatalf("cred %+v", c)
+	}
+	if rs.holdsSecrets() {
+		t.Fatal("the secrets are kept after the move started")
+	}
+	rs.waitJob()
+	if v, msg := rs.runView(); v != runMoved || msg != "" {
+		t.Fatalf("view %v %q", v, msg)
+	}
+	if u.restoreStarted() {
+		t.Fatal("a move counts as a restore that restarts")
+	}
+	// Continue setup: the setup flow, from the page after Welcome.
+	u.next()
+	if u.flow != u.setupFlow || u.flow.Current() != PLanguage {
+		t.Fatalf("on %s", u.flow.Current())
+	}
+	if p.restoreOffered() {
+		t.Fatal("Welcome still offers a restore after the move")
+	}
+	// The setup writes its stamp as always.
+	r.requestClose()
+	u.answerSkip(true)
+	if len(r.stamps) != 1 {
+		t.Fatalf("stamps %v", r.stamps)
+	}
+}
+
+// A move that left parts out still goes on, and says what.
+func TestMoveWithPartsLeftOut(t *testing.T) {
+	b := &fakeBackup{status: newMachine, snaps: archive,
+		jobs: []JobStatus{{State: "idle", Result: "partial", Detail: "Moved, but these were not restored: the app org.example.App."}}}
+	u, _, _, rs := migrateAt(t, b)
+	rs.folder.Editor.SetText("laptop-sengu")
+	u.next()
+	passwordStep(t, u, rs, "pw")
+	rs.confirm()
+	rs.wait()
+	rs.waitJob()
+	if v, msg := rs.runView(); v != runMoved || !strings.Contains(msg, "org.example.App") {
+		t.Fatalf("view %v %q", v, msg)
+	}
+}
+
+// A refused move goes back to Where; a failed one goes on with the setup.
+func TestMoveRefusedAndFailed(t *testing.T) {
+	b := &fakeBackup{status: newMachine, snaps: archive, restErr: errors.New("this is a backup of a Sengu machine")}
+	u, _, _, rs := migrateAt(t, b)
+	rs.folder.Editor.SetText("laptop-sengu")
+	u.next()
+	passwordStep(t, u, rs, "pw")
+	rs.confirm()
+	rs.wait()
+	if v, msg := rs.runView(); v != runRefused || !strings.Contains(msg, "Sengu machine") {
+		t.Fatalf("view %v %q", v, msg)
+	}
+	u.prev()
+	if u.flow.Current() != PRestoreWhere {
+		t.Fatalf("on %s", u.flow.Current())
+	}
+
+	b2 := &fakeBackup{status: newMachine, snaps: archive, jobs: []JobStatus{{State: "idle", Result: "failed", Detail: "restic restore: exit 1"}}}
+	u, _, _, rs = migrateAt(t, b2)
+	rs.folder.Editor.SetText("laptop-sengu")
+	u.next()
+	passwordStep(t, u, rs, "pw")
+	rs.confirm()
+	rs.wait()
+	rs.waitJob()
+	if v, msg := rs.runView(); v != runFailed || msg != "restic restore: exit 1" {
+		t.Fatalf("view %v %q", v, msg)
+	}
+	u.next()
+	if u.flow != u.setupFlow || u.flow.Current() != PLanguage {
+		t.Fatalf("after a failed move: on %s", u.flow.Current())
+	}
+}
+
+// Switching between the restore and the move keeps the folder of each and
+// drops the secrets.
+func TestSwitchingBetweenRestoreAndMove(t *testing.T) {
+	u, _, p := welcomeWith(t, &fakeBackup{status: newMachine}, true)
+	p.choose(true)
+	rs := u.restoreState()
+	if rs.folder.Editor.Text() != defaultFolder {
+		t.Fatalf("restore folder %q", rs.folder.Editor.Text())
+	}
+	rs.pw.Editor.SetText("secret")
+	p.chooseMigrate()
+	if !rs.migrate || rs.folder.Editor.Text() != "" || rs.holdsSecrets() || u.flow != u.migrateFlow {
+		t.Fatalf("migrate %v folder %q secrets %v", rs.migrate, rs.folder.Editor.Text(), rs.holdsSecrets())
+	}
+	p.choose(true)
+	if rs.migrate || rs.folder.Editor.Text() != defaultFolder || u.flow != u.restoreFlow {
+		t.Fatal("back to the restore")
+	}
+	p.choose(false)
+	if u.flow != u.setupFlow {
+		t.Fatal("back to the setup")
 	}
 }

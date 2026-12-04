@@ -8,6 +8,11 @@ package main
 // polkit, the password. Secrets reach it only through a pipe fd, and the
 // steps drop them after each submit, on Go back and when the restore is
 // left.
+//
+// "Move from another Linux" (restoreState.migrate) uses the same steps for
+// an archive of `sengu migrate`, without the choice of a backup: the
+// question comes over the Password step, RestoreMigration puts the files
+// into this user with no restart, and the setup goes on after it.
 
 import (
 	"errors"
@@ -30,6 +35,7 @@ func init() {
 	pageMakers[PRestorePassword] = func(u *UI) page { return &restorePasswordPage{restorePage: restorePage{u.restoreState()}} }
 	pageMakers[PRestoreBackup] = func(u *UI) page { return &restoreBackupPage{restorePage: restorePage{u.restoreState()}} }
 	pageMakers[PRestoreRun] = func(u *UI) page { return &restoreRunPage{restorePage: restorePage{u.restoreState()}} }
+	pageMakers[PMoveRun] = pageMakers[PRestoreRun]
 }
 
 // runView is what the last step shows.
@@ -42,6 +48,7 @@ const (
 	runRunning            // the job runs
 	runFailed             // the job failed; the machine stays as it was
 	runRestarting         // the job ended well; the machine restarts
+	runMoved              // a move ended (well, or with parts left out): the setup goes on
 )
 
 // jobPoll is how often the last step asks how the restore goes.
@@ -62,8 +69,9 @@ type restoreState struct {
 	wg    sync.WaitGroup // the short calls
 	jobWG sync.WaitGroup // the job's watch
 
-	once bool          // start ran
-	poll time.Duration // jobPoll; shorter in the tests
+	once    bool          // start ran
+	poll    time.Duration // jobPoll; shorter in the tests
+	migrate bool          // "Move from another Linux": an archive of sengu migrate
 
 	// Where.
 	where, remote, disk string // disk is a UUID, "" for the first
@@ -129,7 +137,8 @@ func (u *UI) restoreState() *restoreState {
 	return u.restore
 }
 
-// restoreStarted: the daemon took a restore, which ends in the restart.
+// restoreStarted: the daemon took a restore, which ends in the restart. A
+// move does not restart: the setup goes on, and writes its stamp.
 func (u *UI) restoreStarted() bool {
 	r := u.restore
 	if r == nil {
@@ -137,7 +146,22 @@ func (u *UI) restoreStarted() bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.started
+	return r.started && !r.migrate
+}
+
+// setMigrate turns the steps into those of a move (or back). The folder
+// of a backup is sengu-backup; the folder of an archive is named after the
+// old computer, so the field starts empty.
+func (r *restoreState) setMigrate(m bool) {
+	if r.migrate == m {
+		return
+	}
+	r.migrate = m
+	if m {
+		r.folder.Editor.SetText("")
+	} else {
+		r.folder.Editor.SetText(defaultFolder)
+	}
 }
 
 // start lists the USB disks, once.
@@ -280,7 +304,13 @@ func (r *restoreState) formTarget() (setupTarget, string) {
 	if r.where == whereUSB {
 		d, ok := pickDisk(r.disksNow(), r.disk)
 		if !ok {
+			if r.migrate {
+				return setupTarget{}, i18n.T("Plug in the USB disk with the archive, and choose it.")
+			}
 			return setupTarget{}, i18n.T("Plug in the USB disk with the backup, and choose it.")
+		}
+		if r.migrate && strings.TrimSpace(r.folder.Editor.Text()) == "" {
+			return setupTarget{}, i18n.T("Type the folder that sengu migrate wrote on the disk.")
 		}
 		t, err := usbTarget(d, r.folder.Editor.Text())
 		if err != nil {
@@ -455,6 +485,8 @@ func (r *restoreState) list() {
 		switch {
 		case err != nil:
 			r.listErr = errText(err)
+		case len(snaps) == 0 && r.migrate:
+			r.listErr = i18n.Tf("%s holds no archive.", t.name)
 		case len(snaps) == 0:
 			r.listErr = i18n.Tf("%s holds no backup.", t.name)
 		default:
@@ -471,13 +503,18 @@ func (r *restoreState) listError() string {
 	return r.listErr
 }
 
-// settle goes on to the backups when BackupList has answered.
+// settle goes on to the backups when BackupList has answered; a move,
+// whose archive has one, asks to confirm at once.
 func (r *restoreState) settle() {
 	r.mu.Lock()
 	go1 := r.listed
 	r.listed = false
 	r.mu.Unlock()
 	if go1 && r.u.flow.Current() == PRestorePassword {
+		if r.migrate {
+			r.askConfirm()
+			return
+		}
 		r.u.flow.Next()
 	}
 }
@@ -542,6 +579,28 @@ func (r *restoreState) askConfirm() {
 	if !ok {
 		return
 	}
+	if r.migrate {
+		u.ask(&question{
+			title: i18n.T("Move your files here?"),
+			body: i18n.T("The files of the archive go into your home, with your app data. The settings of your old desktop go into a folder of their own, " +
+				"where they have no effect. Your Flatpak apps are installed again, and your saved Wi-Fi networks are added.\n" +
+				"A file in your home with the same name as one in the archive is replaced. Nothing else on this machine changes, and it does not restart."),
+			actions: []guikit.Action{
+				{Click: &r.cancel, Kind: guikit.ButtonSecondary, Label: i18n.T("Cancel")},
+				{Click: &r.yes, Kind: guikit.ButtonPrimary, Label: i18n.T("Move my files")},
+			},
+			update: func(gtx layout.Context) {
+				if r.cancel.Clicked(gtx) {
+					r.cancelAsk()
+				}
+				if r.yes.Clicked(gtx) {
+					r.confirm()
+				}
+			},
+			esc: r.cancelAsk,
+		}, &r.cancel)
+		return
+	}
 	s := r.chosenSnapshot()
 	u.ask(&question{
 		title: i18n.T("Restore this machine?"),
@@ -577,7 +636,7 @@ func (r *restoreState) confirm() {
 		r.mu.Unlock()
 		return
 	}
-	cred, t, s := *r.cred, *r.target, r.snaps[r.chosen]
+	cred, t, s, migrate := *r.cred, *r.target, r.snaps[r.chosen], r.migrate
 	r.cred = nil
 	r.target = &setupTarget{target: t.target, name: t.name, opt: t.opt}
 	r.run, r.runMsg = runStarting, ""
@@ -586,7 +645,12 @@ func (r *restoreState) confirm() {
 	r.wg.Add(1)
 	go func() {
 		defer r.wg.Done()
-		err := b.Restore(t.target, s.ID, s.Host, t.opt, cred)
+		var err error
+		if migrate {
+			err = b.RestoreMigration(t.target, t.opt, cred)
+		} else {
+			err = b.Restore(t.target, s.ID, s.Host, t.opt, cred)
+		}
 		r.mu.Lock()
 		if err != nil {
 			r.run, r.runMsg = runRefused, errText(err)
@@ -608,6 +672,9 @@ func (r *restoreState) confirm() {
 // restart ("some parts were not restored"). So every failure counts as
 // "the machine may have changed": started stays true (no stamp, no Go
 // back).
+//
+// A move does not restart, so the daemon stays: its result says how the
+// move went. If it cannot be asked, the move may or may not be done.
 func (r *restoreState) watch(b Backup, every time.Duration) {
 	defer r.jobWG.Done()
 	for {
@@ -618,6 +685,19 @@ func (r *restoreState) watch(b Backup, every time.Duration) {
 		}
 		r.mu.Lock()
 		switch {
+		case r.migrate && err != nil:
+			r.run, r.runMsg = runFailed, i18n.T("The update service stopped before it said how the move went. Look in your home for your files.")
+		case r.migrate && err == nil && js.Result == "failed":
+			r.run, r.runMsg = runFailed, js.Detail
+			if r.runMsg == "" {
+				r.runMsg = i18n.T("The move failed.")
+			}
+		case r.migrate:
+			// "partial" says what was left out, in the daemon's words.
+			r.run, r.runMsg = runMoved, ""
+			if js.Result == "partial" {
+				r.runMsg = js.Detail
+			}
 		case err == nil && js.Result == "failed":
 			r.run, r.runMsg = runFailed, js.Detail
 			if r.runMsg == "" {
@@ -821,6 +901,8 @@ func (p *restoreWherePage) Body(gtx layout.Context) layout.Dimensions {
 			kids = append(kids, r.warning(disksErr))
 		case loadingDisks && len(disks) == 0:
 			kids = append(kids, r.dim(i18n.T("Looking for USB disks…")))
+		case len(disks) == 0 && r.migrate:
+			kids = append(kids, r.text(i18n.T("Plug in the USB disk with the archive, then click Look again.")))
 		case len(disks) == 0:
 			kids = append(kids, r.text(i18n.T("Plug in the USB disk with the backup, then click Look again.")))
 		}
@@ -837,8 +919,12 @@ func (p *restoreWherePage) Body(gtx layout.Context) layout.Dimensions {
 				return u.ChoiceCard(gtx, k, on.UUID == d.UUID, diskName(d), d.FSType+" · "+humanSize(d.Size))
 			}))
 		}
+		hint := i18n.T("The folder on the disk where the backup is.")
+		if r.migrate {
+			hint = i18n.T("The folder that sengu migrate wrote, named after your old computer, such as laptop-sengu.")
+		}
 		kids = append(kids, guikit.VGap(10), r.button(&r.rescan, i18n.T("Look again"), !loadingDisks), guikit.VGap(14),
-			r.field(i18n.T("Folder"), r.folder, i18n.T("The folder on the disk where the backup is.")))
+			r.field(i18n.T("Folder"), r.folder, hint))
 	} else {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			var cs []layout.FlexChild
@@ -930,6 +1016,9 @@ func (p *restoreWherePage) Body(gtx layout.Context) layout.Dimensions {
 	if problem != "" {
 		kids = append(kids, guikit.VGap(8), r.dim(problem))
 	}
+	if r.migrate {
+		return r.step(gtx, &p.list, i18n.T("Where is the archive?"), i18n.T("The USB disk or the server where sengu migrate wrote it on your old system."), kids...)
+	}
 	return r.step(gtx, &p.list, i18n.T("Where is the backup?"), i18n.T("A USB disk, or the server this machine backed up to."), kids...)
 }
 
@@ -946,7 +1035,11 @@ func (p *restorePasswordPage) holding() bool {
 }
 
 func (p *restorePasswordPage) Footer(n nav) (leading, trailing []guikit.Action) {
-	return p.footer(n, i18n.T("Find the backups"), p.holding() || !pwOK(p.r.pw.Editor.Text()))
+	label := i18n.T("Find the backups")
+	if p.r.migrate {
+		label = i18n.T("Open the archive")
+	}
+	return p.footer(n, label, p.holding() || !pwOK(p.r.pw.Editor.Text()))
 }
 
 func (p *restorePasswordPage) Continue() { p.r.list() }
@@ -980,6 +1073,18 @@ func (p *restorePasswordPage) Body(gtx layout.Context) layout.Dimensions {
 	if !r.pwFocused {
 		r.pwFocused = true
 		gtx.Execute(key.FocusCmd{Tag: &r.pw.Editor})
+	}
+	if r.migrate {
+		kids := []layout.FlexChild{
+			r.field(i18n.T("Password"), r.pw, i18n.T("The password that sengu migrate showed. Spaces and capitals do not matter.")),
+		}
+		switch {
+		case listing:
+			kids = append(kids, r.dim(i18n.Tf("Reading the archive in %s…", name)))
+		case listErr != "":
+			kids = append(kids, r.warning(listErr))
+		}
+		return r.step(gtx, &p.list, i18n.T("The archive's password"), i18n.Tf("Type the password of the archive in %s.", name), kids...)
 	}
 	kids := []layout.FlexChild{
 		r.field(i18n.T("Password"), r.pw, i18n.T("The password shown when the backup was set up. For a key shown by Sengu, spaces and capitals do not matter.")),
@@ -1065,14 +1170,38 @@ func (p *restoreRunPage) holding() bool {
 	return v != runRefused
 }
 
+// moveOver: a move ended, well or not; the setup can go on.
+func (p *restoreRunPage) moveOver() bool {
+	v, _ := p.r.runView()
+	return p.r.migrate && (v == runMoved || v == runFailed)
+}
+
 func (p *restoreRunPage) Footer(n nav) (leading, trailing []guikit.Action) {
+	if p.moveOver() {
+		c := *n.Continue
+		c.Label, c.Disabled = i18n.T("Continue setup"), false
+		return nil, []guikit.Action{c}
+	}
 	if p.holding() {
 		return nil, nil
 	}
 	return []guikit.Action{*n.Back}, nil
 }
 
-func (p *restoreRunPage) Continue() {}
+// Continue after a move goes on with the setup, from the page after
+// Welcome. The files that arrived stay whatever the setup does.
+func (p *restoreRunPage) Continue() {
+	if !p.moveOver() {
+		return
+	}
+	u := p.r.u
+	p.r.leave()
+	u.moved = true
+	u.flow = u.setupFlow
+	if u.flow.Current() == PWelcome {
+		u.flow.Next()
+	}
+}
 
 // goBack goes to Where after a refusal: the secrets went with Restore, so
 // the steps ask them again.
@@ -1087,8 +1216,23 @@ func (p *restoreRunPage) goBack() {
 
 func (p *restoreRunPage) Update(layout.Context) {}
 
-// runTexts are the heading and the line of the last step for v.
-func runTexts(v runView) (title, sub string) {
+// runTexts are the heading and the line of the last step for v; migrate
+// for a move.
+func runTexts(v runView, migrate bool) (title, sub string) {
+	if migrate {
+		switch v {
+		case runRefused:
+			return i18n.T("The move did not start"), i18n.T("Nothing on this machine changed.")
+		case runFailed:
+			return i18n.T("The move failed"), i18n.T("Some of your files may already be in your home. To try again, use sengu restore --from in a terminal.")
+		case runMoved:
+			return i18n.T("Your files are here"), i18n.T("Your files, your Flatpak apps and your Wi-Fi networks are on this machine. " +
+				"The settings of your old desktop are in the folder \"Moved from …\" in your home, with a README.txt that lists your old apps and where to get them.")
+		case runRunning:
+			return i18n.T("Moving your files"), i18n.T("This can take a long time for a big home. Leave the computer on.")
+		}
+		return i18n.T("Starting the move"), i18n.T("Asking the update service…")
+	}
 	switch v {
 	case runRefused:
 		return i18n.T("The restore did not start"), i18n.T("Nothing on this machine changed.")
@@ -1105,8 +1249,8 @@ func runTexts(v runView) (title, sub string) {
 func (p *restoreRunPage) Body(gtx layout.Context) layout.Dimensions {
 	r := p.r
 	v, msg := r.runView()
-	title, sub := runTexts(v)
-	if v == runRefused || v == runFailed {
+	title, sub := runTexts(v, r.migrate)
+	if v == runRefused || v == runFailed || (v == runMoved && msg != "") {
 		return r.step(gtx, &p.list, title, sub, r.warning(msg))
 	}
 	return r.step(gtx, &p.list, title, sub)

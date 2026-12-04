@@ -175,6 +175,11 @@ msgctxt "page"
 msgid "Restore"
 msgstr "Restauración"
 
+#: cmd/sengu-welcome/flow.go
+msgctxt "page"
+msgid "Move"
+msgstr "Traslado"
+
 #: cmd/sengu-welcome/live.go
 msgid "Help"
 msgstr "Ayuda"
@@ -774,8 +779,16 @@ msgid "USB disk %s"
 msgstr "Disco USB %s"
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Plug in the USB disk with the archive, and choose it."
+msgstr "Conecte el disco USB con el archivo y elíjalo."
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Plug in the USB disk with the backup, and choose it."
 msgstr "Conecte el disco USB con la copia de seguridad y elíjalo."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Type the folder that sengu migrate wrote on the disk."
+msgstr "Escriba la carpeta que sengu migrate creó en el disco."
 
 #: cmd/sengu-welcome/page_restore.go
 #, go-format
@@ -806,6 +819,11 @@ msgstr "el servidor no envió ninguna clave"
 
 #: cmd/sengu-welcome/page_restore.go
 #, go-format
+msgid "%s holds no archive."
+msgstr "%s no contiene ningún archivo."
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
 msgid "%s holds no backup."
 msgstr "%s no contiene ninguna copia de seguridad."
 
@@ -830,12 +848,36 @@ msgstr ""
 "Lo que hay ahora en este equipo se reemplaza. Al final el equipo se reinicia."
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Move your files here?"
+msgstr "¿Mover sus archivos aquí?"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid ""
+"The files of the archive go into your home, with your app data. The settings of your old desktop go into a folder of their own, where they have no effect. Your Flatpak apps are installed again, and your saved Wi-Fi networks are added.\n"
+"A file in your home with the same name as one in the archive is replaced. Nothing else on this machine changes, and it does not restart."
+msgstr ""
+"El contenido del archivo va a su carpeta personal, con los datos de sus aplicaciones. La configuración de su escritorio anterior va a una carpeta aparte, donde no tiene efecto. Sus aplicaciones Flatpak se instalan de nuevo y se añaden sus redes Wi-Fi guardadas.\n"
+"Un archivo de su carpeta personal con el mismo nombre que uno del archivo se reemplaza. Nada más cambia en este equipo, y no se reinicia."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Move my files"
+msgstr "Mover mis archivos"
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Restore this machine?"
 msgstr "¿Restaurar este equipo?"
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Restore and restart"
 msgstr "Restaurar y reiniciar"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The update service stopped before it said how the move went. Look in your home for your files."
+msgstr "El servicio de actualización se detuvo antes de indicar cómo fue el traslado. Busque sus archivos en su carpeta personal."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move failed."
+msgstr "El traslado falló."
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "The restore failed."
@@ -871,8 +913,20 @@ msgid "Looking for USB disks…"
 msgstr "Buscando discos USB…"
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Plug in the USB disk with the archive, then click Look again."
+msgstr "Conecte el disco USB con el archivo y pulse Volver a buscar."
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Plug in the USB disk with the backup, then click Look again."
 msgstr "Conecte el disco USB con la copia de seguridad y pulse Volver a buscar."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The folder on the disk where the backup is."
+msgstr "La carpeta del disco donde está la copia de seguridad."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The folder that sengu migrate wrote, named after your old computer, such as laptop-sengu."
+msgstr "La carpeta que creó sengu migrate, con el nombre de su equipo anterior, por ejemplo laptop-sengu."
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Look again"
@@ -881,10 +935,6 @@ msgstr "Volver a buscar"
 #: cmd/sengu-welcome/page_restore.go
 msgid "Folder"
 msgstr "Carpeta"
-
-#: cmd/sengu-welcome/page_restore.go
-msgid "The folder on the disk where the backup is."
-msgstr "La carpeta del disco donde está la copia de seguridad."
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Address"
@@ -990,6 +1040,14 @@ msgid "Key of %[1]s confirmed: %[2]s"
 msgstr "Clave de %[1]s confirmada: %[2]s"
 
 #: cmd/sengu-welcome/page_restore.go
+msgid "Where is the archive?"
+msgstr "¿Dónde está el archivo?"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The USB disk or the server where sengu migrate wrote it on your old system."
+msgstr "El disco USB o el servidor donde sengu migrate lo escribió desde su sistema anterior."
+
+#: cmd/sengu-welcome/page_restore.go
 msgid "Where is the backup?"
 msgstr "¿Dónde está la copia de seguridad?"
 
@@ -1000,6 +1058,28 @@ msgstr "Un disco USB, o el servidor en el que este equipo hizo la copia de segur
 #: cmd/sengu-welcome/page_restore.go
 msgid "Find the backups"
 msgstr "Buscar las copias"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Open the archive"
+msgstr "Abrir el archivo"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The password that sengu migrate showed. Spaces and capitals do not matter."
+msgstr "La contraseña que mostró sengu migrate. Los espacios y las mayúsculas no importan."
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
+msgid "Reading the archive in %s…"
+msgstr "Leyendo el archivo en %s…"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The archive's password"
+msgstr "La contraseña del archivo"
+
+#: cmd/sengu-welcome/page_restore.go
+#, go-format
+msgid "Type the password of the archive in %s."
+msgstr "Escriba la contraseña del archivo en %s."
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "The password shown when the backup was set up. For a key shown by Sengu, spaces and capitals do not matter."
@@ -1037,12 +1117,52 @@ msgid "The backups there, by computer, the newest first."
 msgstr "Las copias de seguridad que hay, por equipo, de la más reciente a la más antigua."
 
 #: cmd/sengu-welcome/page_restore.go
-msgid "The restore did not start"
-msgstr "La restauración no se inició"
+msgid "Continue setup"
+msgstr "Continuar la configuración"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move did not start"
+msgstr "El traslado no se inició"
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "Nothing on this machine changed."
 msgstr "No cambió nada en este equipo."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The move failed"
+msgstr "El traslado falló"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Some of your files may already be in your home. To try again, use sengu restore --from in a terminal."
+msgstr "Puede que algunos de sus archivos ya estén en su carpeta personal. Para volver a intentarlo, use sengu restore --from en un terminal."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Your files are here"
+msgstr "Sus archivos están aquí"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Your files, your Flatpak apps and your Wi-Fi networks are on this machine. The settings of your old desktop are in the folder \"Moved from …\" in your home, with a README.txt that lists your old apps and where to get them."
+msgstr "Sus archivos, sus aplicaciones Flatpak y sus redes Wi-Fi están en este equipo. La configuración de su escritorio anterior está en la carpeta \"Moved from …\" de su carpeta personal, con un README.txt que enumera sus aplicaciones anteriores y dónde conseguirlas."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Moving your files"
+msgstr "Moviendo sus archivos"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "This can take a long time for a big home. Leave the computer on."
+msgstr "Con una carpeta personal grande puede tardar mucho. Deje el equipo encendido."
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Starting the move"
+msgstr "Iniciando el traslado"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "Asking the update service…"
+msgstr "Consultando el servicio de actualización…"
+
+#: cmd/sengu-welcome/page_restore.go
+msgid "The restore did not start"
+msgstr "La restauración no se inició"
 
 #: cmd/sengu-welcome/page_restore.go
 msgid "The restore failed"
@@ -1071,10 +1191,6 @@ msgstr "Puede tardar mucho. Deje el equipo encendido: se reiniciará al terminar
 #: cmd/sengu-welcome/page_restore.go
 msgid "Starting the restore"
 msgstr "Iniciando la restauración"
-
-#: cmd/sengu-welcome/page_restore.go
-msgid "Asking the update service…"
-msgstr "Consultando el servicio de actualización…"
 
 #: cmd/sengu-welcome/page_shortcuts.go
 #, go-format
@@ -1113,6 +1229,14 @@ msgstr "Restaurar desde una copia de seguridad"
 #: cmd/sengu-welcome/page_welcome.go
 msgid "Bring back a machine from its Sengu backup"
 msgstr "Recuperar un equipo desde su copia de seguridad de Sengu"
+
+#: cmd/sengu-welcome/page_welcome.go
+msgid "Move from another Linux"
+msgstr "Pasar desde otro Linux"
+
+#: cmd/sengu-welcome/page_welcome.go
+msgid "Bring your files, apps and Wi-Fi from Ubuntu, Fedora, Arch and others"
+msgstr "Traiga sus archivos, aplicaciones y Wi-Fi desde Ubuntu, Fedora, Arch y otros"
 
 #: cmd/sengu-welcome/shortcuts.go
 msgid "All keyboard shortcuts"

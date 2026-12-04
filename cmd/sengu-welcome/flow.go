@@ -27,6 +27,9 @@ const (
 	PRestorePassword PageID = "restore-password"
 	PRestoreBackup   PageID = "restore-backup"
 	PRestoreRun      PageID = "restore-run"
+	// PMoveRun is the last step of "Move from another Linux": the page of
+	// PRestoreRun, named for a move.
+	PMoveRun PageID = "move-run"
 
 	// PageLive is the live desktop's one page: install Sengu or try it,
 	// with the session's language and keyboard.
@@ -83,6 +86,8 @@ func PageTitle(p PageID) string {
 		return i18n.X("page", "Backup")
 	case PRestoreRun:
 		return i18n.X("page", "Restore")
+	case PMoveRun:
+		return i18n.X("page", "Move")
 	case PageLive:
 		return i18n.T("Welcome")
 	}
@@ -118,6 +123,17 @@ func NewLoginFlow(d Desktop, lang string) *Flow {
 	}
 	return f
 }
+
+// MigratePages are the steps of "Move from another Linux": the restore's,
+// without the choice of a backup (an archive of sengu migrate has one).
+// The confirmation is a question over the Password step; after the move
+// the setup goes on from the page after Welcome.
+func MigratePages() []PageID {
+	return []PageID{PWelcome, PRestoreWhere, PRestorePassword, PMoveRun}
+}
+
+// NewMigrateFlow is the flow of "Move from another Linux".
+func NewMigrateFlow() *Flow { return &Flow{pages: MigratePages()} }
 
 // NewRestoreFlow is the flow of "Restore from a backup".
 func NewRestoreFlow() *Flow { return &Flow{pages: RestorePages()} }
