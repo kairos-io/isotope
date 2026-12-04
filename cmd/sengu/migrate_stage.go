@@ -189,7 +189,16 @@ func setupStage(spec stageSpec, mount mounter, stderr io.Writer) error {
 		return err
 	}
 	for name, content := range spec.Manifest {
-		if err := os.WriteFile(filepath.Join(spec.ManifestDir, name), []byte(content), 0o644); err != nil {
+		// The Wi-Fi networks hold their passwords: root's only, in the
+		// archive too.
+		mode := os.FileMode(0o644)
+		if dir := filepath.Dir(name); dir != "." {
+			if err := os.MkdirAll(filepath.Join(spec.ManifestDir, dir), 0o700); err != nil {
+				return err
+			}
+			mode = 0o600
+		}
+		if err := os.WriteFile(filepath.Join(spec.ManifestDir, name), []byte(content), mode); err != nil {
 			return err
 		}
 	}

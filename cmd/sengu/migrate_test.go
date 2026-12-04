@@ -23,12 +23,42 @@ func migrateSetup(t *testing.T, osRelease string) (root, home string) {
 		old[i] = *v
 	}
 	oldRoot, oldApps, oldFlathub, oldIsRoot := migrateMediaRoots, migrateAppDirs, flathubApps, migrateIsRoot
+	oldNM, oldIwd, oldRestoreNM, oldCmd := migrateNMDirs, migrateIwdDir, restoreNMDir, sysCommand
 	t.Cleanup(func() {
 		for i, v := range vars {
 			*v = old[i]
 		}
 		migrateMediaRoots, migrateAppDirs, flathubApps, migrateIsRoot = oldRoot, oldApps, oldFlathub, oldIsRoot
+		migrateNMDirs, migrateIwdDir, restoreNMDir, sysCommand = oldNM, oldIwd, oldRestoreNM, oldCmd
 	})
+	migrateNMDirs = []string{filepath.Join(root, "nm"), filepath.Join(root, "run-nm")}
+	migrateIwdDir = filepath.Join(root, "iwd")
+	restoreNMDir = filepath.Join(root, "sengu-nm")
+	nmcliCalls = nil
+	sysCommand = func(name string, args ...string) *exec.Cmd {
+		if name == "nmcli" {
+			nmcliCalls = append(nmcliCalls, strings.Join(args, " "))
+			return exec.Command("true")
+		}
+		return oldCmd(name, args...)
+	}
+	for name, content := range map[string]string{
+		"nm/Home.nmconnection": "[connection]\nid=Home\nuuid=1\ntype=wifi\ninterface-name=wlp2s0\npermissions=user:carla;\n\n" +
+			"[wifi]\nmac-address=AA:BB:CC:DD:EE:FF\nmode=infrastructure\nseen-bssids=11:22:33:44:55:66;\nssid=Home\n\n" +
+			"[wifi-security]\nkey-mgmt=wpa-psk\npsk=secret-home\n\n[ipv4]\nmethod=auto\n",
+		"nm/Wired.nmconnection": "[connection]\nid=Wired\ntype=ethernet\n",
+		"nm/Work.nmconnection": "[connection]\nid=Work\ntype=wifi\n\n[wifi]\nssid=Work\n\n" +
+			"[802-1x]\neap=tls;\nca-cert=/etc/ssl/work.pem\n",
+		"run-nm/netplan-Cafe.nmconnection": "[connection]\nid=netplan-Cafe\ntype=wifi\n\n[wifi]\nssid=67;97;102;101;\n",
+		"iwd/Home.psk":                     "[Security]\nPassphrase=older-home\n",
+		"iwd/Library.psk":                  "[Security]\nPassphrase=books 4 all\n\n[Settings]\nHidden=true\n",
+		"iwd/=c3a9.open":                   "",
+		"iwd/Campus.8021x":                 "[Security]\nEAP-Method=PEAP\n",
+	} {
+		p := filepath.Join(root, name)
+		os.MkdirAll(filepath.Dir(p), 0o700)
+		write(t, p, content)
+	}
 	migrateOSRelease = filepath.Join(root, "os-release")
 	migratePasswd = filepath.Join(root, "passwd")
 	migrateLoginDefs = filepath.Join(root, "login.defs")
@@ -82,6 +112,9 @@ func migrateSetup(t *testing.T, osRelease string) (root, home string) {
 	os.MkdirAll(filepath.Join(migrateHomeRoot, "svc"), 0o755)
 	return root, home
 }
+
+// nmcliCalls are the nmcli commands a restore ran.
+var nmcliCalls []string
 
 const archRelease = "NAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\n"
 
@@ -180,6 +213,24 @@ func TestMigrateAdoptsAppDataForFlatpaks(t *testing.T) {
 	want := ".mozilla>.var/app/org.mozilla.firefox/.mozilla .thunderbird>.var/app/org.mozilla.Thunderbird/.thunderbird"
 	if strings.Join(s, " ") != want {
 		t.Errorf("adoptions %q, want %q", strings.Join(s, " "), want)
+	}
+
+	// A profile in the XDG folders, with no legacy one: into the Flatpak's
+	// XDG_CONFIG_HOME.
+	os.RemoveAll(filepath.Join(home, ".mozilla"))
+	os.RemoveAll(filepath.Join(home, ".thunderbird"))
+	os.RemoveAll(filepath.Join(home, "snap"))
+	for _, d := range []string{".config/mozilla/firefox/p", ".config/.thunderbird/p"} {
+		os.MkdirAll(filepath.Join(home, d), 0o755)
+	}
+	s = nil
+	for _, a := range adoptions(home, r, movedPaths(home, r)) {
+		s = append(s, a.From+">"+a.To)
+	}
+	want = ".config/mozilla/firefox>.var/app/org.mozilla.firefox/config/mozilla/firefox " +
+		".config/.thunderbird>.var/app/org.mozilla.Thunderbird/config/.thunderbird"
+	if strings.Join(s, " ") != want {
+		t.Errorf("XDG adoptions %q, want %q", strings.Join(s, " "), want)
 	}
 }
 
@@ -518,8 +569,10 @@ func TestMigrateAndRestoreWithRestic(t *testing.T) {
 		t.Fatalf("no repository in %s: %s", repo, out)
 	}
 
-	// A fresh Sengu whose installer made anna.
+	// A fresh Sengu whose installer made anna, and joined the cafe's Wi-Fi.
 	os.RemoveAll(p.Persist)
+	os.MkdirAll(restoreNMDir, 0o700)
+	write(t, filepath.Join(restoreNMDir, "Cafe.nmconnection"), "[connection]\nid=Cafe\ntype=wifi\n\n[wifi]\nssid=Cafe\n")
 	os.MkdirAll(p.homeState()+"/anna", 0o755)
 	write(t, p.homeState()+"/anna/.bashrc", "sengu's bashrc\n")
 	code, out, errOut = runCLI("pw-123\ny\ny\n", "restore", "--from", repo)
@@ -527,7 +580,8 @@ func TestMigrateAndRestoreWithRestic(t *testing.T) {
 		t.Fatalf("restore: %d %s %s", code, out, errOut)
 	}
 	for _, w := range []string{"made on Omarchy with sengu migrate", "Put the files of carla into the home of anna?",
-		"the files of carla, into the home of anna", "~/Moved from Omarchy", "Restored."} {
+		"the files of carla, into the home of anna", "~/Moved from Omarchy", "4 saved Wi-Fi networks",
+		"The Wi-Fi network Cafe is already set up here", "Restored."} {
 		if !strings.Contains(out, w) {
 			t.Errorf("restore output lacks %q:\n%s", w, out)
 		}
@@ -552,6 +606,21 @@ func TestMigrateAndRestoreWithRestic(t *testing.T) {
 		if exists(filepath.Join(ah, gone)) {
 			t.Errorf("~/%s came back", gone)
 		}
+	}
+	for _, f := range []string{"migrated-01-Home.nmconnection", "migrated-03-_.nmconnection", "migrated-04-Library.nmconnection"} {
+		info, err := os.Stat(filepath.Join(restoreNMDir, f))
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v %v", f, info, err)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(restoreNMDir, "migrated-01-Home.nmconnection")); !strings.Contains(string(b), "psk=secret-home") {
+		t.Errorf("Home: %s", b)
+	}
+	if exists(filepath.Join(restoreNMDir, "migrated-02-Cafe.nmconnection")) {
+		t.Error("Cafe was written twice")
+	}
+	if strings.Join(nmcliCalls, ";") != "connection reload" {
+		t.Errorf("nmcli: %q", nmcliCalls)
 	}
 	report, _ := os.ReadFile(filepath.Join(ah, "Moved from Omarchy/README.txt"))
 	for _, w := range []string{"flatpak install flathub org.mozilla.firefox", "Frobnicator", "https://chat.example.com",
@@ -594,4 +663,48 @@ func treeSnapshot(t *testing.T, root string) string {
 		t.Fatal(err)
 	}
 	return string(out)
+}
+
+func TestMigrateReadsTheWifiNetworks(t *testing.T) {
+	migrateSetup(t, archRelease)
+	nets, skipped := oldWifi()
+	var ssids []string
+	for _, w := range nets {
+		ssids = append(ssids, w.SSID)
+	}
+	if got := strings.Join(ssids, ","); got != "Home,Cafe,é,Library" {
+		t.Errorf("networks: %s", got)
+	}
+	if got := strings.Join(skipped, "\n"); !strings.Contains(got, "Work: it needs certificate files") ||
+		!strings.Contains(got, "Campus: it is enterprise Wi-Fi") || len(skipped) != 2 {
+		t.Errorf("skipped: %q", skipped)
+	}
+	home := nets[0].Keyfile
+	for _, gone := range []string{"interface-name", "permissions", "mac-address", "seen-bssids"} {
+		if strings.Contains(home, gone) {
+			t.Errorf("Home keeps %s:\n%s", gone, home)
+		}
+	}
+	if !strings.Contains(home, "psk=secret-home") || !strings.Contains(home, "[wifi-security]") {
+		t.Errorf("Home lost its password (NetworkManager's comes first):\n%s", home)
+	}
+	lib := nets[3].Keyfile
+	for _, w := range []string{"type=wifi", "ssid=Library", "hidden=true", "key-mgmt=wpa-psk", "psk=books 4 all", "method=auto"} {
+		if !strings.Contains(lib, w) {
+			t.Errorf("the iwd network lacks %q:\n%s", w, lib)
+		}
+	}
+	open := nets[2].Keyfile
+	if !strings.Contains(open, "ssid=195;169;") || strings.Contains(open, "wifi-security") {
+		t.Errorf("the open iwd network:\n%s", open)
+	}
+	// What a keyfile reads back as is what was written.
+	for _, w := range nets {
+		if back, reason, ok := nmWifi(w.Keyfile); !ok || reason != "" || back.SSID != w.SSID {
+			t.Errorf("%s reads back as %q %q %v", w.SSID, back.SSID, reason, ok)
+		}
+	}
+	if got := wifiFileName(2, "é"); got != "03-_.nmconnection" {
+		t.Errorf("file name: %s", got)
+	}
 }

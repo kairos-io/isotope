@@ -70,6 +70,15 @@ if [ "$OMARCHY" = 1 ]; then
     printf "[Desktop Entry]\nName=Chat\nExec=chromium --app=https://chat.example.com\n" > $h/.local/share/applications/chat.desktop
 fi
 chown -R 1000:1000 $h
+# A saved Wi-Fi network: iwd on Omarchy, NetworkManager elsewhere.
+if [ "$OMARCHY" = 1 ]; then
+    mkdir -p /var/lib/iwd
+    printf "[Security]\nPassphrase=secret-home\n" > /var/lib/iwd/Home.psk
+else
+    mkdir -p /etc/NetworkManager/system-connections
+    printf "[connection]\nid=Home\ntype=wifi\ninterface-name=wlan0\n\n[wifi]\nssid=Home\n\n[wifi-security]\nkey-mgmt=wpa-psk\npsk=secret-home\n" \
+        > /etc/NetworkManager/system-connections/Home.nmconnection
+fi
 '
 sums='find /home /usr/local -xdev -printf "%p %s %m %u\n" | sort; find /home /usr/local -xdev -type f -exec md5sum {} + | sort'
 
@@ -90,7 +99,7 @@ for d in "${distros[@]}"; do
     fi
     if grep -q '^UNCHANGED$' <<<"$out"; then pass "$d: the home and /usr/local did not change"; else bad "$d: the old system changed"; echo "$out"; fi
     hb=/usr/local/.state/home.bind/carla
-    for p in /usr/local/sengu-backup/manifest/source "$hb/Documents/thesis.txt" "$hb/.config/nvim/init.lua" \
+    for p in /usr/local/sengu-backup/manifest/source /usr/local/sengu-backup/manifest/wifi/01-Home.nmconnection "$hb/Documents/thesis.txt" "$hb/.config/nvim/init.lua" \
              "$hb/Moved from */.config/dconf/user" "$hb/Moved from */README.txt" \
              "$hb/.var/app/org.mozilla.Thunderbird/.thunderbird/p/prefs.js"; do
         # shellcheck disable=SC2053
@@ -118,10 +127,13 @@ for d in "${distros[@]}"; do
             ls 'Moved from '*/README.txt
             stat -c '%U %n' Documents/thesis.txt
             test ! -e .cache && test ! -e .config/dconf && echo CLEAN
+            stat -c 'wifi %a %U' /etc/NetworkManager/system-connections/migrated-01-Home.nmconnection
+            grep -q psk=secret-home /etc/NetworkManager/system-connections/migrated-01-Home.nmconnection && echo WIFI-PSK
         " 2>&1); then
         bad "$d: sengu restore failed"; echo "$rout"; continue
     fi
-    for w in "made on" "into the home of anna" "Restored." "chapter one" "mail" "anna Documents/thesis.txt" CLEAN; do : "$rout"
+    for w in "made on" "into the home of anna" "1 saved Wi-Fi network" "Restored." "chapter one" "mail" \
+             "anna Documents/thesis.txt" CLEAN "wifi 600 root" WIFI-PSK; do : "$rout"
         if grep -qF -- "$w" <<<"$rout"; then pass "$d: restore: $w"; else bad "$d: restore lacks: $w"; echo "$rout" | tail -8; fi
     done
     if grep -qx sengu <<<"$rout"; then pass "$d: Sengu's .bashrc stays"; else bad "$d: Sengu's .bashrc was replaced"; fi

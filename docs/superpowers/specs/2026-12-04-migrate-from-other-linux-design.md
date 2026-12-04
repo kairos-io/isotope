@@ -49,9 +49,8 @@ with the generic desktop rules.
 
 ## Non-goals (v1)
 
-- Wi-Fi passwords, VPNs, printers, SSH host keys and anything else under
-  `/etc`. Wi-Fi is the most wanted of these; it is the first follow-up and
-  needs a new restore part (`--only network`), see "Later".
+- VPNs, printers, SSH host keys and anything else under `/etc`, except the
+  saved Wi-Fi networks (built after v1, see "Wi-Fi").
 - Native packages (apt, dnf, zypper, pacman, AUR). They are listed in the
   report, with a Flathub suggestion when one is found. Nothing is installed
   from the list.
@@ -308,7 +307,8 @@ along. A carried `~/.thunderbird` is useless on Sengu, where apps come from
 Flathub and the Flatpak keeps its profile in
 `~/.var/app/org.mozilla.Thunderbird/.thunderbird`. So `migrateAdopt` in
 `cmd/sengu/migrate_rules.go` maps the data of common apps (Firefox,
-Thunderbird, Chrome, Chromium, Brave, Vivaldi, VS Code, Signal, Discord,
+Thunderbird (each also from its XDG folder, `~/.config/mozilla/firefox` and
+`~/.config/.thunderbird`, when there is no legacy one), Chrome, Chromium, Brave, Vivaldi, VS Code, Signal, Discord,
 Slack, Telegram, LibreOffice, GIMP, KeePassXC, OBS) from the package's and
 the snap's folder to the Flatpak's, with the same bind-and-exclude as the
 moved settings. The first source that exists wins (the package's before the
@@ -322,6 +322,31 @@ Flathub match, in order: the `.desktop` file ID is a Flathub app ID
 (`firefox` → `org.mozilla.firefox`, `code` → `com.visualstudio.code`, about
 fifty lines); else no match. The Flathub app list is read once from Flathub's
 API; with no network the report says that suggestions were not checked.
+
+## Wi-Fi
+
+Added after v1, at the user's request. `cmd/sengu/migrate_wifi.go`.
+
+- Read: NetworkManager keyfiles in `/etc/NetworkManager/system-connections`
+  and `/run/NetworkManager/system-connections` (Ubuntu's desktop keeps its
+  connections in netplan, which renders them under `/run`), then iwd's
+  `/var/lib/iwd/*.psk` and `*.open` (Omarchy; a name `=<hex>` is an SSID in
+  hex). One network per SSID; NetworkManager's comes first.
+- Only `type=wifi`. Wired profiles are bound to the old machine's cards.
+  Enterprise Wi-Fi that names certificate files, and iwd's `.8021x`, are
+  listed in the plan as not carried.
+- A NetworkManager keyfile loses `interface-name`, `permissions`,
+  `timestamp`, `mac-address` and `seen-bssids`. An iwd network becomes a
+  keyfile with `key-mgmt=wpa-psk` and its passphrase, `hidden` and
+  `autoconnect=false` as iwd had them.
+- The archive keeps them in the manifest folder `wifi/` as 0600 files. The
+  plan lists them, carried by default; `--no-wifi` leaves them out.
+- Restore part `network`, in the default parts of a migration archive. It
+  writes each to `/etc/NetworkManager/system-connections/migrated-<file>`
+  (persistent on Sengu, 94_sengu_state.yaml) as root's 0600 file, skips an
+  SSID that Sengu already knows (joined in the installer), and runs
+  `nmcli connection reload`. A whole restore does not read it: it brings
+  `/usr/local` back with its own connections.
 
 ## Changes to restore
 
@@ -358,9 +383,6 @@ Update the Backup and restore and First-login welcome rows of CLAUDE.md.
 
 ## Later
 
-- `--only network`: Wi-Fi from NetworkManager's `system-connections`
-  (root-only files, so the archive carries them only when the user agrees),
-  restored into Sengu's persistent NetworkManager folder.
 - Install the matched Flathub apps after restore, from a checklist in
   Welcome.
 - Printers (`/etc/cups/printers.conf`) and Bluetooth pairings.

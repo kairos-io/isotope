@@ -1,6 +1,6 @@
 # Move to Sengu from another Linux
 
-If you use Ubuntu, Fedora, openSUSE, Arch Linux, Omarchy or another Linux system now, `sengu migrate` takes your files to Sengu. It writes your files and the list of your Flatpak apps to an encrypted archive. On Sengu, `sengu restore` puts them back.
+If you use Ubuntu, Fedora, openSUSE, Arch Linux, Omarchy or another Linux system now, `sengu migrate` takes your files to Sengu. It writes your files, the list of your Flatpak apps and your saved Wi-Fi networks to an encrypted archive. On Sengu, `sengu restore` puts them back.
 
 Sengu starts with a clean desktop. The settings of your old desktop (its panels, themes, keys and autostart programs) come with you, but they go into a folder that has no effect. Nothing on your old system changes: if you stop, you keep your old system as it was.
 
@@ -9,13 +9,14 @@ Sengu starts with a clean desktop. The settings of your old desktop (its panels,
 - Every file in your home folder: documents, pictures, music, mail, SSH and GPG keys, and the settings of your apps.
 - The profiles of Firefox, Thunderbird, Chrome, Chromium and other common apps. They go where the Flathub app reads them, so the app opens with your bookmarks, mail and settings when you install it.
 - Your Flatpak apps. The restore installs them again from Flathub.
+- Your saved Wi-Fi networks and their passwords. If you do not want this, add `--no-wifi`.
 - A report with your old apps, and where to get each one on Sengu.
 
 These do not come with you:
 
 - Caches, the Trash, and folders that programs download again, such as `~/.cargo/registry` and `~/go/pkg/mod`.
 - Apps that you installed from your system's packages (apt, dnf, zypper, pacman, the AUR, snap). The report tells you which of them are on Flathub.
-- Saved Wi-Fi networks, printers and other system settings. Set them up again on Sengu.
+- Wired network settings, VPNs, Wi-Fi that uses certificates (at work or at a university), printers and other system settings. Set them up again on Sengu.
 - Docker and Podman images, containers and volumes.
 
 ## What you need
@@ -64,7 +65,7 @@ To leave out a big folder, such as your games, add `--exclude ~/Games`. To see t
 5. If your old user name is not on Sengu, `sengu restore` asks if it can put your files into your new home. Type `y`.
 6. Read the plan, and type `y` to restore.
 
-The restore installs your Flatpak apps again. You do not have to restart.
+The restore installs your Flatpak apps again and adds your Wi-Fi networks. If Sengu already knows a network, for example the one that you joined in the installer, the restore keeps the Sengu settings for it. You do not have to restart.
 
 > **Restore from a backup** in Sengu Welcome is for backups of a Sengu computer. Use the terminal for an archive of `sengu migrate`.
 

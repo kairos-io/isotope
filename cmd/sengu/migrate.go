@@ -26,8 +26,8 @@ import (
 const migrateUsage = `Usage: sudo ./sengu migrate [flags]
 
 Run this on your old Linux system (Ubuntu, Fedora, openSUSE, Arch Linux,
-Omarchy, or another) to move to Sengu. It writes your files and the list of
-your Flatpak apps to an encrypted archive on a USB disk or a server. Then
+Omarchy, or another) to move to Sengu. It writes your files, the list of
+your Flatpak apps and your saved Wi-Fi networks to an encrypted archive on a USB disk or a server. Then
 install Sengu, make your user in the installer, and run
 "sengu restore --from ARCHIVE" on Sengu.
 
@@ -47,6 +47,8 @@ Flags:
                        ~/Games; may be given more than once
   --source NAME        the old system: ubuntu, fedora, opensuse, arch,
                        omarchy or generic (default: found by itself)
+  --no-wifi            do not carry the saved Wi-Fi networks and their
+                       passwords
   --dry-run            show what would be carried, and stop
   --yes                do not ask for confirmation
   --password-stdin     read the archive's password from stdin instead of
@@ -91,6 +93,7 @@ func cmdMigrate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	yes := fs.Bool("yes", false, "")
 	passStdin := fs.Bool("password-stdin", false, "")
 	sameDisk := fs.Bool("same-disk-i-know", false, "")
+	noWifi := fs.Bool("no-wifi", false, "")
 	var excludes stringList
 	fs.Var(&excludes, "exclude", "")
 	rest, err := parseInterspersed(fs, args)
@@ -98,7 +101,7 @@ func cmdMigrate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	m := migration{
-		to: *to, source: *source, dry: *dry, yes: *yes, passStdin: *passStdin, sameDisk: *sameDisk,
+		to: *to, source: *source, dry: *dry, yes: *yes, passStdin: *passStdin, sameDisk: *sameDisk, noWifi: *noWifi,
 		in: bufio.NewReader(stdin), stdout: stdout, stderr: stderr,
 	}
 	if *only != "" {
@@ -133,6 +136,7 @@ type migration struct {
 	to, source                    string
 	only, excludes                []string
 	dry, yes, passStdin, sameDisk bool
+	noWifi                        bool
 	in                            *bufio.Reader
 	stdout, stderr                io.Writer
 }
@@ -210,7 +214,13 @@ func (m *migration) run() error {
 		h.WebApps = webApps(filepath.Join(u.Home, ".local/share/applications"))
 		plan = append(plan, h)
 	}
+	var wifi []wifiNet
+	var wifiSkipped []string
+	if !m.noWifi {
+		wifi, wifiSkipped = oldWifi()
+	}
 	m.showPlan(src, plan)
+	m.showWifi(wifi, wifiSkipped)
 	if m.dry {
 		return nil
 	}
@@ -280,6 +290,9 @@ func (m *migration) run() error {
 	}
 
 	spec := buildStageSpec(src, plan, lists, apps, known != nil, r, migrateHostname())
+	for i, w := range wifi {
+		spec.Manifest[manifestWifiDir+"/"+wifiFileName(i, w.SSID)] = w.Keyfile
+	}
 	specFile := filepath.Join(tmp, "spec.json")
 	if err := writeStageSpec(specFile, spec); err != nil {
 		finish(false)
@@ -344,6 +357,27 @@ func (m *migration) showPlan(src sourceInfo, plan []migrateHome) {
 	m.say("Leave out more with --exclude PATH.\n\n")
 	m.say("Close your browser and your mail app before you go on: their files\n")
 	m.say("change while they are open.\n\n")
+}
+
+// showWifi tells which saved Wi-Fi networks go with the archive.
+func (m *migration) showWifi(nets []wifiNet, skipped []string) {
+	if m.noWifi {
+		m.say("The saved Wi-Fi networks stay here (--no-wifi).\n\n")
+		return
+	}
+	if len(nets) == 0 && len(skipped) == 0 {
+		return
+	}
+	if len(nets) > 0 {
+		m.say("Saved Wi-Fi networks, with their passwords:\n")
+		for _, w := range nets {
+			m.say("    %s\n", w.SSID)
+		}
+	}
+	for _, s := range skipped {
+		m.say("  Not the Wi-Fi network %s\n", s)
+	}
+	m.say("Leave them here with --no-wifi.\n\n")
 }
 
 // pickTarget is --to, or a folder the user picks from the mounted disks.

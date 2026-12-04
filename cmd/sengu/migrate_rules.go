@@ -91,8 +91,13 @@ type adoptRule struct{ From, App, To string }
 var migrateAdopt = []adoptRule{
 	{".mozilla", "org.mozilla.firefox", ".mozilla"},
 	{"snap/firefox/common/.mozilla", "org.mozilla.firefox", ".mozilla"},
+	// A new Firefox or Thunderbird keeps its profile in XDG_CONFIG_HOME when
+	// there is no ~/.mozilla (~/.thunderbird); in the Flatpak that is
+	// ~/.var/app/<id>/config. Thunderbird adds the dot itself.
+	{".config/mozilla/firefox", "org.mozilla.firefox", "config/mozilla/firefox"},
 	{".thunderbird", "org.mozilla.Thunderbird", ".thunderbird"},
 	{"snap/thunderbird/common/.thunderbird", "org.mozilla.Thunderbird", ".thunderbird"},
+	{".config/.thunderbird", "org.mozilla.Thunderbird", "config/.thunderbird"},
 	{".config/google-chrome", "com.google.Chrome", "config/google-chrome"},
 	{".config/chromium", "org.chromium.Chromium", "config/chromium"},
 	{"snap/chromium/common/chromium", "org.chromium.Chromium", "config/chromium"},

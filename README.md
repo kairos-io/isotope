@@ -190,8 +190,8 @@ Podman storage are not in the backup unless you add `--with-containers`.
 
 Coming from another Linux system (Ubuntu, Fedora, openSUSE, Arch Linux,
 Omarchy)? Download `sengu-migrate-amd64.tar.gz` from the release, unpack it
-and run `sudo ./sengu migrate` there: it writes your homes and the list of
-your Flatpak apps to an archive on a USB disk, without changing the old
+and run `sudo ./sengu migrate` there: it writes your homes, the list of
+your Flatpak apps and your saved Wi-Fi networks to an archive on a USB disk, without changing the old
 system, and `sengu restore --from` reads it on Sengu. The old desktop's
 settings go into a folder of their own, so Sengu starts clean. See
 [Move to Sengu from another Linux](https://sengu.io/guide/move-from-linux.html).

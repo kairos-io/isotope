@@ -28,19 +28,23 @@ stay. Do it right after installing Sengu, before you use the new system.
 The disk must be encrypted the same way as the one that was backed up.
 
 An archive that "sengu migrate" wrote on another Linux system restores
-as --only homes,apps: the files of its users and their Flatpak apps.
+as --only homes,apps,network: the files of its users, their Flatpak apps
+and the saved Wi-Fi networks.
 
 With --only, only some parts, into the users this machine already has:
   homes                the files of each user, into the home of the local
                        user of the same name (or --user)
   apps                 the Flatpak apps, installed again from Flathub
   extensions           the system extensions, installed again
+  network              the saved Wi-Fi networks of an archive of
+                       "sengu migrate"; a network this machine already
+                       knows stays as it is
 
 Flags:
   --from TARGET        restore from TARGET instead of this machine's backup
                        target: a directory, a restic URL, or a file that
                        "sengu backup --export" wrote; asks for its password
-  --only LIST          only some of homes,apps,extensions
+  --only LIST          only some of homes,apps,extensions,network
   --user OLD=NEW       with --only homes: restore the files of user OLD into
                        NEW's home; may be given more than once
   --host NAME          the machine whose latest backup to restore, when
@@ -50,7 +54,7 @@ Flags:
 
 // restoreParts are what a restore with --only can do, in the order it does
 // them.
-var restoreParts = []string{"homes", "apps", "extensions"}
+var restoreParts = []string{"homes", "apps", "extensions", "network"}
 
 // userMap is the --user flag.
 type userMap map[string]string
@@ -146,7 +150,7 @@ type restorer struct {
 	failed         []string      // what could not be restored, said at the end
 	interrupt      interruptHook // onInterrupt for the CLI, nil in the daemon
 	// migrationParts: an archive of `sengu migrate` restores as --only
-	// homes,apps when no --only is given (the CLI). Off in the daemon, whose
+	// homes,apps,network when no --only is given (the CLI). Off in the daemon, whose
 	// Restore is a whole restore with a restart: it refuses such an archive.
 	migrationParts bool
 }
@@ -186,6 +190,7 @@ type plan struct {
 	skipped           []string          // backed-up users with no local user
 	apps              []appLine
 	exts              []extLine
+	wifi              []string   // the manifest's Wi-Fi keyfiles (--only network)
 	source            sourceInfo // set for an archive of `sengu migrate`
 }
 
@@ -541,7 +546,7 @@ func (r *restorer) finish() error {
 // runParts restores the parts --only names, into this machine's users.
 func (r *restorer) runParts(stage string, pl plan, yes bool) error {
 	r.showPlan(pl)
-	if len(pl.homes) == 0 && len(pl.apps) == 0 && len(pl.exts) == 0 {
+	if len(pl.homes) == 0 && len(pl.apps) == 0 && len(pl.exts) == 0 && len(pl.wifi) == 0 {
 		fmt.Fprintln(r.stdout, "Nothing to restore.")
 		return nil
 	}
@@ -568,6 +573,9 @@ func (r *restorer) runParts(stage string, pl plan, yes bool) error {
 	}
 	for _, x := range pl.exts {
 		r.restoreExt(x)
+	}
+	if len(pl.wifi) > 0 {
+		r.restoreWifi(pl.wifi)
 	}
 	return r.report()
 }
@@ -714,6 +722,10 @@ func (r *restorer) readPlan(dir string) (plan, error) {
 			}
 		}
 	}
+	if r.parts["network"] {
+		// A whole restore brings /usr/local back, Wi-Fi included.
+		pl.wifi, _ = filepath.Glob(filepath.Join(dir, manifestWifiDir, "*.nmconnection"))
+	}
 	if r.whole() || r.parts["extensions"] {
 		for _, line := range strings.Split(read("extensions"), "\n") {
 			if f := strings.Fields(line); len(f) == 3 {
@@ -725,7 +737,7 @@ func (r *restorer) readPlan(dir string) (plan, error) {
 }
 
 // migrationPlan is the plan of an archive of `sengu migrate`: it has no
-// /oem and no extensions, so it restores only homes and apps. With no
+// /oem and no extensions, so it restores only homes, apps and Wi-Fi. With no
 // --only that is the default; and when its one user has no local user of
 // the same name and this machine has one user, it offers that user's home.
 func (r *restorer) migrationPlan(dir string, pl plan, yes bool) (plan, error) {
@@ -734,10 +746,10 @@ func (r *restorer) migrationPlan(dir string, pl plan, yes bool) (plan, error) {
 			return pl, fmt.Errorf("this archive was made on %s with sengu migrate, not by a Sengu backup. "+
 				"Restore it in a terminal with `sengu restore --from ...`", pl.source.Name)
 		}
-		r.parts = map[string]bool{"homes": true, "apps": true}
+		r.parts = map[string]bool{"homes": true, "apps": true, "network": true}
 	}
 	if r.parts["extensions"] {
-		return pl, fmt.Errorf("this archive was made on %s with sengu migrate and has no system extensions; use --only homes,apps", pl.source.Name)
+		return pl, fmt.Errorf("this archive was made on %s with sengu migrate and has no system extensions; use --only homes,apps,network", pl.source.Name)
 	}
 	// Read again: who maps to whom depends on the parts.
 	pl, err := r.readPlan(dir)
@@ -801,6 +813,13 @@ func (r *restorer) showPlan(pl plan) {
 	}
 	if len(pl.exts) > 0 {
 		fmt.Fprintf(r.stdout, "  %d system extensions, installed again\n", len(pl.exts))
+	}
+	if len(pl.wifi) > 0 {
+		if len(pl.wifi) == 1 {
+			fmt.Fprintln(r.stdout, "  1 saved Wi-Fi network")
+		} else {
+			fmt.Fprintf(r.stdout, "  %d saved Wi-Fi networks\n", len(pl.wifi))
+		}
 	}
 	fmt.Fprintln(r.stdout, "A restored file replaces a file at the same path; other files stay.")
 }
