@@ -9,6 +9,8 @@
   the home page links to it, every guide page is linked from guide/index.html,
   and no guide link still points at a Markdown file. Its local links and
   #fragments are checked with the rest.
+- A clip wired to a video element (data-src-webm, data-src-mp4) points at a
+  file in DIR, like any other local reference.
 - Every download button points at a release asset of the repository or at
   its release page, never at another host.
 - With --catalog: DIR/extensions.json exists, at the path installed systems
@@ -52,7 +54,7 @@ class Page(HTMLParser):
         if tag == "img" and "alt" not in a:
             self.images_without_alt.append(a.get("src", "?"))
         cls = a.get("class", "")
-        for attr in ("href", "src"):
+        for attr in ("href", "src", "data-src-webm", "data-src-mp4"):
             if a.get(attr):
                 self.refs.append((tag, attr, a[attr], cls))
         if a.get("srcset"):

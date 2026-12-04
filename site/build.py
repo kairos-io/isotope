@@ -14,6 +14,9 @@ What it does:
 - Copies the GUI screenshot goldens it shows from cmd/*/testdata.
 - Renders the user guide, site/guide/*.md, into guide/ (site/guide.py), and
   site/under-the-hood.md into under-the-hood.html with the same renderer.
+- Copies the home page's script and styles (app.js, home.css) and its video
+  clips (site/clips/*, checked against the byte limits in CLIPS), and wires
+  each data-clip="NAME" element to the files that exist (render_clips).
 - Reads the latest GitHub release and its build manifests
   (scripts/release-manifest.sh) and renders one download button per ISO.
   The first one, Sengu Desktop (the COSMIC image) for PCs and laptops, is the
@@ -69,6 +72,25 @@ SCREENSHOTS = [
     ("cmd/sengu-install-gui/testdata/5-encryption-1440x900.png", "img/installer-encryption.png"),
     ("cmd/sengu-welcome/testdata/apps-default-1440x900.png", "img/welcome-apps.png"),
 ]
+
+# The home page's video slots: name to the byte limit of each file (WebM or
+# MP4). The tour is 45-60 s, which cannot fit 1.5 MiB; it loads only on a click
+# and counts in the total.
+MIB = 1024 * 1024
+CLIPS = {
+    "hero": 3 * MIB,
+    "make-it-yours": MIB * 3 // 2,
+    "styles-classic": MIB * 3 // 2,
+    "styles-tiling": MIB * 3 // 2,
+    "styles-scrolling": MIB * 3 // 2,
+    "cant-break": MIB * 3 // 2,
+    "one-menu": MIB * 3 // 2,
+    "bento-apps": MIB * 3 // 2,
+    "bento-live": MIB * 3 // 2,
+    "bento-system": MIB * 3 // 2,
+    "tour": 12 * MIB,
+}
+CLIPS_TOTAL = 25 * MIB
 
 # Fonts: (family, weight, woff2 path in the pinned zip, fallback TTF in the tree).
 FONT_ZIPS = {
@@ -365,9 +387,54 @@ def font_preload_html(fonts_preload):
         for p in fonts_preload)
 
 
+def render_clips(page, clips_dir):
+    """Add data-src-webm and data-src-mp4 to each data-clip element whose
+    file exists in clips_dir. An unknown slot name fails the build."""
+    def wire(m):
+        name = m.group(1)
+        if name not in CLIPS:
+            raise SystemExit(f"build-site: unknown clip slot {name}")
+        out = m.group(0)
+        for ext in ("webm", "mp4"):
+            if os.path.isfile(os.path.join(clips_dir, f"{name}.{ext}")):
+                out += f' data-src-{ext}="clips/{name}.{ext}"'
+        return out
+    return re.sub(r'data-clip="([a-z-]+)"', wire, page)
+
+
+def clip_budget_problems(clips_dir):
+    """One sentence per clip over its slot's limit, per file that is no slot,
+    and one when the total is over CLIPS_TOTAL."""
+    if not os.path.isdir(clips_dir):
+        return []
+    problems, total = [], 0
+    for name in sorted(os.listdir(clips_dir)):
+        size = os.path.getsize(os.path.join(clips_dir, name))
+        total += size
+        stem = os.path.splitext(name)[0]
+        if stem not in CLIPS:
+            problems.append(f"clips/{name} is not a clip slot; remove it or add the slot to CLIPS")
+        elif size > CLIPS[stem]:
+            problems.append(f"clips/{name} is {size} bytes, over the {CLIPS[stem]} byte limit of its slot")
+    if total > CLIPS_TOTAL:
+        problems.append(f"the clips total {total} bytes, over {CLIPS_TOTAL}; "
+                        "move the clips to a release asset")
+    return problems
+
+
+def hero_lines(release):
+    """(eyebrow, meta) of the hero, escaped for HTML."""
+    if release and release.get("tag_name"):
+        tag = release["tag_name"]
+        return (e(f"Sengu {tag} · free and open source"), e(f"{tag} · amd64 · signed updates"))
+    return ("Free and open source", "amd64 · signed updates")
+
+
 def render(release, isos, fonts_preload):
     with open(os.path.join(SITE, "index.html")) as f:
         page = f.read()
+    page = render_clips(page, os.path.join(SITE, "clips"))
+    eyebrow, hero_meta = hero_lines(release)
     if release and isos:
         tag = release["tag_name"]
         date = release_date(release)
@@ -388,6 +455,8 @@ def render(release, isos, fonts_preload):
         "recommended": render_recommended(isos),
         "downloads_state": state,
         "font_preload": font_preload_html(fonts_preload),
+        "eyebrow": eyebrow,
+        "hero_meta": hero_meta,
         "year": str(datetime.date.today().year),
     }
     for k, v in values.items():
@@ -462,6 +531,14 @@ def main():
     for src, dst in SCREENSHOTS:
         shutil.copy(os.path.join(ROOT, src), os.path.join(out, dst))
     shutil.copy(os.path.join(ROOT, "LICENSE"), os.path.join(out, "LICENSE.txt"))
+    for name in ("app.js", "home.css"):
+        shutil.copy(os.path.join(SITE, name), out)
+    clips_dir = os.path.join(SITE, "clips")
+    problems = clip_budget_problems(clips_dir)
+    if problems:
+        raise SystemExit("build-site: clips:\n  " + "\n  ".join(problems))
+    if os.path.isdir(clips_dir):
+        shutil.copytree(clips_dir, os.path.join(out, "clips"))
 
     fonts_css, preload = build_fonts(out, args.offline)
     with open(os.path.join(SITE, "style.css")) as f:
