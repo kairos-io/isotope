@@ -196,6 +196,20 @@ jobs:
           test -z "$(gofmt -l cmd/sengu-system)"
           go vet -tags nox11,novulkan ./cmd/sengu-system/... && go test -race -tags nox11,novulkan ./cmd/sengu-system/...
 
+      # Sengu Launcher (Super+Esc): its model and keys against fake
+      # controls, the bus name on a private dbus-daemon, and the panel's
+      # screenshots (cmd/sengu-launcher/testdata/launcher-*.png), on the
+      # same Mesa as the install-gui tests; stock Gio, so the square-window
+      # build of surface_stock.go.
+      - name: launcher tests
+        env:
+          CGO_ENABLED: "1"
+          EGL_PLATFORM: surfaceless
+          SENGU_GUI_REQUIRE_SCREENSHOTS: "1"
+        run: |
+          test -z "$(gofmt -l cmd/sengu-launcher)"
+          go vet -tags nox11,novulkan ./cmd/sengu-launcher/... && go test -race -tags nox11,novulkan ./cmd/sengu-launcher/...
+
       # The Updates page's automatic update screenshots
       # (cmd/sengu-system/testdata/updates-auto-*.png), on the same Mesa
       # as the install-gui tests: fail, not skip, without a GPU context.
