@@ -29,7 +29,7 @@ declare -A IMAGES=(
     [omarchy]=docker.io/library/archlinux:latest
 )
 distros=("$@")
-[ ${#distros[@]} -gt 0 ] || distros=(ubuntu fedora opensuse arch omarchy)
+[ ${#distros[@]} -gt 0 ] || distros=(ubuntu fedora opensuse arch omarchy live)
 
 W=$(mktemp -d)
 cleanup() {
@@ -82,7 +82,50 @@ fi
 '
 sums='find /home /usr/local -xdev -printf "%p %s %m %u\n" | sort; find /home /usr/local -xdev -type f -exec md5sum {} + | sort'
 
+# live: Sengu's live desktop reads an old Ubuntu from the disk
+# (--from-disk): its / and its /home are two ext4 file systems on loop
+# devices, /home found through the old fstab. The check proves both are
+# byte for byte the same afterwards (the read-only mounts skip the journal)
+# and that nothing stays mounted.
+live_case() {
+    echo "== live (--from-disk)"
+    local out
+    if ! out=$(docker run --rm --privileged -v "$W/bin:/opt/sengu:ro" -v "$W/out:/out" docker.io/library/ubuntu:24.04 sh -c '
+            set -e
+            r=/tmp/oldroot h=/tmp/oldhome
+            mkdir -p $r/etc/netplan $r/home $h/carla/Documents $h/carla/.config/dconf
+            printf "NAME=\"Ubuntu\"\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\nID=ubuntu\n" > $r/etc/os-release
+            printf "root:x:0:0::/root:/bin/bash\ncarla:x:1000:1000::/home/carla:/bin/bash\n" > $r/etc/passwd
+            echo laptop > $r/etc/hostname
+            printf "UUID=11111111-2222-3333-4444-555555555555 /home ext4 defaults 0 2\n" > $r/etc/fstab
+            printf "network:\n  wifis:\n    NM-1:\n      access-points:\n        \"Home\":\n          auth:\n            key-management: psk\n            password: secret-home\n" > $r/etc/netplan/90-NM-1.yaml
+            echo "chapter one" > $h/carla/Documents/thesis.txt
+            echo gnome > $h/carla/.config/dconf/user
+            chown -R 1000:1000 $h/carla
+            mkfs.ext4 -q -d $r /tmp/root.img 64M
+            mkfs.ext4 -q -d $h -U 11111111-2222-3333-4444-555555555555 /tmp/home.img 64M
+            rdev=$(losetup -f --show /tmp/root.img); hdev=$(losetup -f --show /tmp/home.img)
+            before=$(md5sum /tmp/root.img /tmp/home.img)
+            rc=0
+            printf "pw-123\n" | /opt/sengu/sengu migrate --from-disk --disk "$rdev" --to /out --password-stdin --yes || rc=$?
+            after=$(md5sum /tmp/root.img /tmp/home.img)
+            [ "$before" = "$after" ] && echo DISKS-UNCHANGED
+            grep -q " /run/sengu/migrate" /proc/self/mountinfo || echo NOTHING-MOUNTED
+            losetup -d "$rdev" "$hdev"
+            [ $rc = 0 ] || exit $rc
+            RESTIC_PASSWORD=pw-123 /opt/sengu/restic -r /out/laptop-sengu ls latest
+        ' 2>&1); then
+        bad "live: sengu migrate --from-disk failed"; echo "$out"; return
+    fi
+    local hb=/usr/local/.state/home.bind/carla
+    for w in "Found Ubuntu 24.04 LTS on /dev/loop" DISKS-UNCHANGED NOTHING-MOUNTED "$hb/Documents/thesis.txt" \
+             "$hb/Moved from Ubuntu/.config/dconf/user" /usr/local/sengu-backup/manifest/wifi/01-Home.nmconnection; do
+        if grep -qF -- "$w" <<<"$out"; then pass "live: $w"; else bad "live: lacks $w"; echo "$out" | tail -20; fi
+    done
+}
+
 for d in "${distros[@]}"; do
+    if [ "$d" = live ]; then live_case; continue; fi
     img=${IMAGES[$d]:?unknown distro $d}
     omarchy=0; [ "$d" = omarchy ] && omarchy=1
     echo "== $d ($img)"

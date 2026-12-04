@@ -474,3 +474,19 @@ func TestLanguageOnLiveSetsOnlyTheSession(t *testing.T) {
 		t.Errorf("choices %s %v", b, err)
 	}
 }
+
+// "Save files from another Linux" starts sengu-live-migrate and keeps the
+// window open.
+func TestLiveSaveStartsTheMigrateLauncher(t *testing.T) {
+	r := &fakeRunner{}
+	u, rec := newRecorded(NewLiveFlow(), Sway)
+	u.hooks.Runner = r
+	p := u.page().(*livePage)
+	p.startSave()
+	if got := r.called(); len(got) != 1 || got[0] != liveMigrate {
+		t.Fatalf("started %v", got)
+	}
+	if rec.closed {
+		t.Fatal("the window closed")
+	}
+}

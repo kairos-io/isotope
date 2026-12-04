@@ -25,7 +25,9 @@ func migrateSetup(t *testing.T, osRelease string) (root, home string) {
 	}
 	oldRoot, oldApps, oldFlathub, oldIsRoot := migrateMediaRoots, migrateAppDirs, flathubApps, migrateIsRoot
 	oldNM, oldIwd, oldRestoreNM, oldCmd := migrateNMDirs, migrateIwdDir, restoreNMDir, sysCommand
+	oldNetplan, oldRootDir, oldSysPaths, oldAppDirs := migrateNetplanDir, migrateRootDir, migrateSystemPaths, migrateAppDirs
 	t.Cleanup(func() {
+		migrateNetplanDir, migrateRootDir, migrateSystemPaths, migrateAppDirs = oldNetplan, oldRootDir, oldSysPaths, oldAppDirs
 		for i, v := range vars {
 			*v = old[i]
 		}
@@ -34,6 +36,8 @@ func migrateSetup(t *testing.T, osRelease string) (root, home string) {
 	})
 	migrateNMDirs = []string{filepath.Join(root, "nm"), filepath.Join(root, "run-nm")}
 	migrateIwdDir = filepath.Join(root, "iwd")
+	migrateNetplanDir = filepath.Join(root, "netplan")
+	migrateRootDir = ""
 	restoreNMDir = filepath.Join(root, "sengu-nm")
 	nmcliCalls = nil
 	sysCommand = func(name string, args ...string) *exec.Cmd {

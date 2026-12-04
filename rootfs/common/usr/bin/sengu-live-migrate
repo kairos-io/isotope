@@ -1,0 +1,49 @@
+#!/bin/sh
+# "Save files from another Linux" on the live desktop: before the installer
+# erases the internal disk, write an archive of the old system on it to a
+# USB disk, which Sengu Welcome's "Move from another Linux" restores after
+# the install. It opens a terminal that runs `sengu migrate --from-disk` as
+# root (it mounts the old disk, read-only): the live user is in `admin`,
+# which has passwordless sudo. sengu migrate asks the rest: the passphrase
+# of an encrypted disk, the USB disk, and it shows the archive's password.
+#
+# - No marker /run/sengu/live-desktop: this is not a live session. It says
+#   so and exits 1.
+# - The terminal is the session's (/etc/sengu/session's TERMINAL_EXEC, as
+#   sengu-menu uses it), and stays open at the end until Enter, so the
+#   password and the result can be read.
+#
+# Paths for tests: SENGU_LIVE_MARKER, SENGU_SESSION.
+
+marker="${SENGU_LIVE_MARKER:-/run/sengu/live-desktop}"
+session="${SENGU_SESSION:-/etc/sengu/session}"
+
+say() {
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "Save files from another Linux" "$1" >/dev/null 2>&1 && return 0
+    fi
+    printf '%s\n' "$1" >&2
+}
+
+[ -e "$marker" ] || { say "This runs only on the live system. On your old system, use sengu migrate from the release."; exit 1; }
+
+DESKTOP_NAME="" TERMINAL_EXEC=""
+# shellcheck disable=SC1090
+[ -r "$session" ] && . "$session"
+if [ -z "$TERMINAL_EXEC" ]; then
+    case "$DESKTOP_NAME" in
+        i3)     TERMINAL_EXEC="st -c SenguFloat -e" ;;
+        COSMIC) TERMINAL_EXEC="cosmic-term -e" ;;
+        *)      TERMINAL_EXEC="foot --app-id=floatterm" ;;
+    esac
+fi
+
+# The inner script is one argument, run by the terminal's sh.
+# shellcheck disable=SC2016
+run='sudo -n /usr/bin/sengu migrate --from-disk
+echo
+printf "Press Enter to close this window. "
+read -r _'
+# TERMINAL_EXEC is a command and its options, split on spaces.
+# shellcheck disable=SC2086
+exec $TERMINAL_EXEC sh -c "$run"

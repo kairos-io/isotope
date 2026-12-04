@@ -49,6 +49,13 @@ Flags:
                        omarchy or generic (default: found by itself)
   --no-wifi            do not carry the saved Wi-Fi networks and their
                        passwords
+  --from-disk          on Sengu's live desktop: read the old system from
+                       this computer's disk instead of the running system,
+                       mounted read-only (asks the passphrase of an
+                       encrypted partition)
+  --disk DEVICE        with --from-disk: the partition of the old system's
+                       /, when there are several
+  --root DIR           read the old system mounted at DIR
   --dry-run            show what would be carried, and stop
   --yes                do not ask for confirmation
   --password-stdin     read the archive's password from stdin instead of
@@ -94,6 +101,9 @@ func cmdMigrate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	passStdin := fs.Bool("password-stdin", false, "")
 	sameDisk := fs.Bool("same-disk-i-know", false, "")
 	noWifi := fs.Bool("no-wifi", false, "")
+	fromDisk := fs.Bool("from-disk", false, "")
+	disk := fs.String("disk", "", "")
+	root := fs.String("root", "", "")
 	var excludes stringList
 	fs.Var(&excludes, "exclude", "")
 	rest, err := parseInterspersed(fs, args)
@@ -114,6 +124,33 @@ func cmdMigrate(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 		m.excludes = append(m.excludes, filepath.Clean(x))
+	}
+	switch {
+	case *root != "" && (*fromDisk || *disk != ""):
+		fmt.Fprintln(stderr, "sengu migrate: --root and --from-disk do not go together")
+		return exitUsage
+	case *root != "":
+		if !isOldRoot(*root) {
+			fmt.Fprintf(stderr, "sengu migrate: %s is not a Linux system's / (no etc/os-release and etc/passwd, or it is Sengu)\n", *root)
+			return exitError
+		}
+		useOldRoot(filepath.Clean(*root))
+	case *fromDisk || *disk != "":
+		if !migrateIsRoot() {
+			fmt.Fprintln(stderr, "sengu migrate: run it as root, with sudo: it mounts the old system's disk")
+			return exitError
+		}
+		fmt.Fprintln(stdout, "Looking for your old system on this computer's disks...")
+		s, release, err := findOldSystem(*disk, !*yes && !*passStdin, m.in, stdout)
+		if err != nil {
+			fmt.Fprintln(stderr, "sengu migrate:", err)
+			return exitError
+		}
+		// Unmounted and locked again at the end, and on Ctrl-C: the
+		// installer cannot partition a disk that is in use.
+		m.release = release
+		defer release()
+		useOldRoot(s.Root)
 	}
 	if err := m.run(); err != nil {
 		if errors.Is(err, errPartial) {
@@ -137,6 +174,7 @@ type migration struct {
 	only, excludes                []string
 	dry, yes, passStdin, sameDisk bool
 	noWifi                        bool
+	release                       func() // --from-disk: unmount the old system
 	in                            *bufio.Reader
 	stdout, stderr                io.Writer
 }
@@ -243,7 +281,12 @@ func (m *migration) run() error {
 	for _, u := range users {
 		userNames = append(userNames, u.Name)
 	}
-	lists := flatpakLists(userNames)
+	var lists map[string][]byte
+	if migrateRootDir != "" {
+		lists = flatpakListsAt(migrateRootDir, users)
+	} else {
+		lists = flatpakLists(userNames)
+	}
 	known := flathubApps()
 	apps := matchApps(installedApps(), known)
 
@@ -261,7 +304,12 @@ func (m *migration) run() error {
 	if under(tmp, migrateStagePersist) {
 		return fmt.Errorf("the temporary folder %s is under %s; set TMPDIR to another folder", tmp, migrateStagePersist)
 	}
-	stop := onInterrupt(func() { os.RemoveAll(tmp) })
+	stop := onInterrupt(func() {
+		os.RemoveAll(tmp)
+		if m.release != nil {
+			m.release()
+		}
+	})
 	defer stop()
 	// restic is copied out of the way: the archive's paths are staged over
 	// /usr/local, which may hold this sengu and its restic.
@@ -355,8 +403,10 @@ func (m *migration) showPlan(src sourceInfo, plan []migrateHome) {
 	m.say("Left out of every home, because it can be downloaded again:\n  ")
 	m.say("%s\n", strings.Join(plan[0].Rules.LeaveOut, ", "))
 	m.say("Leave out more with --exclude PATH.\n\n")
-	m.say("Close your browser and your mail app before you go on: their files\n")
-	m.say("change while they are open.\n\n")
+	if migrateRootDir == "" {
+		m.say("Close your browser and your mail app before you go on: their files\n")
+		m.say("change while they are open.\n\n")
+	}
 }
 
 // showWifi tells which saved Wi-Fi networks go with the archive.
@@ -681,6 +731,9 @@ func oldUsers() ([]oldUser, error) {
 			continue
 		}
 		home := filepath.Clean(f[5])
+		if migrateRootDir != "" {
+			home = filepath.Join(migrateRootDir, home)
+		}
 		if !under(home, migrateHomeRoot) || home == migrateHomeRoot || !isDir(home) {
 			continue
 		}
@@ -726,11 +779,62 @@ func migrateRestic() (string, error) {
 	return "", errors.New("restic is not next to sengu: unpack the whole sengu-migrate archive and run ./sengu from its folder")
 }
 
+// migrateHostname is the old computer's name: its /etc/hostname under
+// --root (the running system is the live one), else this one's.
 func migrateHostname() string {
+	if migrateRootDir != "" {
+		b, _ := os.ReadFile(filepath.Join(migrateRootDir, "etc/hostname"))
+		if f := strings.Fields(string(b)); len(f) > 0 && !strings.ContainsAny(f[0], "/\\") {
+			return f[0]
+		}
+		if id := readOSRelease(migrateOSRelease)["ID"]; id != "" && !strings.ContainsAny(id, "/\\") {
+			return "old-" + id
+		}
+		return "old-linux"
+	}
 	if h, err := os.Hostname(); err == nil && h != "" {
 		return h
 	}
 	return "linux"
+}
+
+// migrateRootDir is --root (or the system --from-disk mounted): the old
+// system's / when it is not the running one. "" is the running system.
+var migrateRootDir string
+
+// useOldRoot reads the old system from dir instead of /: its users, its
+// release, its homes, its launchers, its Wi-Fi and its Flatpaks. A target
+// on the disks behind dir is refused, as one on the running system's disks
+// is.
+func useOldRoot(dir string) {
+	at := func(p string) string { return filepath.Join(dir, p) }
+	migrateRootDir = dir
+	migrateOSRelease = at("/etc/os-release")
+	if !exists(migrateOSRelease) {
+		migrateOSRelease = at("/usr/lib/os-release")
+	}
+	migratePasswd = at("/etc/passwd")
+	migrateLoginDefs = at("/etc/login.defs")
+	migrateHomeRoot = at("/home")
+	migrateSenguRelease = at("/etc/sengu/release")
+	// /run is the live system's: the old one's is gone. Netplan's source
+	// is in /etc/netplan, which NetworkManager rendered from; without the
+	// render, those networks are read from there.
+	var nm []string
+	for _, d := range migrateNMDirs {
+		if !under(d, "/run") {
+			nm = append(nm, at(d))
+		}
+	}
+	migrateNMDirs = nm
+	migrateNetplanDir = at("/etc/netplan")
+	migrateIwdDir = at(migrateIwdDir)
+	apps := make([]string, 0, len(migrateAppDirs))
+	for _, d := range migrateAppDirs {
+		apps = append(apps, at(d))
+	}
+	migrateAppDirs = apps
+	migrateSystemPaths = []string{dir, at("/home"), at("/boot"), at("/boot/efi"), at("/efi")}
 }
 
 // homeSize is the size of what is carried from home: every file not left

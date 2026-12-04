@@ -51,6 +51,24 @@ These do not come with you:
 
 To leave out a big folder, such as your games, add `--exclude ~/Games`. To see the plan without writing anything, add `--dry-run`. To write one file instead of a folder, give a file name: `--to /run/media/me/USB/laptop.sengu`. Type `./sengu migrate help` for all the choices.
 
+## Or write the archive from the Sengu USB stick
+
+If Sengu goes on the same computer, you do not have to download anything on your old system. The Sengu USB stick can read your old system from the computer's disk, before you install.
+
+1. Shut down your old system normally, so that its disk is in a clean state.
+2. Start the computer from the Sengu USB stick, and choose **Sengu** in the menu.
+3. Plug in a second USB disk for the archive, and open it in the file manager.
+4. In the window **Welcome to Sengu**, click **Save files from another Linux**. A terminal opens.
+5. If the old system's disk is encrypted, type its passphrase. If there are several Linux systems on the computer, choose yours.
+6. Then do the same steps as on your old system: read the plan, choose the USB disk, write down the password, and wait until it says **The archive is written**.
+7. Close the terminal, and click **Install Sengu**.
+
+The old disk is only read: it is mounted read-only, and nothing on it changes until you install Sengu. Saved Wi-Fi networks come from the disk too, also on Ubuntu, which keeps them in `/etc/netplan`.
+
+The Sengu USB stick cannot read an old system that is on LVM, which is the default of an encrypted Ubuntu install. For such a system, write the archive on the old system itself.
+
+![The live welcome: Save files from another Linux.](../../cmd/sengu-welcome/testdata/live-save-1440x900.png)
+
 ## Restore on Sengu
 
 1. Install Sengu, and make your user in the installer. See [Install Sengu](install.md). The user name can be different from your old one.

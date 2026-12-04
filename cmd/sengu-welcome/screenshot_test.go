@@ -44,6 +44,8 @@ func TestMain(m *testing.M) {
 	if os.Getenv("EGL_PLATFORM") == "" {
 		os.Setenv("EGL_PLATFORM", "surfaceless")
 	}
+	// Whatever the machine has on its PATH: the live-save case turns it on.
+	liveMigrateAvailable = func() bool { return false }
 	os.Exit(m.Run())
 }
 
@@ -235,6 +237,11 @@ var pages = []struct {
 	{"welcome-scale-2", Cosmic, 2, []image.Point{{1440, 900}}, func(*UI) {}},
 	{"live-cosmic", Cosmic, 1, sizes, func(u *UI) { liveAt(u, "COSMIC") }},
 	{"live-sway", Sway, 1, sizes, func(u *UI) { liveAt(u, "Sway") }},
+	// The image has sengu-live-migrate: "Save files from another Linux".
+	{"live-save", Sway, 1, sizes, func(u *UI) {
+		liveMigrateAvailable = func() bool { return true }
+		liveAt(u, "Sway")
+	}},
 	{"live-keyboard", Sway, 1, sizes, func(u *UI) {
 		p := liveAt(u, "Sway")
 		p.openKeyboards()
@@ -278,6 +285,7 @@ func TestScreenshots(t *testing.T) {
 		for _, sz := range p.sizes {
 			name := fmt.Sprintf("%s-%dx%d", p.name, sz.X, sz.Y)
 			t.Run(name, func(t *testing.T) {
+				defer func(f func() bool) { liveMigrateAvailable = f }(liveMigrateAvailable)
 				u := fixture(t, p.d)
 				p.setup(u)
 				u.scale = p.scale

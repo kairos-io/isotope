@@ -2,7 +2,7 @@
 
 Status: v1 built (2026-12-04): `sengu migrate`, the restore changes, app
 data for the Flatpaks, the release archive, the user guide; then Wi-Fi and
-Phase 2 (Welcome). The live ISO's archive writer is next. Decided with the user: ride the restore path, and give a clean
+Phase 2 (Welcome); then the live ISO's archive writer. Decided with the user: ride the restore path, and give a clean
 desktop in v1. "As built" notes below say where the build differs from the
 first design.
 
@@ -400,9 +400,42 @@ BackupStatus's `can_restore`).
 
 ## Live ISO
 
-Planned next, at the user's request: the live desktop writes an archive from
-the old system's disk to a USB drive, before the installer erases it, so
+Built, at the user's request: the live desktop writes an archive from the
+old system's disk to a USB drive, before the installer erases it, so
 nothing has to be downloaded on the old system.
+
+- `sengu migrate --from-disk` (`cmd/sengu/migrate_disk.go`) finds the old
+  system: every file system blkid probes (no udev needed) that is ext4,
+  btrfs, xfs or f2fs, not mounted, not a `COS_*` label, mounted read-only
+  under `/run/sengu/migrate/N` with the journal replay off (`noload`,
+  `norecovery`, `rescue=nologreplay`: a plain `ro` still writes the journal
+  of a system that was not shut down cleanly). A system is a root with
+  `etc/os-release` and `etc/passwd` that is not Sengu or Kairos. A btrfs
+  whose default subvolume is not / is tried at `@`, `root`, `@root`,
+  `@rootfs`. `/home` comes from the old fstab (UUID=, LABEL=, PARTUUID=,
+  PARTLABEL=, a /dev path; `subvol=` kept). Several systems: the user picks
+  one, or `--disk DEV`.
+- Encryption: a LUKS partition asks its passphrase (Enter skips it) and is
+  unlocked read-only through udisks2's D-Bus (`Encrypted.Unlock` with
+  `read-only`): Sengu has libcryptsetup inside udisks2's crypto plugin but
+  no cryptsetup binary. LVM has no tools in the image: an LVM volume is
+  named as not readable, and the guide sends that case (Ubuntu's encrypted
+  default) to the old system.
+- `useOldRoot` points every old-system path under the mount: passwd,
+  login.defs, os-release, homes, launchers, Wi-Fi (NetworkManager's `/etc`
+  folder and netplan's YAML, as `/run` is the live system's; Ubuntu's
+  desktop Wi-Fi lives in `/etc/netplan/90-NM-*.yaml`), the Flatpaks
+  (`flatpak list` with `FLATPAK_SYSTEM_DIR`/`FLATPAK_USER_DIR`, else the
+  app folders' names from Flathub), the disks the target must not be on,
+  and the archive's name (the old `/etc/hostname`). `--root DIR` does the
+  same for a system already mounted.
+- Everything is unmounted and locked again at the end and on Ctrl-C: the
+  installer cannot partition a disk that is in use.
+- The live welcome shows "Save files from another Linux" under its two
+  cards when the image has `sengu-live-migrate` (not the agent): a terminal
+  of the session's (`TERMINAL_EXEC`) running `sudo -n sengu migrate
+  --from-disk`, which waits for Enter at the end. The archive goes to a
+  second USB disk: the live stick is an ISO, read-only.
 
 ## Later
 

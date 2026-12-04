@@ -322,6 +322,8 @@ for entry in "${roots[@]}"; do
     check "$variant: sengu-install.desktop has no Hidden=false/NoDisplay=false override" bash -c "! grep -qE '^(Hidden|NoDisplay)=false' '$inst'"
     check "$variant: sengu-live-install and its helper are executable" \
         test -x "$r/usr/bin/sengu-live-install" -a -x "$r/usr/libexec/sengu-live-install-run"
+    check "$variant: sengu-live-migrate (Save files from another Linux) is executable and runs sengu migrate --from-disk" \
+        bash -c "test -x '$r/usr/bin/sengu-live-migrate' && grep -q 'sudo -n /usr/bin/sengu migrate --from-disk' '$r/usr/bin/sengu-live-migrate'"
     check "$variant: sengu-menu lists Install Sengu first on live" \
         bash -c "grep -q 'entries=\"Install Sengu' '$r/usr/bin/sengu-menu' && grep -q '\"Install Sengu\") exec sengu-live-install' '$r/usr/bin/sengu-menu'"
     check "$variant: the live stage unhides it for the live user only" grep -q 'setup_installer_launcher$' "$r/usr/libexec/sengu-live-boot"
@@ -336,6 +338,7 @@ if [ "$mode" = repo ]; then
     check "agent: the installer launcher, its helper and its desktop file are removed" \
         bash -c "grep -q 'rm -f /usr/bin/sengu-live-install /usr/libexec/sengu-live-install-run' Dockerfile.agent && grep -q '/usr/share/applications/sengu-install.desktop' Dockerfile.agent && grep -q '! test -e /usr/bin/sengu-live-install' Dockerfile.agent"
     check "agent: no triggering | condition after the reset (the agent starts on live too)" bash -c "! grep -q '^ConditionPathExists=|' '$ag'"
+    check "agent: sengu-live-migrate is removed (no restic, no live desktop)" grep -q '! test -e /usr/bin/sengu-live-migrate' Dockerfile.agent
 fi
 
 if [ "$fail" = 0 ]; then echo "all live desktop checks passed"; else echo "live desktop checks FAILED"; exit 1; fi

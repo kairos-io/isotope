@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // The saved Wi-Fi networks of the old system, with their passwords, as
@@ -24,6 +26,10 @@ import (
 var (
 	migrateNMDirs = []string{"/etc/NetworkManager/system-connections", "/run/NetworkManager/system-connections"}
 	migrateIwdDir = "/var/lib/iwd"
+	// migrateNetplanDir is netplan's configuration. Ubuntu's desktop
+	// keeps NetworkManager's connections there and renders them under
+	// /run, which a live system reading the old disk does not have.
+	migrateNetplanDir = "/etc/netplan"
 	// restoreNMDir is where a restore writes them on Sengu.
 	restoreNMDir = "/etc/NetworkManager/system-connections"
 )
@@ -196,6 +202,81 @@ func iwdWifi(name, content string) (w wifiNet, reason string, ok bool) {
 	return w, "", true
 }
 
+// netplanWifi reads the Wi-Fi networks of a netplan file: each access
+// point of each wifis entry, as a keyfile. Ubuntu's NetworkManager writes
+// one file per connection, with the password in auth.password; enterprise
+// networks (auth with a method or certificates) are listed as not carried.
+func netplanWifi(b []byte) (nets []wifiNet, reasons []string) {
+	var doc struct {
+		Network struct {
+			Wifis map[string]struct {
+				AccessPoints map[string]struct {
+					Hidden bool `yaml:"hidden"`
+					Auth   struct {
+						KeyManagement string `yaml:"key-management"`
+						Password      string `yaml:"password"`
+						Method        string `yaml:"method"`
+						CACert        string `yaml:"ca-certificate"`
+						ClientCert    string `yaml:"client-certificate"`
+					} `yaml:"auth"`
+					Password string `yaml:"password"` // netplan's short form
+				} `yaml:"access-points"`
+			} `yaml:"wifis"`
+		} `yaml:"network"`
+	}
+	if yaml.Unmarshal(b, &doc) != nil {
+		return nil, nil
+	}
+	ifaces := make([]string, 0, len(doc.Network.Wifis))
+	for k := range doc.Network.Wifis {
+		ifaces = append(ifaces, k)
+	}
+	sort.Strings(ifaces)
+	for _, iface := range ifaces {
+		aps := doc.Network.Wifis[iface].AccessPoints
+		ssids := make([]string, 0, len(aps))
+		for s := range aps {
+			ssids = append(ssids, s)
+		}
+		sort.Strings(ssids)
+		for _, ssid := range ssids {
+			ap := aps[ssid]
+			w := wifiNet{SSID: ssid}
+			psk := ap.Auth.Password
+			if psk == "" {
+				psk = ap.Password
+			}
+			km := strings.ToLower(ap.Auth.KeyManagement)
+			switch {
+			case ap.Auth.Method != "" || ap.Auth.CACert != "" || ap.Auth.ClientCert != "" || km == "eap" || km == "802.1x":
+				nets, reasons = append(nets, w), append(reasons, "it is enterprise Wi-Fi; set it up again on Sengu")
+				continue
+			case km == "sae":
+				// WPA3: NetworkManager's key-mgmt is sae.
+			case psk == "" && km != "" && km != "none":
+				nets, reasons = append(nets, w), append(reasons, "there is no password for it")
+				continue
+			}
+			var k strings.Builder
+			fmt.Fprintf(&k, "[connection]\nid=%s\nuuid=%s\ntype=wifi\n\n[wifi]\nmode=infrastructure\nssid=%s\n", oneLine(ssid), newUUID(), keyfileSSIDValue(ssid))
+			if ap.Hidden {
+				k.WriteString("hidden=true\n")
+			}
+			if psk != "" {
+				mgmt := "wpa-psk"
+				if km == "sae" {
+					mgmt = "sae"
+				}
+				fmt.Fprintf(&k, "\n[wifi-security]\nkey-mgmt=%s\npsk=%s\n", mgmt, oneLine(psk))
+			}
+			k.WriteString("\n[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n")
+			w.Keyfile = k.String()
+			nets, reasons = append(nets, w), append(reasons, "")
+		}
+	}
+	return nets, reasons
+}
+
 // keyfileSSIDValue writes an SSID for a keyfile: as text when it is plain,
 // else as its bytes.
 func keyfileSSIDValue(s string) string {
@@ -251,7 +332,19 @@ func oldWifi() (nets []wifiNet, skipped []string) {
 			}
 		}
 	}
-	files, _ := filepath.Glob(filepath.Join(migrateIwdDir, "*"))
+	files, _ := filepath.Glob(filepath.Join(migrateNetplanDir, "*.yaml"))
+	sort.Strings(files)
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		ws, reasons := netplanWifi(b)
+		for i, w := range ws {
+			add(w, reasons[i])
+		}
+	}
+	files, _ = filepath.Glob(filepath.Join(migrateIwdDir, "*"))
 	sort.Strings(files)
 	for _, f := range files {
 		b, err := os.ReadFile(f)

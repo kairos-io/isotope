@@ -575,6 +575,11 @@ msgid "Could not start the installer: %v"
 msgstr ""
 
 #: cmd/sengu-welcome/page_live.go
+#, go-format
+msgid "Could not start it: %v"
+msgstr ""
+
+#: cmd/sengu-welcome/page_live.go
 #: cmd/sengu-welcome/page_restore.go
 msgid "Cancel"
 msgstr ""
@@ -591,6 +596,14 @@ msgstr ""
 
 #: cmd/sengu-welcome/page_live.go
 msgid "You are running Sengu from the USB stick. Nothing on this computer changes until you install it."
+msgstr ""
+
+#: cmd/sengu-welcome/page_live.go
+msgid "Moving from another Linux? Before you install, save your files from it to a USB disk. After the install, Sengu Welcome brings them back."
+msgstr ""
+
+#: cmd/sengu-welcome/page_live.go
+msgid "Save files from another Linux"
 msgstr ""
 
 #: cmd/sengu-welcome/page_live.go

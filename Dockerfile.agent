@@ -337,6 +337,9 @@ RUN rm -f /usr/bin/sengu-live-install /usr/libexec/sengu-live-install-run \
     ! test -e /usr/bin/sengu-live-install && \
     ! test -e /usr/libexec/sengu-live-install-run && \
     ! test -e /usr/share/applications/sengu-install.desktop
+# Nor "Save files from another Linux" (sengu migrate --from-disk on the live
+# desktop): it needs restic, which goes next, and a live desktop.
+RUN rm -f /usr/bin/sengu-live-migrate && ! test -e /usr/bin/sengu-live-migrate
 # No backups: the appliance keeps no user files worth a backup, and a backup of
 # what an agent did would keep the secrets it handled. Without restic,
 # `sengu backup` and `sengu restore` say they are not available, and

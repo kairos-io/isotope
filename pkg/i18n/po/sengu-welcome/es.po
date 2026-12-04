@@ -577,6 +577,11 @@ msgid "Could not start the installer: %v"
 msgstr "No se pudo iniciar el instalador: %v"
 
 #: cmd/sengu-welcome/page_live.go
+#, go-format
+msgid "Could not start it: %v"
+msgstr "No se pudo iniciar: %v"
+
+#: cmd/sengu-welcome/page_live.go
 #: cmd/sengu-welcome/page_restore.go
 msgid "Cancel"
 msgstr "Cancelar"
@@ -594,6 +599,14 @@ msgstr "No se pudo aplicar a esta sesión: %v"
 #: cmd/sengu-welcome/page_live.go
 msgid "You are running Sengu from the USB stick. Nothing on this computer changes until you install it."
 msgstr "Está usando Sengu desde la memoria USB. Nada cambia en este equipo hasta que lo instale."
+
+#: cmd/sengu-welcome/page_live.go
+msgid "Moving from another Linux? Before you install, save your files from it to a USB disk. After the install, Sengu Welcome brings them back."
+msgstr "¿Viene de otro Linux? Antes de instalar, guarde sus archivos en un disco USB. Después de la instalación, Sengu Welcome los recupera."
+
+#: cmd/sengu-welcome/page_live.go
+msgid "Save files from another Linux"
+msgstr "Guardar archivos de otro Linux"
 
 #: cmd/sengu-welcome/page_live.go
 msgid "Changes in this session are lost when you shut down."

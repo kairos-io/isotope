@@ -158,4 +158,26 @@ eq "helper: a choices file outside a runtime dir is refused" 2 "$rc"
 HENV="WAYLAND_DISPLAY=wayland-1" hrun --nonsense
 eq "helper: an unknown argument is refused" 2 "$rc"
 
+# ---- sengu-live-migrate: "Save files from another Linux" ----
+migrate=/repo/rootfs/common/usr/bin/sengu-live-migrate
+stub foot 'echo "foot $*" >>"$LOG"'
+stub cosmic-term 'echo "cosmic-term $*" >>"$LOG"'
+# SESS="..." mrun: the launcher with the session file holding SESS.
+mrun() {
+    : >"$log"
+    printf '%s\n' "$SESS" >"$d/session"
+    env -i PATH="$bin:/usr/bin:/bin" LOG="$log" SENGU_LIVE_MARKER="$marker" SENGU_SESSION="$d/session" \
+        sh "$migrate" >"$d/out" 2>&1 && rc=0 || rc=$?
+}
+SESS='DESKTOP_NAME=Sway TERMINAL_EXEC="foot --app-id=floatterm"' mrun
+has "migrate: sway runs foot with sengu migrate --from-disk as root" "foot --app-id=floatterm sh -c sudo -n /usr/bin/sengu migrate --from-disk"
+has "migrate: the terminal waits for Enter at the end" "read -r _"
+SESS='DESKTOP_NAME=COSMIC' mrun
+has "migrate: COSMIC without TERMINAL_EXEC runs cosmic-term -e" "cosmic-term -e sh -c sudo -n /usr/bin/sengu migrate --from-disk"
+rm -f "$marker"
+SESS='DESKTOP_NAME=Sway' mrun
+eq "migrate: no marker refuses" 1 "$rc"
+hasnt "migrate: no marker opens no terminal" "foot"
+: >"$marker"
+
 if [ "$fail" = 0 ]; then echo "all sengu-live-install checks passed"; else echo "sengu-live-install checks FAILED"; exit 1; fi

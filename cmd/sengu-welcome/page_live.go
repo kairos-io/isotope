@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"image/color"
+	"os/exec"
 	"strings"
 	"sync"
 
@@ -34,6 +35,15 @@ func init() {
 // it runs sengu-install-gui as root in a window).
 const liveInstaller = "sengu-live-install"
 
+// liveMigrate opens a terminal that writes an archive of the old system on
+// this computer's disk to a USB disk (sengu migrate --from-disk), for
+// "Move from another Linux" after the install.
+const liveMigrate = "sengu-live-migrate"
+
+// liveMigrateAvailable: the image has liveMigrate (not the agent's). A
+// variable for the tests.
+var liveMigrateAvailable = func() bool { _, err := exec.LookPath(liveMigrate); return err == nil }
+
 // stCardTitle is the title of the live welcome's two large cards.
 var stCardTitle = guikit.Style{Face: guikit.FaceTitle, Weight: font.SemiBold, Size: 22}
 
@@ -44,7 +54,7 @@ var stCardTitle = guikit.Style{Face: guikit.FaceTitle, Weight: font.SemiBold, Si
 type livePage struct {
 	basePage
 	list                     widget.List
-	install, try             widget.Clickable
+	install, try, save       widget.Clickable
 	languageBtn, keyboardBtn widget.Clickable
 
 	loaded               bool
@@ -109,6 +119,9 @@ func (p *livePage) Update(gtx layout.Context) {
 	if p.try.Clicked(gtx) {
 		p.u.close()
 	}
+	if p.save.Clicked(gtx) {
+		p.startSave()
+	}
 	if p.languageBtn.Clicked(gtx) {
 		p.openLanguages()
 	}
@@ -133,6 +146,22 @@ func (p *livePage) startInstall() {
 	p.err = ""
 	go func() { _ = proc.Wait() }()
 	p.u.close()
+}
+
+// startSave opens the terminal of "Save files from another Linux". The
+// window stays: the user installs after.
+func (p *livePage) startSave() {
+	r := p.u.hooks.Runner
+	if r == nil {
+		return
+	}
+	proc, err := r.Start(liveMigrate)
+	if err != nil {
+		p.err = i18n.Tf("Could not start it: %v", err)
+		return
+	}
+	p.err = ""
+	go func() { _ = proc.Wait() }()
 }
 
 func (p *livePage) current() LiveChoices {
@@ -333,6 +362,15 @@ func (p *livePage) main(gtx layout.Context) layout.Dimensions {
 				}),
 				guikit.VGap(30),
 				layout.Rigid(p.cards),
+			}
+			if liveMigrateAvailable() {
+				kids = append(kids, guikit.VGap(22), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, guikit.Dp(gtx, 520))
+					return u.Centered(gtx, guikit.StBody, guikit.ColText2, 1.5,
+						i18n.T("Moving from another Linux? Before you install, save your files from it to a USB disk. After the install, Sengu Welcome brings them back."))
+				}), guikit.VGap(10), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return u.Button(gtx, &p.save, guikit.ButtonSecondary, i18n.T("Save files from another Linux"), true)
+				}))
 			}
 			if p.err != "" || applyErr != "" {
 				msg := p.err
