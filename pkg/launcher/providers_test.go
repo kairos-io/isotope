@@ -197,3 +197,21 @@ func TestFlathubSkipsInvalidIDs(t *testing.T) {
 		t.Errorf("got %+v", rs)
 	}
 }
+
+// The Power pill fills the field with "power": every power action must
+// answer it, not only "Power off".
+func TestPowerQueryFindsEveryPowerAction(t *testing.T) {
+	t.Parallel()
+	all := Actions([]byte("Capture\nPower\n"), false)
+	n := 0
+	for _, s := range Search("power", all, nil) {
+		for _, r := range s.Results {
+			if strings.HasPrefix(r.ID, "action:Power/") {
+				n++
+			}
+		}
+	}
+	if n != 5 {
+		t.Fatalf("\"power\" finds %d power actions, want 5", n)
+	}
+}

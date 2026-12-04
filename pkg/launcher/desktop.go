@@ -259,7 +259,7 @@ func entryResult(path, id string, desktops, langs []string, tryExec func(string)
 		Title:  title,
 		Detail: e.localized("Comment", langs),
 		Icon:   e["Icon"],
-		Run:    Command{Argv: argv, Dir: e["Path"]},
+		Run:    Command{Argv: argv, Dir: e["Path"], Terminal: e["Terminal"] == "true"},
 	}
 	r.Keywords = append(r.Keywords, splitList(e.localized("Keywords", langs))...)
 	if gn := e.localized("GenericName", langs); gn != "" {
@@ -284,7 +284,7 @@ func entryResult(path, id string, desktops, langs []string, tryExec func(string)
 			Kind:  KindAction,
 			Title: at,
 			Icon:  icon,
-			Run:   Command{Argv: aargv, Dir: r.Run.Dir},
+			Run:   Command{Argv: aargv, Dir: r.Run.Dir, Terminal: r.Run.Terminal},
 		})
 	}
 	return r, true

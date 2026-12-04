@@ -189,3 +189,20 @@ func TestExecArgvKeepsInvalidUTF8(t *testing.T) {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
+
+// Terminal=true marks the command, so the launcher runs it in a terminal.
+func TestTerminalEntryIsMarked(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("htop.desktop", "[Desktop Entry]\nType=Application\nName=htop\nExec=htop\nTerminal=true\n")
+	write("gui.desktop", "[Desktop Entry]\nType=Application\nName=Gui\nExec=gui\n")
+	m := byID(load(t, "sway", "", dir))
+	if !m["app:htop.desktop"].Run.Terminal || m["app:gui.desktop"].Run.Terminal {
+		t.Fatalf("terminal flags: htop %v, gui %v", m["app:htop.desktop"].Run.Terminal, m["app:gui.desktop"].Run.Terminal)
+	}
+}

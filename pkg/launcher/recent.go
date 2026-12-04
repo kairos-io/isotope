@@ -65,6 +65,14 @@ func (r *Recent) Rank(id string) int {
 	return -1
 }
 
+// IDs is a copy of the list, newest first.
+func (r *Recent) IDs() []string {
+	if r == nil {
+		return nil
+	}
+	return append([]string(nil), r.ids...)
+}
+
 // Add moves id to the front and saves the list. The in-memory list is
 // updated even when the write fails, so ranking still works this session.
 // The file is written to a temp file and renamed over; the directory is

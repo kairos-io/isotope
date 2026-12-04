@@ -55,12 +55,12 @@ func Actions(list []byte, live bool) []Result {
 				action("Capture", "area", "Screenshot of an area or window", "", "screenshot", "capture", "region", "window"))
 		case "Power":
 			if !live {
-				out = append(out, action("Power", "lock", "Lock", "", "lock", "screen"))
+				out = append(out, action("Power", "lock", "Lock", "", "lock", "screen", "power"))
 			}
 			out = append(out,
-				action("Power", "logout", "Log out", "Press ↵ again to log out", "logout", "sign out"),
-				action("Power", "suspend", "Suspend", "", "sleep"),
-				action("Power", "restart", "Restart", "Press ↵ again to restart", "reboot"),
+				action("Power", "logout", "Log out", "Press ↵ again to log out", "logout", "sign out", "power"),
+				action("Power", "suspend", "Suspend", "", "sleep", "power"),
+				action("Power", "restart", "Restart", "Press ↵ again to restart", "reboot", "power"),
 				action("Power", "poweroff", "Power off", "Press ↵ again to power off", "shutdown", "turn off"))
 		case "Update":
 			out = append(out, action("Update", "", "Check for updates", "", "update", "upgrade"))

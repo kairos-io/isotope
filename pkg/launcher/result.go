@@ -18,6 +18,9 @@ const (
 type Command struct {
 	Argv []string
 	Dir  string
+	// Terminal is a desktop entry's Terminal=true: the window runs Argv
+	// in the session's terminal.
+	Terminal bool
 }
 
 // Result is one row in the launcher.

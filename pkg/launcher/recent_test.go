@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -73,5 +74,24 @@ func TestRecentNilAndWriteFailure(t *testing.T) {
 	}
 	if r.Rank("x") != 0 {
 		t.Fatal("in-memory list should still update")
+	}
+}
+
+func TestRecentIDsNewestFirst(t *testing.T) {
+	t.Parallel()
+	r := OpenRecent(t.TempDir())
+	_ = r.Add("a")
+	_ = r.Add("b")
+	_ = r.Add("a")
+	if got := r.IDs(); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Fatalf("IDs = %v", got)
+	}
+	got := r.IDs()
+	got[0] = "x"
+	if r.IDs()[0] != "a" {
+		t.Fatal("IDs returned the internal slice")
+	}
+	if (*Recent)(nil).IDs() != nil {
+		t.Fatal("nil Recent has IDs")
 	}
 }
