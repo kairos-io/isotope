@@ -224,3 +224,22 @@ func TestIconsDefaultTheme(t *testing.T) {
 		t.Fatalf("themes = %v", i.themes)
 	}
 }
+
+func TestIconsThemeDirWithoutIndexTheme(t *testing.T) {
+	i, root := iconEnv(t)
+	// A second base, like Flatpak's exports: hicolor with no index.theme.
+	flat := filepath.Join(root, "flat", "icons")
+	i.dirs = append(i.dirs, flat)
+	green := color.NRGBA{0, 255, 0, 255}
+	iconPNG(t, filepath.Join(flat, "hicolor", "64x64", "apps", "org.fl.App.png"), green, 64)
+	iconWrite(t, filepath.Join(flat, "hicolor", "scalable", "apps", "org.fl.Vec.svg"), testSVG)
+
+	img := i.Load("org.fl.App", 64)
+	if img == nil || centre(img) != green {
+		t.Fatalf("PNG from an index.theme-less hicolor not found: %v", img)
+	}
+	img = i.Load("org.fl.Vec", 48)
+	if img == nil || img.Bounds().Dx() != 48 || centre(img).R < 200 {
+		t.Fatalf("SVG from an index.theme-less hicolor not found: %v", img)
+	}
+}

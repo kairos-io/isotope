@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -206,9 +205,6 @@ func (i *Icons) find(name string, px int) (string, bool) {
 			return f, true
 		}
 	}
-	if f, ok := walk("hicolor"); ok {
-		return f, true
-	}
 	return "", false
 }
 
@@ -259,6 +255,9 @@ func (i *Icons) theme(name string) *iconTheme {
 		root := filepath.Join(base, name)
 		b, err := os.ReadFile(filepath.Join(root, "index.theme"))
 		if err != nil {
+			// Flatpak's exported hicolor has no index.theme (it is built
+			// with --ignore-theme-index): scan its standard app dirs.
+			t.scanBare(root)
 			continue
 		}
 		sections := parseIni(string(b))
@@ -295,27 +294,53 @@ func (i *Icons) theme(name string) *iconTheme {
 				sd.min, sd.max = sd.size-th, sd.size+th
 				sd.scalable = true
 			}
-			entries, err := os.ReadDir(filepath.Join(root, d))
-			if err != nil {
-				continue
-			}
-			for _, e := range entries {
-				n := e.Name()
-				ext := strings.ToLower(filepath.Ext(n))
-				if ext != ".png" && ext != ".svg" {
-					continue
-				}
-				icon := strings.TrimSuffix(n, filepath.Ext(n))
-				t.files[icon] = append(t.files[icon], iconFile{
-					path: filepath.Join(root, d, n), dir: sd, svg: ext == ".svg",
-				})
-			}
+			t.scanDir(filepath.Join(root, d), sd)
 		}
 	}
-	for _, fs := range t.files {
-		sort.SliceStable(fs, func(a, b int) bool { return fs[a].path < fs[b].path })
-	}
 	return t
+}
+
+// scanDir adds the PNG and SVG files of one icon directory. Files keep the
+// order of the base dirs, so an earlier base wins a tie.
+func (t *iconTheme) scanDir(dir string, sd iconSubdir) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		n := e.Name()
+		ext := strings.ToLower(filepath.Ext(n))
+		if ext != ".png" && ext != ".svg" {
+			continue
+		}
+		icon := strings.TrimSuffix(n, filepath.Ext(n))
+		t.files[icon] = append(t.files[icon], iconFile{
+			path: filepath.Join(dir, n), dir: sd, svg: ext == ".svg",
+		})
+	}
+}
+
+// scanBare indexes a theme directory that has no index.theme from its
+// <size>x<size>/apps and scalable/apps subdirectories.
+func (t *iconTheme) scanBare(root string) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		n := e.Name()
+		if n == "scalable" {
+			t.scanDir(filepath.Join(root, n, "apps"),
+				iconSubdir{size: 64, min: 1, max: maxIconPx, scale: 1, scalable: true})
+			continue
+		}
+		w, h, ok := strings.Cut(n, "x")
+		size, err1 := strconv.Atoi(w)
+		if !ok || err1 != nil || w != h || size <= 0 {
+			continue
+		}
+		t.scanDir(filepath.Join(root, n, "apps"), iconSubdir{size: size, min: size, max: size, scale: 1})
+	}
 }
 
 func atoiOr(s string, def int) int {
