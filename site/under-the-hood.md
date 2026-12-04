@@ -9,7 +9,7 @@ The page describes the standard edition on the `main` branch. Where the Trusted 
 | Layer | What it is | What it does in Sengu |
 |---|---|---|
 | **Sengu** | This project | The desktops, the server edition, the installer, Sengu System, Sengu Welcome, the `sengu` command, backups, the firewall, the look |
-| **Hadron** | A minimal Linux built on musl, a small C library | The base image: the kernel, systemd and the core tools |
+| **Hadron** | A minimal Linux distribution built from scratch, not based on any other distribution: musl (a small C library), systemd and vanilla upstream kernels, compiled from source | The base image: the kernel, systemd and the core tools |
 | **Kairos** | The tools that turn a container image into an operating system that starts and updates as an image | The boot menu and the first part of the start, the installation, the updates, disk encryption, system extensions |
 
 Sengu is built from one multi-stage `Dockerfile` against a pinned Hadron release. The result is a container image. The release job turns that image into an ISO to install from, and pushes the same image to a registry. An installed computer takes its updates from that registry.

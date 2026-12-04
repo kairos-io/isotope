@@ -300,11 +300,18 @@
 {{recommended}}
 
     <ol class="steps">
-      <li><b>Write it to a USB stick.</b> For example with Fedora Media Writer. This erases the stick.</li>
-      <li><b>Start the computer from the stick.</b> Sengu runs from the stick, so you can try it first. Nothing is written to your disk.</li>
+      <li><b>Write it to a USB stick.</b> In Fedora Media Writer (Windows, macOS or Linux), choose &ldquo;Select .iso file&rdquo;, then the ISO and the stick, then Write. This erases the stick.</li>
+      <li><b>Start the computer from the stick.</b> Turn off Secure Boot in the firmware settings. Then open the boot menu (often F12, F11, F9 or Esc) and choose the stick. Sengu runs from the stick, so you can try it first. Nothing is written to your disk.</li>
       <li><b>Choose &ldquo;Install Sengu&rdquo;.</b> The installer erases the whole disk that you choose, so save your files first.</li>
     </ol>
     <p class="need">You need a 64-bit PC with UEFI firmware, 4 GB of memory, a disk of 20 GB or more, and a USB stick that is larger than the download. The <a href="guide/install.html">user guide</a> shows each step.</p>
+
+    <details class="all">
+      <summary>Write the USB stick from a terminal</summary>
+      <p class="fine">On Linux, find the stick with <code>lsblk</code>. Use the whole disk, such as <code>/dev/sdb</code>, not a partition such as <code>/dev/sdb1</code>. Everything on it is erased, so check the name twice. Then:</p>
+      <p class="fine"><code>sudo dd if=sengu-*-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress</code></p>
+      <p class="fine">The ISO is a hybrid image: copy it to the stick as it is. Do not unpack it or copy its files.</p>
+    </details>
 
     <details class="all">
       <summary>A virtual machine, another desktop or Sengu Server</summary>
@@ -335,7 +342,8 @@
   <div class="wrap inside-row">
     <div>
       <h2 id="inside-title">Under the hood</h2>
-      <p class="section-lede">For people who do want to know how it works: how the two systems are kept, what an update does on the disk, encryption, what Sengu is built on, the commands, and Sengu Server.</p>
+      <p class="section-lede">Sengu is compiled from source on Hadron, a Linux distribution built from scratch on musl and systemd, with vanilla upstream kernels. It is not based on any other distribution, and Kairos boots and updates it as one image.</p>
+      <p class="section-lede">For people who do want to know how it works: how the two systems are kept, what an update does on the disk, encryption, the commands, and Sengu Server.</p>
     </div>
     <a class="button" href="under-the-hood.html">Read how Sengu works</a>
   </div>

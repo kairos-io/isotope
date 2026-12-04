@@ -19,15 +19,28 @@ If you do not know which desktop to choose, choose COSMIC. You can change to ano
 
 1. Download the ISO and its `.sha256` file into the same folder.
 2. Make sure that the download is complete: `sha256sum --check sengu-*.iso.sha256`. The command must print `OK`.
-3. Write the ISO to the USB stick with a tool such as Fedora Media Writer. On Linux, you can also use `dd`.
+3. Write the ISO to the USB stick. Fedora Media Writer works on Windows, macOS and Linux: choose **Select .iso file**, choose the ISO and the USB stick, then click **Write**.
 
 > Writing the ISO erases everything on the USB stick.
 
+The ISO is a hybrid image. Copy it to the stick as it is. Do not unpack it or copy the files that are in it.
+
+### From a terminal on Linux
+
+Put the USB stick in the computer and find its name with `lsblk`. Use the whole disk, for example `/dev/sdb`, not a partition such as `/dev/sdb1`. Then write the ISO to it. Replace `/dev/sdX` with the name of the stick:
+
+```
+sudo dd if=sengu-cosmic-<version>-amd64.iso of=/dev/sdX bs=4M conv=fsync status=progress
+```
+
+> `dd` erases the disk that you name, without a question. Check the name twice.
+
 ## Start the computer from the USB stick
 
-1. Put the USB stick in the computer.
-2. Start the computer and open its boot menu. The key is often F12, F11 or Esc. Your computer's manual tells you which key to use.
-3. Choose the USB stick.
+1. Turn off Secure Boot in the firmware setup of the computer. The ISOs on the download page do not start while Secure Boot is on. For a computer that must keep Secure Boot on, use the [Trusted Boot edition](#the-trusted-boot-edition).
+2. Put the USB stick in the computer.
+3. Start the computer and open its boot menu. The key is often F12, F11 or Esc. Your computer's manual tells you which key to use.
+4. Choose the USB stick.
 
 The Sengu boot menu opens:
 
