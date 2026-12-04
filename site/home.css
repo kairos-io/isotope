@@ -183,8 +183,7 @@
 .keep h3 { font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem); margin-bottom: 0.5rem; letter-spacing: -0.015em; }
 .keep p { max-width: 44rem; font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); }
 
-.facts--ifs { grid-template-columns: repeat(2, 1fr); }
-.facts--ifs { margin-bottom: 2rem; }
+.facts--ifs { grid-template-columns: repeat(2, 1fr); margin-bottom: 2rem; }
 
 /* --- the desktop ----------------------------------------------------- */
 
@@ -332,5 +331,4 @@
   .upd { padding: 14px 14px 18px; }
   .upd svg text { font-size: 7.4px; }
   .lede { font-size: 1.0625rem; }
-  .term { font-size: 0.8125rem; padding: 16px; }
 }

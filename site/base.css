@@ -116,6 +116,7 @@ kbd {
 }
 @media (max-width: 520px) {
   .band h2::before { width: 48px; margin-bottom: 20px; }
+  .term { font-size: 0.8125rem; padding: 16px; }
 }
 
 /* --- prose pages: the guide, and Under the hood ----------------------- */

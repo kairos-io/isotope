@@ -98,10 +98,6 @@ class CheckClips(unittest.TestCase):
             self.assertTrue(any("clips/hero.webm" in p for p in problems))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Frame(unittest.TestCase):
     """The header and footer every page shares, and where the CSS lives."""
 
@@ -149,3 +145,7 @@ class Frame(unittest.TestCase):
         self.assertIn('href="home.css"', self.home)
         self.assertNotIn("home.css", self.page)
         self.assertNotIn("home.css", self.guide_index)
+
+
+if __name__ == "__main__":
+    unittest.main()
