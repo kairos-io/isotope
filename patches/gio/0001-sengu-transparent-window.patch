@@ -36,8 +36,14 @@ What:
   again (the protocol cannot unset it, so it is sent at the surface's
   current size, also after a resize). While a geometry is set, a
   toplevel configure's size is the geometry's, so the surface size is that
-  plus the margin around the geometry, and set_min_size/set_max_size take
-  the limits minus that margin, since both refer to the window geometry.
+  plus the margin around the geometry, clamped to the window's MinSize and
+  MaxSize (on the axes that have one): a configure made before the
+  compositor saw the current geometry (the first one, after the panel grew,
+  or wlroots resending its last size on activation) would otherwise add the
+  margin again each time. set_min_size/set_max_size take the limits minus
+  that margin, since both refer to the window geometry; an axis without a
+  limit stays 0. The pure helpers clampSize and geomLimit have their own
+  test, app/os_wayland_sengu_test.go.
 
 Why: the launcher (Super+Esc) is a borderless, centred, full-output Wayland
 surface that draws a rounded, shadowed panel over the desktop. Stock Gio
@@ -83,33 +89,48 @@ diff -ruN a/app/os.go b/app/os.go
 diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 --- a/app/os_wayland.go
 +++ b/app/os_wayland.go
-@@ -161,6 +161,12 @@
- 	surf       *C.struct_wl_surface
- 	wmSurf     *C.struct_xdg_surface
- 	topLvl     *C.struct_xdg_toplevel
+@@ -156,11 +156,17 @@
+ }
+ 
+ type window struct {
+-	w          *callbacks
+-	disp       *wlDisplay
+-	surf       *C.struct_wl_surface
+-	wmSurf     *C.struct_xdg_surface
+-	topLvl     *C.struct_xdg_toplevel
++	w      *callbacks
++	disp   *wlDisplay
++	surf   *C.struct_wl_surface
++	wmSurf *C.struct_xdg_surface
++	topLvl *C.struct_xdg_toplevel
 +	// geom is the window geometry SetInputRegion asked for, in
 +	// surface-local coordinates; empty means the whole surface. geomSet
 +	// says whether a window geometry was ever set: once set, xdg_surface
 +	// cannot unset it, so an empty geom is then sent as the full surface.
-+	geom    image.Rectangle
-+	geomSet bool
++	geom       image.Rectangle
++	geomSet    bool
  	decor      *C.struct_zxdg_toplevel_decoration_v1
  	ppdp, ppsp float32
  	scroll     struct {
-@@ -585,8 +591,11 @@
+@@ -585,8 +591,16 @@
  func gio_onToplevelConfigure(data unsafe.Pointer, topLvl *C.struct_xdg_toplevel, width, height C.int32_t, states *C.struct_wl_array) {
  	w := callbackLoad(data).(*window)
  	if width != 0 && height != 0 {
 -		w.size = image.Pt(int(width), int(height))
 +		// The configured size is the window geometry's; the surface is
-+		// larger by the margin around the geometry.
-+		w.size = image.Pt(int(width), int(height)).Add(w.geomMargin())
++		// larger by the margin around the geometry. A configure made
++		// before the compositor saw the current geometry (the first one,
++		// or after the geometry changed) carries a stale size, and the
++		// margin would then grow the surface each time: keep the result
++		// within the window's own size limits.
++		minSize, maxSize := w.surfaceLimits()
++		w.size = clampSize(image.Pt(int(width), int(height)).Add(w.geomMargin()), minSize, maxSize)
  		w.updateOpaqueRegion()
 +		w.updateWindowGeometry()
  	}
  }
  
-@@ -1087,6 +1096,10 @@
+@@ -1087,6 +1101,10 @@
  	cnf := w.config
  	cnf.apply(cfg, options)
  	w.config.decoHeight = cnf.decoHeight
@@ -120,7 +141,7 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
  
  	switch cnf.Mode {
  	case Fullscreen:
-@@ -1135,20 +1148,32 @@
+@@ -1135,20 +1153,69 @@
  		w.config.MinSize = cnf.MinSize
  		w.config.MaxSize = cnf.MaxSize
  		w.setWindowConstraints()
@@ -135,25 +156,62 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 +	// smaller than the surface.
 +	m := w.geomMargin()
  	if scaled := w.config.MinSize.Div(w.scale); scaled != (image.Point{}) {
-+		scaled = atLeastOne(scaled.Sub(m))
++		scaled = geomLimit(scaled, m)
  		C.xdg_toplevel_set_min_size(w.topLvl, C.int32_t(scaled.X), C.int32_t(scaled.Y+decoHeight))
  	}
  	if scaled := w.config.MaxSize.Div(w.scale); scaled != (image.Point{}) {
-+		scaled = atLeastOne(scaled.Sub(m))
++		scaled = geomLimit(scaled, m)
  		C.xdg_toplevel_set_max_size(w.topLvl, C.int32_t(scaled.X), C.int32_t(scaled.Y+decoHeight))
  	}
  }
  
-+// atLeastOne keeps both coordinates of p at 1 or more, the smallest size
-+// a size limit can name (0 means no limit).
-+func atLeastOne(p image.Point) image.Point {
-+	return image.Pt(max(p.X, 1), max(p.Y, 1))
++// surfaceLimits are MinSize and MaxSize in surface-local units, with the
++// fallback decoration's height on Y as setWindowConstraints sends them; a
++// zero axis is no limit.
++func (w *window) surfaceLimits() (minSize, maxSize image.Point) {
++	deco := image.Pt(0, w.decoHeight())
++	add := func(p image.Point) image.Point {
++		if p.Y != 0 {
++			p = p.Add(deco)
++		}
++		return p
++	}
++	return add(w.config.MinSize.Div(w.scale)), add(w.config.MaxSize.Div(w.scale))
++}
++
++// geomLimit is the size limit lim of the surface as a limit of the window
++// geometry, smaller by the margin m around it. A zero axis (no limit)
++// stays zero; any other stays 1 or more, the smallest size a limit can
++// name.
++func geomLimit(lim, m image.Point) image.Point {
++	axis := func(l, m int) int {
++		if l == 0 {
++			return 0
++		}
++		return max(l-m, 1)
++	}
++	return image.Pt(axis(lim.X, m.X), axis(lim.Y, m.Y))
++}
++
++// clampSize keeps size within minSize and maxSize, on each axis where the
++// limit is not zero.
++func clampSize(size, minSize, maxSize image.Point) image.Point {
++	axis := func(v, lo, hi int) int {
++		if lo != 0 && v < lo {
++			v = lo
++		}
++		if hi != 0 && v > hi {
++			v = hi
++		}
++		return v
++	}
++	return image.Pt(axis(size.X, minSize.X, maxSize.X), axis(size.Y, minSize.Y, maxSize.Y))
 +}
 +
  // decoHeight returns the adjustment for client-side decorations, if applicable.
  // The unit is in surface-local coordinates.
  func (w *window) decoHeight() int {
-@@ -1920,12 +1945,90 @@
+@@ -1920,12 +1987,90 @@
  }
  
  func (w *window) updateOpaqueRegion() {
@@ -244,6 +302,66 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
  func (w *window) updateOutputs() {
  	scale := 1
  	var found bool
+diff -ruN a/app/os_wayland_sengu_test.go b/app/os_wayland_sengu_test.go
+--- a/app/os_wayland_sengu_test.go
++++ b/app/os_wayland_sengu_test.go
+@@ -0,0 +1,56 @@
++// SPDX-License-Identifier: Unlicense OR MIT
++
++//go:build ((linux && !android) || freebsd) && !nowayland
++
++// Sengu: tests for the window-geometry size helpers of
++// patches/gio/0001-sengu-transparent-window.patch.
++
++package app
++
++import (
++	"image"
++	"testing"
++)
++
++// A launcher-like window: min = max = 704x501, 32 px of margin on each side of its
++// geometry. Configures that carry the geometry size, a stale surface size
++// (the first configure, before any geometry) or a stale geometry size must
++// all leave the surface at 704x501.
++func TestClampSizeKeepsFixedSurface(t *testing.T) {
++	limit := image.Pt(704, 501)
++	margin := image.Pt(64, 64)
++	for _, cfg := range []image.Point{
++		limit.Sub(margin),                      // the geometry's size
++		limit,                                  // stale: the full surface
++		limit.Sub(margin).Sub(image.Pt(0, 40)), // stale: an older, shorter panel
++		limit.Add(margin),                      // stale twice over
++	} {
++		if got := clampSize(cfg.Add(margin), limit, limit); got != limit {
++			t.Errorf("configure %v: surface %v, want %v", cfg, got, limit)
++		}
++	}
++	// No limits: the configure plus the margin.
++	if got := clampSize(image.Pt(100, 50), image.Point{}, image.Point{}); got != image.Pt(100, 50) {
++		t.Errorf("unlimited: %v", got)
++	}
++	// One axis limited.
++	if got := clampSize(image.Pt(900, 900), image.Pt(0, 100), image.Pt(800, 0)); got != image.Pt(800, 900) {
++		t.Errorf("per axis: %v", got)
++	}
++}
++
++func TestGeomLimitKeepsZeroAxes(t *testing.T) {
++	m := image.Pt(64, 64)
++	if got := geomLimit(image.Pt(704, 501), m); got != image.Pt(640, 437) {
++		t.Errorf("limit: %v", got)
++	}
++	if got := geomLimit(image.Pt(704, 0), m); got != image.Pt(640, 0) {
++		t.Errorf("zero axis became %v", got)
++	}
++	if got := geomLimit(image.Pt(10, 10), m); got != image.Pt(1, 1) {
++		t.Errorf("small limit: %v", got)
++	}
++	if got := geomLimit(image.Pt(704, 501), image.Point{}); got != image.Pt(704, 501) {
++		t.Errorf("no margin: %v", got)
++	}
++}
 diff -ruN a/app/window.go b/app/window.go
 --- a/app/window.go
 +++ b/app/window.go
