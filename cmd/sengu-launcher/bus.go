@@ -2,6 +2,7 @@ package main
 
 import (
 	"sync"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
@@ -48,7 +49,16 @@ const (
 type msg struct {
 	kind msgKind
 	w    window
+	// focusLost marks a msgClosed sent because the window lost the
+	// keyboard focus.
+	focusLost bool
 }
+
+// toggleGrace is how long after a focus-loss close a Toggle is taken as
+// the close it already was. On COSMIC a click on the Sengu mark first
+// moves the focus to the panel, which closes the window, and only then
+// runs sengu-menu, whose Toggle would open it again.
+const toggleGrace = 300 * time.Millisecond
 
 // daemon is the resident launcher: it owns the bus name and opens and
 // closes the window. Its state changes on one goroutine (run); the bus
@@ -57,18 +67,27 @@ type daemon struct {
 	host host
 	msgs chan msg
 
+	// now is the clock; a test replaces it.
+	now func() time.Time
+	// focusClosed is when the last focus-loss close happened; set and
+	// read only by run.
+	focusClosed time.Time
+
 	mu  sync.Mutex
 	win window // nil while hidden; set only by run
 }
 
 func newDaemon(h host) *daemon {
-	return &daemon{host: h, msgs: make(chan msg, 16)}
+	return &daemon{host: h, msgs: make(chan msg, 16), now: time.Now}
 }
 
 func (d *daemon) post(m msg) { d.msgs <- m }
 
 // closed reports that w is gone (Esc, a launch, focus loss, a Hide).
 func (d *daemon) closed(w window) { d.post(msg{kind: msgClosed, w: w}) }
+
+// lostFocus reports that w closed because it lost the keyboard focus.
+func (d *daemon) lostFocus(w window) { d.post(msg{kind: msgClosed, w: w, focusLost: true}) }
 
 // visible says whether a window is open.
 func (d *daemon) visible() bool {
@@ -88,10 +107,15 @@ func (d *daemon) run() {
 			if win != nil {
 				win.close()
 				win = nil
+			} else if !d.focusClosed.IsZero() && d.now().Sub(d.focusClosed) < toggleGrace {
+				// The click that sent this Toggle already closed the
+				// window by taking its focus.
+				d.focusClosed = time.Time{}
 			} else {
 				win = d.host.open(d)
 			}
 		case msgShow:
+			d.focusClosed = time.Time{}
 			if win == nil {
 				win = d.host.open(d)
 			}
@@ -103,6 +127,9 @@ func (d *daemon) run() {
 		case msgClosed:
 			if win == m.w {
 				win = nil
+				if m.focusLost {
+					d.focusClosed = d.now()
+				}
 			}
 		}
 		d.mu.Lock()

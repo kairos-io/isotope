@@ -270,15 +270,16 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 	w.Option(opts...)
 	var ops op.Ops
 	focused, closing := false, false
-	shut := func() {
+	shutWith := func(report func(window)) {
 		if !closing {
 			closing = true
 			// Tell the daemon now, not at DestroyEvent: a Super+Esc in
 			// between must open a new window, not close this one again.
-			d.closed(gw)
+			report(gw)
 			w.Perform(system.ActionClose)
 		}
 	}
+	shut := func() { shutWith(d.closed) }
 	for {
 		e := w.Event()
 		select {
@@ -300,7 +301,7 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 			if e.Config.Focused {
 				focused = true
 			} else if focused {
-				shut()
+				shutWith(d.lostFocus)
 			}
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)

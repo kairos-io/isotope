@@ -156,3 +156,82 @@ func TestSelfClosedWindowToggleShows(t *testing.T) {
 	d.post(msg{kind: msgToggle})
 	waitFor(t, "show again", d.visible)
 }
+
+// fakeClock is a clock the test moves by hand.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) add(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+// A click on COSMIC's Sengu mark takes the focus (the window closes), then
+// sengu-menu sends Toggle: that Toggle must not open the launcher again.
+// A Toggle later than the grace opens it as usual, and a Show always does.
+func TestToggleAfterFocusLossClose(t *testing.T) {
+	h := &fakeHost{}
+	d := newDaemon(h)
+	clk := &fakeClock{t: time.Unix(1000, 0)}
+	d.now = clk.now
+	go d.run()
+
+	opened := func() int {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.opened
+	}
+	current := func() window {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		return d.win
+	}
+
+	d.post(msg{kind: msgToggle})
+	waitFor(t, "show", d.visible)
+
+	// Focus loss, then a Toggle 100 ms later: stays hidden.
+	d.lostFocus(current())
+	waitFor(t, "focus-loss close", func() bool { return !d.visible() })
+	clk.add(100 * time.Millisecond)
+	d.post(msg{kind: msgToggle})
+	time.Sleep(20 * time.Millisecond)
+	if d.visible() || opened() != 1 {
+		t.Fatalf("Toggle within the grace reopened: visible %v, opened %d", d.visible(), opened())
+	}
+	// The grace is used up: the next Toggle opens.
+	d.post(msg{kind: msgToggle})
+	waitFor(t, "second Toggle opens", d.visible)
+
+	// Focus loss, then a Toggle after the grace: opens.
+	d.lostFocus(current())
+	waitFor(t, "focus-loss close 2", func() bool { return !d.visible() })
+	clk.add(toggleGrace)
+	d.post(msg{kind: msgToggle})
+	waitFor(t, "late Toggle opens", d.visible)
+
+	// Focus loss, then a Show within the grace: opens.
+	d.lostFocus(current())
+	waitFor(t, "focus-loss close 3", func() bool { return !d.visible() })
+	clk.add(10 * time.Millisecond)
+	d.post(msg{kind: msgShow})
+	waitFor(t, "Show opens", d.visible)
+
+	// A close that is not a focus loss (Esc) leaves no grace.
+	d.closed(current())
+	waitFor(t, "Esc close", func() bool { return !d.visible() })
+	d.post(msg{kind: msgToggle})
+	waitFor(t, "Toggle after Esc opens", d.visible)
+	if got := opened(); got != 5 {
+		t.Fatalf("opened %d windows, want 5", got)
+	}
+}
