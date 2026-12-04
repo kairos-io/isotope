@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Plain
+Exec=plain %U
+Comment=A plain app
+Keywords=web;browser;
+GenericName=Thing

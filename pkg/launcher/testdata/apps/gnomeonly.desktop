@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=GnomeOnly
+Exec=x
+OnlyShowIn=GNOME;

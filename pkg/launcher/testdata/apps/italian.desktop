@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[it_IT]=Calcolatrice-IT
+Name[it]=Calcolatrice
+Name[de]=Rechner
+Exec=calc
