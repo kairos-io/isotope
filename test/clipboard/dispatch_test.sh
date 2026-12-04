@@ -145,19 +145,19 @@ expect "i3: clear removes every entry" "$(find "$h" -name '[0-9]*' | wc -l)" 0
 
 # --- 3. sengu-menu ---------------------------------------------------------
 fake sengu-pick 'cat > "$T/pick.in"; exit 1'
-session Sway; "$repo/rootfs/common/usr/bin/sengu-menu"
+session Sway; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
 expect "sengu-menu offers Clipboard" "$(cut -f1 "$T/pick.in" | grep -c '^Clipboard$')" 1
-rm "$B/sengu-clipboard"; "$repo/rootfs/common/usr/bin/sengu-menu"
+rm "$B/sengu-clipboard"; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
 expect "sengu-menu hides Clipboard without sengu-clipboard (agent)" "$(cut -f1 "$T/pick.in" | grep -c '^Clipboard$')" 0
 expect "sengu-menu keeps the other entries" "$(cut -f1 "$T/pick.in" | tr '\n' ' ')" "Apps Wi-Fi Bluetooth Audio Capture Emoji Night light Update Help Power "
-fake sengu-ext 'exit 0'; "$repo/rootfs/common/usr/bin/sengu-menu"
+fake sengu-ext 'exit 0'; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
 expect "sengu-menu offers Extensions after Update when sengu-ext is there" "$(cut -f1 "$T/pick.in" | tr '\n' ' ')" "Apps Wi-Fi Bluetooth Audio Capture Emoji Night light Update Extensions Help Power "
-fake restic 'exit 0'; "$repo/rootfs/common/usr/bin/sengu-menu"
+fake restic 'exit 0'; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
 expect "sengu-menu offers Backup after Extensions when restic is there" "$(cut -f1 "$T/pick.in" | tr '\n' ' ')" "Apps Wi-Fi Bluetooth Audio Capture Emoji Night light Update Extensions Backup Help Power "
 rm "$B/sengu-ext" "$B/restic"
 # Sengu Welcome: "Install apps" opens its Apps page, "Welcome" the whole
 # flow; both only where the image has it (not on the agent).
-fake sengu-welcome 'exit 0'; "$repo/rootfs/common/usr/bin/sengu-menu"
+fake sengu-welcome 'exit 0'; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
 expect "sengu-menu offers Install apps and Welcome when sengu-welcome is there" "$(cut -f1 "$T/pick.in" | tr '\n' ' ')" "Apps Install apps Wi-Fi Bluetooth Audio Capture Emoji Night light Update Welcome Help Power "
 fake sengu 'echo "sengu $*" > "$T/sengu.log"'
 "$repo/rootfs/common/usr/bin/sengu-menu" "Install apps"
@@ -165,7 +165,7 @@ expect "Install apps runs 'sengu welcome apps'" "$(cat "$T/sengu.log")" "sengu w
 "$repo/rootfs/common/usr/bin/sengu-menu" Welcome
 expect "Welcome runs 'sengu welcome'" "$(cat "$T/sengu.log")" "sengu welcome"
 for d in Sway i3 COSMIC niri; do
-    session "$d"; "$repo/rootfs/common/usr/bin/sengu-menu"
+    session "$d"; SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu"
     expect "$d: sengu-menu offers Welcome" "$(cut -f1 "$T/pick.in" | grep -c '^Welcome$')" 1
 done
 session Sway

@@ -85,7 +85,7 @@ fake sengu-pick 'cat > "$T/pick.in"
 [ -f "$T/choice" ] || exit 1
 sed -n "$(cat "$T/choice")p" "$T/pick.in"'
 rm -f "$T/choice"
-"$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
+SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
 expect "the menu lists System" "$(cut -f1 "$T/pick.in" | grep -c '^System$')" 1
 expect "the menu lists Install apps with the app alone" "$(cut -f1 "$T/pick.in" | grep -c '^Install apps$')" 1
 
@@ -93,10 +93,10 @@ expect "the menu lists Install apps with the app alone" "$(cut -f1 "$T/pick.in" 
 # launcher. Not live: no such entry.
 fake sengu-live-install 'echo "sengu-live-install" > "$T/ran"'
 rm -f "$T/choice"
-"$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
+SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
 expect "not live: no Install Sengu entry" "$(cut -f1 "$T/pick.in" | grep -c '^Install Sengu$')" 0
 : > "$T/live-marker"
-SENGU_LIVE_MARKER="$T/live-marker" "$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
+SENGU_MENU_LIST=1 SENGU_LIVE_MARKER="$T/live-marker" "$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
 expect "live: Install Sengu is the first entry" "$(cut -f1 "$T/pick.in" | head -n 1)" "Install Sengu"
 rm -f "$T/ran"
 SENGU_LIVE_MARKER="$T/live-marker" "$repo/rootfs/common/usr/bin/sengu-menu" "Install Sengu"
@@ -111,7 +111,7 @@ rm -f "$T/ran" "$T/term"
 i=0; while [ ! -s "$T/term" ] && [ $i -lt 20 ]; do sleep 0.05; i=$((i + 1)); done
 expect "without the app, Update checks in a terminal" "$(sed 's/;.*//' "$T/term" 2>/dev/null)" "sengu status"
 rm -f "$T/choice"
-"$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
+SENGU_MENU_LIST=1 "$repo/rootfs/common/usr/bin/sengu-menu" >/dev/null 2>&1
 expect "without the app, no System entry" "$(cut -f1 "$T/pick.in" | grep -c '^System$')" 0
 expect "without the app or Sengu Welcome (the agent), no Install apps" "$(cut -f1 "$T/pick.in" | grep -c '^Install apps$')" 0
 

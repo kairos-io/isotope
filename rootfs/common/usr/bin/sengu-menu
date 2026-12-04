@@ -30,6 +30,10 @@ fi
 
 pick() { sengu-pick "$@"; }
 
+# CHOICE: the second argument, a sub-choice that skips the entry's own list
+# (`sengu-menu Power logout`, which the launcher runs after confirming).
+CHOICE="${2:-}"
+
 # system_page PAGE: open Sengu System on PAGE when it is installed; return
 # 1 when it is not, so the caller falls back to the terminal.
 system_page() {
@@ -81,7 +85,11 @@ bluetooth() {
 }
 
 capture() {
-    what=$(printf '%s\n' "Whole screen" "Area or window" | pick Capture 2) || exit 0
+    case "$CHOICE" in
+        whole) what="Whole screen" ;;
+        area)  what="Area or window" ;;
+        *)     what=$(printf '%s\n' "Whole screen" "Area or window" | pick Capture 2) || exit 0 ;;
+    esac
     case "$DESKTOP_NAME:$what" in
         Sway:Whole*)   settle; grim - | wl-copy ;;
         Sway:Area*)    g=$(slurp) || exit 0; grim -g "$g" - | wl-copy ;;
@@ -102,7 +110,12 @@ Install the latest release"
     # there with the commands to run by hand.
     [ "$FLAVOR" = agent ] || items="$items
 Restart into the previous system"
-    what=$(printf '%s\n' "$items" | pick Update 3) || exit 0
+    case "$CHOICE" in
+        check)    what=Check ;;
+        install)  what=Install ;;
+        rollback) what=Restart ;;
+        *)        what=$(printf '%s\n' "$items" | pick Update 3) || exit 0 ;;
+    esac
     case "$what" in
         Check*)   term "sengu status; $pause" ;;
         Install*) term "sengu upgrade --pause-on-error" ;;
@@ -140,7 +153,11 @@ extensions() {
 # say how to choose a target: that needs a path or URL typed in a terminal.
 backup() {
     pause='printf "\nPress Enter to close."; read -r _'
-    what=$(printf '%s\n' "Back up now" "Backup status" | pick Backup 2) || exit 0
+    case "$CHOICE" in
+        now)    what="Back up now" ;;
+        status) what="Backup status" ;;
+        *)      what=$(printf '%s\n' "Back up now" "Backup status" | pick Backup 2) || exit 0 ;;
+    esac
     case "$what" in
         "Back up now") term "sengu backup || { $pause; exit; }; $pause" ;;
         *)             term "sengu backup status; echo; sengu backup help | sed -n '/^Commands:/,\$p'; $pause" ;;
@@ -156,7 +173,26 @@ help_sheet() {
     esac
 }
 
+# power_do CHOICE: a power action the launcher already confirmed.
+power_do() {
+    case "$1" in
+        lock)     exec sengu-not-live loginctl lock-session ;;
+        suspend)  exec systemctl suspend ;;
+        restart)  exec systemctl reboot ;;
+        poweroff) exec systemctl poweroff ;;
+        logout)
+            case "$DESKTOP_NAME" in
+                Sway)   exec swaymsg exit ;;
+                i3)     exec i3-msg exit ;;
+                niri)   exec niri msg action quit --skip-confirmation ;;
+                COSMIC) exec loginctl terminate-session "$XDG_SESSION_ID" ;;
+            esac ;;
+    esac
+    exit 0
+}
+
 power() {
+    [ -z "$CHOICE" ] || power_do "$CHOICE"
     case "$DESKTOP_NAME" in
         niri)   exec noctalia msg panel-open session ;;
         COSMIC)
@@ -185,58 +221,70 @@ power() {
 # agent image ships neither Sengu System, Sengu Welcome, the clipboard
 # history nor sengu-ext (Dockerfile.agent removes them).
 tab=$(printf '\t')
-entries="Apps${tab}󰀻"
-# On the live desktop the installer comes first.
-if [ -e "${SENGU_LIVE_MARKER:-/run/sengu/live-desktop}" ] && command -v sengu-live-install >/dev/null 2>&1; then
-    entries="Install Sengu${tab}󰋊
+build_entries() {
+    entries="Apps${tab}󰀻"
+    # On the live desktop the installer comes first.
+    if [ -e "${SENGU_LIVE_MARKER:-/run/sengu/live-desktop}" ] && command -v sengu-live-install >/dev/null 2>&1; then
+        entries="Install Sengu${tab}󰋊
 $entries"
-fi
-if command -v sengu-system >/dev/null 2>&1 || command -v sengu-welcome >/dev/null 2>&1; then
-    entries="$entries
+    fi
+    if command -v sengu-system >/dev/null 2>&1 || command -v sengu-welcome >/dev/null 2>&1; then
+        entries="$entries
 Install apps${tab}󰏗"
-fi
-entries="$entries
+    fi
+    entries="$entries
 Wi-Fi${tab}󰖩
 Bluetooth${tab}󰂯
 Audio${tab}󰕾
 Capture${tab}󰄀
 Emoji${tab}󰞅"
-# COSMIC has no night light (see sengu-night-light), so no entry there.
-[ "$DESKTOP_NAME" = COSMIC ] || entries="$entries
+    # COSMIC has no night light (see sengu-night-light), so no entry there.
+    [ "$DESKTOP_NAME" = COSMIC ] || entries="$entries
 Night light${tab}󰖔"
-# The screen reader, where it works (COSMIC and niri; see
-# sengu-screen-reader). Without the extension the entry says how to
-# install it.
-case "$DESKTOP_NAME" in
-    COSMIC|niri)
-        command -v sengu-screen-reader >/dev/null 2>&1 && entries="$entries
+    # The screen reader, where it works (COSMIC and niri; see
+    # sengu-screen-reader). Without the extension the entry says how to
+    # install it.
+    case "$DESKTOP_NAME" in
+        COSMIC|niri)
+            command -v sengu-screen-reader >/dev/null 2>&1 && entries="$entries
 Screen reader${tab}󰗋" ;;
-esac
-command -v sengu-clipboard >/dev/null 2>&1 && entries="$entries
+    esac
+    command -v sengu-clipboard >/dev/null 2>&1 && entries="$entries
 Clipboard${tab}󰅍"
-command -v sengu-system >/dev/null 2>&1 && entries="$entries
+    command -v sengu-system >/dev/null 2>&1 && entries="$entries
 System${tab}󰒓"
-entries="$entries
-Update${tab}󰚰"
-command -v sengu-ext >/dev/null 2>&1 && entries="$entries
-Extensions${tab}󰏓"
-# Backups need restic, which the agent image does not have.
-command -v restic >/dev/null 2>&1 && entries="$entries
-Backup${tab}󰁯"
-# The disk recovery key, on an encrypted disk: the installer's marker, or a
-# Trusted Boot system, whose disk is always sealed to the TPM. The agent image
-# ships no sengu-recovery (Dockerfile.agent removes it).
-if command -v sengu-recovery >/dev/null 2>&1 &&
-    { [ -e /etc/sengu/encryption ] || grep -q rd.immucore.uki /proc/cmdline 2>/dev/null; }; then
     entries="$entries
+Update${tab}󰚰"
+    command -v sengu-ext >/dev/null 2>&1 && entries="$entries
+Extensions${tab}󰏓"
+    # Backups need restic, which the agent image does not have.
+    command -v restic >/dev/null 2>&1 && entries="$entries
+Backup${tab}󰁯"
+    # The disk recovery key, on an encrypted disk: the installer's marker, or a
+    # Trusted Boot system, whose disk is always sealed to the TPM. The agent image
+    # ships no sengu-recovery (Dockerfile.agent removes it).
+    if command -v sengu-recovery >/dev/null 2>&1 &&
+        { [ -e /etc/sengu/encryption ] || grep -q rd.immucore.uki /proc/cmdline 2>/dev/null; }; then
+        entries="$entries
 Recovery key${tab}󰌆"
-fi
-command -v sengu-welcome >/dev/null 2>&1 && entries="$entries
+    fi
+    command -v sengu-welcome >/dev/null 2>&1 && entries="$entries
 Welcome${tab}󰋜"
-entries="$entries
+    entries="$entries
 Help${tab}󰌌
 Power${tab}󰐥"
+}
+build_entries
 n=$(printf '%s\n' "$entries" | wc -l)
+if [ "${1:-}" = --list ]; then
+    printf '%s\n' "$entries"
+    exit 0
+fi
+# The launcher comes first. Any failure (no graphical session, no
+# sengu-launcher, a bus error) falls through to the list below.
+if [ $# -eq 0 ] && [ -z "${SENGU_MENU_LIST:-}" ] && sengu launcher toggle; then
+    exit 0
+fi
 if [ $# -gt 0 ]; then
     sel=$1
 else
@@ -256,9 +304,9 @@ case "$sel" in
     "Screen reader") exec sengu-screen-reader toggle ;;
     Clipboard) exec sengu-clipboard ;;
     System)    system_page updates ;;
-    Update)    system_page updates || update ;;
+    Update)    [ -z "$CHOICE" ] || update; system_page updates || update ;;
     Extensions) system_page extensions || extensions ;;
-    Backup)    system_page backup || backup ;;
+    Backup)    [ -z "$CHOICE" ] || backup; system_page backup || backup ;;
     "Recovery key") system_page security || term "sengu recovery; printf '\nPress Enter to close.'; read -r _" ;;
     Help)      help_sheet ;;
     Power)     power ;;
