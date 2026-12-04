@@ -146,6 +146,17 @@ class Frame(unittest.TestCase):
         self.assertNotIn("home.css", self.page)
         self.assertNotIn("home.css", self.guide_index)
 
+    def test_term_mobile_override_follows_base_rule(self):
+        # Equal specificity: the later rule wins, so the 520px override
+        # must come after the base .term rule or it never applies.
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "base.css")) as f:
+            css = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        base = re.search(r"(?m)^\.term\s*\{", css)
+        over = re.search(r"(?m)^[ \t]+\.term\s*\{[^}]*font-size", css)
+        self.assertIsNotNone(base)
+        self.assertIsNotNone(over)
+        self.assertGreater(over.start(), base.start())
+
 
 if __name__ == "__main__":
     unittest.main()

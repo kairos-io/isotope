@@ -116,7 +116,6 @@ kbd {
 }
 @media (max-width: 520px) {
   .band h2::before { width: 48px; margin-bottom: 20px; }
-  .term { font-size: 0.8125rem; padding: 16px; }
 }
 
 /* --- prose pages: the guide, and Under the hood ----------------------- */
@@ -136,6 +135,9 @@ kbd {
 .term .c { color: var(--text); }
 .term .c::before { content: "$ "; color: var(--brand); }
 .term .d { color: var(--dim); }
+@media (max-width: 520px) {
+  .term { font-size: 0.8125rem; padding: 16px; }
+}
 
 /* --- the user guide (guide/*.html, site/guide.py) --------------------- */
 
