@@ -158,3 +158,13 @@ func TestMatchPunctuation(t *testing.T) {
 		t.Fatal("Search must find Wi-Fi by wifi")
 	}
 }
+
+// A word that starts the text earns nothing over the same word later on:
+// "scr" picks "Take a screenshot", which it covers more of, over
+// "Screenshot of an area or window".
+func TestStartOfTextIsNoBonus(t *testing.T) {
+	all := Actions([]byte("Capture\n"), false)
+	if got := Search("scr", all, nil)[0].Results[0].Title; got != "Take a screenshot" {
+		t.Fatalf("best match %q", got)
+	}
+}

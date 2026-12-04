@@ -15,7 +15,6 @@ type Section struct {
 const (
 	scorePrefix    = 100 // query word starts a word in the text
 	scoreSubstring = 40  // query word sits inside a word
-	scoreStart     = 20  // bonus: match at the very start of the text
 	scoreCoverage  = 30  // bonus scaled by how much of the text the word covers
 
 	weightTitle   = 3
@@ -128,8 +127,8 @@ type word struct{ plain, stripped []rune }
 func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 // matchWord looks for w in t. It returns the tier score (prefix or
-// substring, plus a start-of-text bonus), a coverage bonus kept apart so the
-// caller can rank recents above it, and the [start,end) range in t. The tier
+// substring), a coverage bonus kept apart so the caller can rank recents
+// above it, and the [start,end) range in t. The tier
 // is 0 when w is absent. A match at the start of a word beats one inside a
 // word; the earliest of the best kind wins.
 func matchWord(w []rune, t []rune) (tier, cover, start, end int) {
@@ -144,9 +143,6 @@ func matchWord(w []rune, t []rune) (tier, cover, start, end int) {
 		sc := scoreSubstring
 		if i == 0 || !isWordRune(t[i-1]) {
 			sc = scorePrefix
-		}
-		if i == 0 {
-			sc += scoreStart
 		}
 		if sc > tier {
 			tier, bestAt = sc, i
