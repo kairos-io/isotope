@@ -120,23 +120,32 @@ expect "Power poweroff" "$(run Power poweroff)" "systemctl poweroff"
 expect "Power restart" "$(run Power restart)" "systemctl reboot"
 expect "Power suspend" "$(run Power suspend)" "systemctl suspend"
 expect "Power lock" "$(run Power lock)" "loginctl lock-session"
+expect "Power lock rc" "$(tail -n1 "$T/rc")" "rc=0"
 touch "$T/live"
 expect "Power lock on live does nothing" "$(run Power lock)" ""
+expect "Power lock on live rc" "$(tail -n1 "$T/rc")" "rc=0"
 rm -f "$T/live"
 session Sway
 expect "Power with no choice on Sway" "$(run Power)" "sengu-power-menu"
 
-# Update and Backup choices skip the picker and the Sengu System page
-fake foot 'shift 3; printf "%s\n" "$1" > "$T/term"'
+# Update and Backup choices run once: no picker, no Sengu System page, one terminal
+fake foot 'shift 3; printf "%s\n" "$1" >> "$T/term"'
 tcase() { # entry choice want
-    rm -f "$T/term"; run "$1" "$2" >/dev/null; sleep 0.3
+    rm -f "$T/term"; run "$1" "$2" >/dev/null; sleep 0.5
     if grep -q '^sengu-pick' "$T/ran" 2>/dev/null; then err "$1 $2 picked"; return; fi
-    case "$(cat "$T/term" 2>/dev/null)" in *"$3"*) ok "$1 $2" ;; *) err "$1 $2: term [$(cat "$T/term" 2>/dev/null)]" ;; esac
+    if grep -q '^sengu system' "$T/ran" 2>/dev/null; then err "$1 $2 opened Sengu System"; return; fi
+    n=$(wc -l < "$T/term" 2>/dev/null || echo 0)
+    [ "$n" -eq 1 ] || { err "$1 $2: $n terminals, want 1"; return; }
+    case "$(cat "$T/term")" in *"$3"*) ok "$1 $2" ;; *) err "$1 $2: term [$(cat "$T/term")]" ;; esac
 }
-tcase Update check "sengu status"
-tcase Update install "sengu upgrade"
-tcase Update rollback "sengu rollback"
-tcase Backup now "sengu backup ||"
-tcase Backup status "sengu backup status"
+for sys in present absent; do
+    if [ "$sys" = present ]; then fake sengu-system 'exit 0'; else rm -f "$B/sengu-system"; fi
+    echo "sengu-system $sys"
+    tcase Update check "sengu status"
+    tcase Update install "sengu upgrade"
+    tcase Update rollback "sengu rollback"
+    tcase Backup now "sengu backup ||"
+    tcase Backup status "sengu backup status"
+done
 
 exit "$fail"

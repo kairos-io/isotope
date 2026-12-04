@@ -304,9 +304,9 @@ case "$sel" in
     "Screen reader") exec sengu-screen-reader toggle ;;
     Clipboard) exec sengu-clipboard ;;
     System)    system_page updates ;;
-    Update)    [ -z "$CHOICE" ] || update; system_page updates || update ;;
+    Update)    if [ -n "$CHOICE" ]; then update; exit 0; fi; system_page updates || update ;;
     Extensions) system_page extensions || extensions ;;
-    Backup)    [ -z "$CHOICE" ] || backup; system_page backup || backup ;;
+    Backup)    if [ -n "$CHOICE" ]; then backup; exit 0; fi; system_page backup || backup ;;
     "Recovery key") system_page security || term "sengu recovery; printf '\nPress Enter to close.'; read -r _" ;;
     Help)      help_sheet ;;
     Power)     power ;;
