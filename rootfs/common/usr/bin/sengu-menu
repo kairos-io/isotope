@@ -185,7 +185,11 @@ power_do() {
                 Sway)   exec swaymsg exit ;;
                 i3)     exec i3-msg exit ;;
                 niri)   exec niri msg action quit --skip-confirmation ;;
-                COSMIC) exec loginctl terminate-session "$XDG_SESSION_ID" ;;
+                COSMIC)
+                    # Without the session's ID loginctl would end nothing:
+                    # COSMIC's own log-out dialog then does it.
+                    [ -n "${XDG_SESSION_ID:-}" ] || exec cosmic-osd log-out
+                    exec loginctl terminate-session "$XDG_SESSION_ID" ;;
             esac ;;
     esac
     exit 0
