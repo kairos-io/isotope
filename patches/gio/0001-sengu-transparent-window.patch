@@ -30,16 +30,28 @@ What:
   input again (a NULL region). A call before the driver exists is kept and
   applied once it does. Drivers without the unexported setInputRegion method
   (all but Wayland) do nothing.
+- app/os_wayland.go: SetInputRegion's rect (the same surface-local rect as
+  the input region) is also the xdg_surface window geometry
+  (set_window_geometry). An empty r makes the whole surface the geometry
+  again (the protocol cannot unset it, so it is sent at the surface's
+  current size, also after a resize). While a geometry is set, a
+  toplevel configure's size is the geometry's, so the surface size is that
+  plus the margin around the geometry, and set_min_size/set_max_size take
+  the limits minus that margin, since both refer to the window geometry.
 
 Why: the launcher (Super+Esc) is a borderless, centred, full-output Wayland
 surface that draws a rounded, shadowed panel over the desktop. Stock Gio
 clears every frame to opaque white, marks the whole surface opaque and takes
 input over all of it, so the desktop around the panel is hidden and a click
-beside the panel never reaches the window below. Upstream has no option for
-either.
+beside the panel never reaches the window below. And with no window
+geometry, the compositor treats the whole surface, shadow margin included,
+as the window: niri draws its focus ring around the clear rectangle, and
+the compositors centre, frame and shadow it instead of the panel. Upstream
+has no option for any of these.
 
 Re-check on every Gio bump (patches/gio/README.md): the hunks touch
-createContext, Window.frame, the Wayland Configure and updateOpaqueRegion.
+createContext, Window.frame, the Wayland Configure, the toplevel configure
+handler, setWindowConstraints and updateOpaqueRegion.
 
 diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
 --- a/app/egl_wayland.go
@@ -71,7 +83,33 @@ diff -ruN a/app/os.go b/app/os.go
 diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 --- a/app/os_wayland.go
 +++ b/app/os_wayland.go
-@@ -1087,6 +1087,10 @@
+@@ -161,6 +161,12 @@
+ 	surf       *C.struct_wl_surface
+ 	wmSurf     *C.struct_xdg_surface
+ 	topLvl     *C.struct_xdg_toplevel
++	// geom is the window geometry SetInputRegion asked for, in
++	// surface-local coordinates; empty means the whole surface. geomSet
++	// says whether a window geometry was ever set: once set, xdg_surface
++	// cannot unset it, so an empty geom is then sent as the full surface.
++	geom    image.Rectangle
++	geomSet bool
+ 	decor      *C.struct_zxdg_toplevel_decoration_v1
+ 	ppdp, ppsp float32
+ 	scroll     struct {
+@@ -585,8 +591,11 @@
+ func gio_onToplevelConfigure(data unsafe.Pointer, topLvl *C.struct_xdg_toplevel, width, height C.int32_t, states *C.struct_wl_array) {
+ 	w := callbackLoad(data).(*window)
+ 	if width != 0 && height != 0 {
+-		w.size = image.Pt(int(width), int(height))
++		// The configured size is the window geometry's; the surface is
++		// larger by the margin around the geometry.
++		w.size = image.Pt(int(width), int(height)).Add(w.geomMargin())
+ 		w.updateOpaqueRegion()
++		w.updateWindowGeometry()
+ 	}
+ }
+ 
+@@ -1087,6 +1096,10 @@
  	cnf := w.config
  	cnf.apply(cfg, options)
  	w.config.decoHeight = cnf.decoHeight
@@ -82,7 +120,40 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
  
  	switch cnf.Mode {
  	case Fullscreen:
-@@ -1920,12 +1924,48 @@
+@@ -1135,20 +1148,32 @@
+ 		w.config.MinSize = cnf.MinSize
+ 		w.config.MaxSize = cnf.MaxSize
+ 		w.setWindowConstraints()
++		w.updateWindowGeometry()
+ 	}
+ 	w.ProcessEvent(ConfigEvent{Config: w.config})
+ }
+ 
+ func (w *window) setWindowConstraints() {
+ 	decoHeight := w.decoHeight()
++	// The limits are on the window geometry, which a set geometry makes
++	// smaller than the surface.
++	m := w.geomMargin()
+ 	if scaled := w.config.MinSize.Div(w.scale); scaled != (image.Point{}) {
++		scaled = atLeastOne(scaled.Sub(m))
+ 		C.xdg_toplevel_set_min_size(w.topLvl, C.int32_t(scaled.X), C.int32_t(scaled.Y+decoHeight))
+ 	}
+ 	if scaled := w.config.MaxSize.Div(w.scale); scaled != (image.Point{}) {
++		scaled = atLeastOne(scaled.Sub(m))
+ 		C.xdg_toplevel_set_max_size(w.topLvl, C.int32_t(scaled.X), C.int32_t(scaled.Y+decoHeight))
+ 	}
+ }
+ 
++// atLeastOne keeps both coordinates of p at 1 or more, the smallest size
++// a size limit can name (0 means no limit).
++func atLeastOne(p image.Point) image.Point {
++	return image.Pt(max(p.X, 1), max(p.Y, 1))
++}
++
+ // decoHeight returns the adjustment for client-side decorations, if applicable.
+ // The unit is in surface-local coordinates.
+ func (w *window) decoHeight() int {
+@@ -1920,12 +1945,90 @@
  }
  
  func (w *window) updateOpaqueRegion() {
@@ -98,13 +169,16 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
  	C.wl_region_destroy(reg)
  }
  
-+// setInputRegion limits input to r, given in buffer pixels; the region is
-+// in surface-local coordinates, so it is divided by the buffer scale,
-+// rounding outwards. An empty r restores the default, the whole surface.
-+// Like every wl_surface state it applies at the next commit.
++// setInputRegion limits input to r, given in buffer pixels, and makes r
++// the window geometry, so the compositor places, centres, frames and
++// shadows r, not the whole surface. Both are in surface-local
++// coordinates, so r is divided by the buffer scale, rounding outwards.
++// An empty r restores the defaults, the whole surface. Like every
++// wl_surface and xdg_surface state it applies at the next commit.
 +func (w *window) setInputRegion(r image.Rectangle) {
 +	if r.Empty() {
 +		C.wl_surface_set_input_region(w.surf, nil)
++		w.setWindowGeometry(image.Rectangle{})
 +		return
 +	}
 +	s := w.scale
@@ -117,6 +191,45 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 +	C.wl_region_add(reg, C.int32_t(x0), C.int32_t(y0), C.int32_t(x1-x0), C.int32_t(y1-y0))
 +	C.wl_surface_set_input_region(w.surf, reg)
 +	C.wl_region_destroy(reg)
++	w.setWindowGeometry(image.Rect(x0, y0, x1, y1))
++}
++
++// setWindowGeometry makes r (surface-local) the window geometry; an empty
++// r is the whole surface. The size limits follow, because they are on the
++// geometry.
++func (w *window) setWindowGeometry(r image.Rectangle) {
++	r = r.Intersect(image.Rectangle{Max: w.size})
++	if r.Empty() && !w.geomSet {
++		// Never set: the compositor already uses the whole surface.
++		return
++	}
++	w.geom, w.geomSet = r, true
++	w.updateWindowGeometry()
++	w.setWindowConstraints()
++}
++
++// updateWindowGeometry sends the window geometry again, the whole surface
++// at its current size when geom is empty.
++func (w *window) updateWindowGeometry() {
++	if !w.geomSet || w.wmSurf == nil {
++		return
++	}
++	g := w.geom
++	if g.Empty() {
++		g = image.Rectangle{Max: w.size}
++	}
++	if g.Empty() {
++		return
++	}
++	C.xdg_surface_set_window_geometry(w.wmSurf, C.int32_t(g.Min.X), C.int32_t(g.Min.Y), C.int32_t(g.Dx()), C.int32_t(g.Dy()))
++}
++
++// geomMargin is how much larger the surface is than its window geometry.
++func (w *window) geomMargin() image.Point {
++	if w.geom.Empty() {
++		return image.Point{}
++	}
++	return w.size.Sub(w.geom.Size())
 +}
 +
 +// floorDiv is a / b rounded towards negative infinity, for b > 0.
@@ -165,7 +278,7 @@ diff -ruN a/app/window.go b/app/window.go
  }
  
  func (w *Window) updateCursor() {
-@@ -889,6 +899,56 @@
+@@ -889,6 +899,60 @@
  	})
  }
  
@@ -177,9 +290,13 @@ diff -ruN a/app/window.go b/app/window.go
 +
 +// SetInputRegion limits pointer and touch input to r, in window pixels
 +// (the coordinates of a FrameEvent). Input outside r goes to whatever is
-+// below the window. An empty r gives the whole window input again.
-+// Calling it with the region it already has does nothing, so it is cheap
-+// to call after every frame.
++// below the window. r also becomes the window geometry, so the compositor
++// treats r as the window: it places and centres r, and draws its border,
++// focus ring and shadow around r. The window's configured size and its
++// MinSize and MaxSize then refer to r, and the surface keeps its margin
++// around it. An empty r gives the whole window input again and makes the
++// whole surface the window geometry. Calling it with the region it
++// already has does nothing, so it is cheap to call after every frame.
 +//
 +// Only the Wayland driver supports it; on other platforms it does nothing.
 +func (w *Window) SetInputRegion(r image.Rectangle) {

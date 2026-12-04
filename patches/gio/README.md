@@ -15,7 +15,11 @@ the launcher builds there through `cmd/sengu-launcher/surface_stock.go`.
   `(*app.Window).SetInputRegion` on Wayland (an alpha EGL config, a
   transparent clear, an empty opaque region, and a `wl_surface` input
   region), so the launcher's panel floats over the desktop and a click
-  beside it reaches the window below.
+  beside it reaches the window below. The input region is also the
+  `xdg_surface` window geometry, so the compositor places, centres and
+  frames the panel, not the transparent surface around it (no focus ring
+  or shadow around the clear area); the configured size and the size
+  limits then refer to that geometry.
 
 Re-check on every Gio bump; Renovate PRs for gioui.org must rebuild the
 launcher stage.

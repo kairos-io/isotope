@@ -432,7 +432,8 @@ window-rule {
 }
 
 // Sengu Launcher is a transparent panel at the top centre, not a column: no
-// corner clipping, shadow or border, so only its own drawing shows.
+// corner clipping, shadow, border or focus ring, so only its own drawing
+// shows (the ring is on in the layout and would frame the clear surface).
 window-rule {
     match app-id="^sengu-launcher$"
     open-floating true
@@ -441,6 +442,8 @@ window-rule {
     geometry-corner-radius 0
     clip-to-geometry false
     shadow { off; }
+    focus-ring { off; }
+    border { off; }
     draw-border-with-background false
 }
 

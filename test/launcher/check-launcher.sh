@@ -63,7 +63,7 @@ if [ "${1:-}" = --repo ]; then
     check "i3: the launcher floats, borderless and sticky" \
         "grep -qxF 'for_window [class=\"sengu-launcher\"] floating enable, border pixel 0, sticky enable' rootfs/i3/etc/i3/config"
     check "niri: the launcher window rule" \
-        "tr -d '\n' < rootfs/niri/etc/niri/config.kdl | grep -q 'window-rule {[^}]*match app-id=\"^sengu-launcher\$\"[^}]*open-floating true[^}]*open-focused true[^}]*default-floating-position x=0 y=96 relative-to=\"top\"[^}]*geometry-corner-radius 0[^}]*clip-to-geometry false[^}]*shadow { off; }[^}]*draw-border-with-background false[^}]*}'"
+        "tr -d '\n' < rootfs/niri/etc/niri/config.kdl | grep -q 'window-rule {[^}]*match app-id=\"^sengu-launcher\$\"[^}]*open-floating true[^}]*open-focused true[^}]*default-floating-position x=0 y=96 relative-to=\"top\"[^}]*geometry-corner-radius 0[^}]*clip-to-geometry false[^}]*shadow { off; }[^}]*focus-ring { off; }[^}]*border { off; }[^}]*draw-border-with-background false[^}]*}'"
     for f in rootfs/sway/etc/sway/config rootfs/i3/etc/i3/config rootfs/niri/etc/niri/config.kdl; do
         check "$f: Mod+Escape still opens sengu-menu" \
             "grep -E '^[[:space:]]*(bindsym \\\$mod|Mod)\\+Escape' $f | grep -q 'sengu-menu'"
