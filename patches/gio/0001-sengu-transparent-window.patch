@@ -1,0 +1,271 @@
+Sengu: a transparent Wayland window with an input region, for sengu-launcher.
+
+Upstream: gioui.org v0.10.3 (https://git.sr.ht/~eliasnaur/gio), package app
+and internal/egl. Applied only in the launcher's Docker build stage: the
+module is copied out of GOMODCACHE, patched with `patch -p1` from its root,
+and pointed at by a `go mod edit -replace` inside that stage. The repository's
+go.mod stays on stock Gio, and the launcher builds against stock Gio through
+cmd/sengu-launcher/surface_stock.go (build tag !sengugio).
+
+What:
+- app: `func Transparent() Option` sets the new `Config.Transparent`. The
+  Wayland driver takes it in Configure; the other drivers ignore it, so their
+  Config.Transparent stays false.
+- internal/egl: `NewContextAlpha(disp, alpha)`; `NewContext` calls it with
+  false. With alpha, createContext always asks for `_EGL_ALPHA_SIZE 8`
+  (upstream asks for alpha only with an sRGB framebuffer on Linux and
+  Android, a Mesa workaround). app/egl_wayland.go passes the window's
+  Config.Transparent, so a transparent window gets an ARGB buffer.
+- app/window.go: Window.frame clears to `color.NRGBA{}` instead of opaque
+  white when the driver's Config says Transparent (it arrives through the
+  ConfigEvent the driver sends).
+- app/os_wayland.go: updateOpaqueRegion sets a NULL (empty) opaque region
+  while Transparent, and runs again when the option changes.
+- app: `func (w *Window) SetInputRegion(r image.Rectangle)`, in window pixels
+  (FrameEvent coordinates). On Wayland it makes a wl_region with r divided by
+  the buffer scale (rounded outwards) and calls wl_surface_set_input_region;
+  it applies at the next commit, so SetInputRegion invalidates the window.
+  A call with the region already set does nothing (no extra frame), so the
+  launcher can call it after every frame. An empty r gives the whole surface
+  input again (a NULL region). A call before the driver exists is kept and
+  applied once it does. Drivers without the unexported setInputRegion method
+  (all but Wayland) do nothing.
+
+Why: the launcher (Super+Esc) is a borderless, centred, full-output Wayland
+surface that draws a rounded, shadowed panel over the desktop. Stock Gio
+clears every frame to opaque white, marks the whole surface opaque and takes
+input over all of it, so the desktop around the panel is hidden and a click
+beside the panel never reaches the window below. Upstream has no option for
+either.
+
+Re-check on every Gio bump (patches/gio/README.md): the hunks touch
+createContext, Window.frame, the Wayland Configure and updateOpaqueRegion.
+
+diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
+--- a/app/egl_wayland.go
++++ b/app/egl_wayland.go
+@@ -31,7 +31,7 @@
+ func init() {
+ 	newWaylandEGLContext = func(w *window) (context, error) {
+ 		disp := egl.NativeDisplayType(unsafe.Pointer(w.display()))
+-		ctx, err := egl.NewContext(disp)
++		ctx, err := egl.NewContextAlpha(disp, w.config.Transparent)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+diff -ruN a/app/os.go b/app/os.go
+--- a/app/os.go
++++ b/app/os.go
+@@ -49,6 +49,11 @@
+ 	TopMost bool
+ 	// Focused reports whether the window is focused.
+ 	Focused bool
++	// Transparent reports whether the window clears to transparent
++	// instead of opaque white and asks for a framebuffer with alpha.
++	// Only the Wayland driver supports it; set it with the [Transparent]
++	// option when the window is created.
++	Transparent bool
+ 	// decoHeight is the height of the fallback decoration for platforms such
+ 	// as Wayland that may need fallback client-side decorations.
+ 	decoHeight unit.Dp
+diff -ruN a/app/os_wayland.go b/app/os_wayland.go
+--- a/app/os_wayland.go
++++ b/app/os_wayland.go
+@@ -1087,6 +1087,10 @@
+ 	cnf := w.config
+ 	cnf.apply(cfg, options)
+ 	w.config.decoHeight = cnf.decoHeight
++	if cnf.Transparent != prev.Transparent {
++		w.config.Transparent = cnf.Transparent
++		w.updateOpaqueRegion()
++	}
+ 
+ 	switch cnf.Mode {
+ 	case Fullscreen:
+@@ -1920,12 +1924,48 @@
+ }
+ 
+ func (w *window) updateOpaqueRegion() {
++	if w.config.Transparent {
++		// No part of a transparent window is opaque: a NULL region is
++		// the empty opaque region.
++		C.wl_surface_set_opaque_region(w.surf, nil)
++		return
++	}
+ 	reg := C.wl_compositor_create_region(w.disp.compositor)
+ 	C.wl_region_add(reg, 0, 0, C.int32_t(w.size.X), C.int32_t(w.size.Y))
+ 	C.wl_surface_set_opaque_region(w.surf, reg)
+ 	C.wl_region_destroy(reg)
+ }
+ 
++// setInputRegion limits input to r, given in buffer pixels; the region is
++// in surface-local coordinates, so it is divided by the buffer scale,
++// rounding outwards. An empty r restores the default, the whole surface.
++// Like every wl_surface state it applies at the next commit.
++func (w *window) setInputRegion(r image.Rectangle) {
++	if r.Empty() {
++		C.wl_surface_set_input_region(w.surf, nil)
++		return
++	}
++	s := w.scale
++	if s < 1 {
++		s = 1
++	}
++	x0, y0 := floorDiv(r.Min.X, s), floorDiv(r.Min.Y, s)
++	x1, y1 := -floorDiv(-r.Max.X, s), -floorDiv(-r.Max.Y, s)
++	reg := C.wl_compositor_create_region(w.disp.compositor)
++	C.wl_region_add(reg, C.int32_t(x0), C.int32_t(y0), C.int32_t(x1-x0), C.int32_t(y1-y0))
++	C.wl_surface_set_input_region(w.surf, reg)
++	C.wl_region_destroy(reg)
++}
++
++// floorDiv is a / b rounded towards negative infinity, for b > 0.
++func floorDiv(a, b int) int {
++	q := a / b
++	if a%b != 0 && a < 0 {
++		q--
++	}
++	return q
++}
++
+ func (w *window) updateOutputs() {
+ 	scale := 1
+ 	var found bool
+diff -ruN a/app/window.go b/app/window.go
+--- a/app/window.go
++++ b/app/window.go
+@@ -43,6 +43,9 @@
+ type Window struct {
+ 	initialOpts    []Option
+ 	initialActions []system.Action
++	// inputRegion is the last region given to SetInputRegion, nil
++	// before the first call.
++	inputRegion *image.Rectangle
+ 
+ 	ctx context
+ 	gpu gpu.GPU
+@@ -212,6 +215,10 @@
+ 		// Use transparent black when Gio is embedded, to allow mixing of Gio and
+ 		// foreign content below.
+ 		w.gpu.Clear(color.NRGBA{A: 0x00, R: 0x00, G: 0x00, B: 0x00})
++	} else if w.decorations.Config.Transparent {
++		// The platform driver accepted the Transparent option: clear to
++		// transparent black so the frame blends over what is below.
++		w.gpu.Clear(color.NRGBA{})
+ 	} else {
+ 		w.gpu.Clear(color.NRGBA{A: 0xff, R: 0xff, G: 0xff, B: 0xff})
+ 	}
+@@ -782,6 +789,9 @@
+ 		w.Perform(acts)
+ 	}
+ 	w.initialActions = nil
++	if w.inputRegion != nil && w.driver != nil {
++		w.applyInputRegion()
++	}
+ }
+ 
+ func (w *Window) updateCursor() {
+@@ -889,6 +899,56 @@
+ 	})
+ }
+ 
++// inputRegioner is implemented by drivers that can limit the area of the
++// window that receives pointer and touch input.
++type inputRegioner interface {
++	setInputRegion(r image.Rectangle)
++}
++
++// SetInputRegion limits pointer and touch input to r, in window pixels
++// (the coordinates of a FrameEvent). Input outside r goes to whatever is
++// below the window. An empty r gives the whole window input again.
++// Calling it with the region it already has does nothing, so it is cheap
++// to call after every frame.
++//
++// Only the Wayland driver supports it; on other platforms it does nothing.
++func (w *Window) SetInputRegion(r image.Rectangle) {
++	if w.inputRegion != nil && *w.inputRegion == r {
++		return
++	}
++	w.inputRegion = &r
++	if w.driver == nil {
++		// Applied when the window is created.
++		return
++	}
++	w.applyInputRegion()
++}
++
++func (w *Window) applyInputRegion() {
++	r := *w.inputRegion
++	w.Run(func() {
++		if d, ok := w.driver.(inputRegioner); ok {
++			d.setInputRegion(r)
++		}
++	})
++	// The region takes effect at the next surface commit, which is the
++	// next frame.
++	w.Invalidate()
++}
++
++// Transparent makes the window clear to transparent instead of opaque
++// white, asks for a framebuffer with an alpha channel and marks no part
++// of the window as opaque, so what the program does not draw shows what
++// is below the window. Give it when the window is created: the
++// framebuffer is chosen then.
++//
++// Only the Wayland driver supports it; on other platforms it is ignored.
++func Transparent() Option {
++	return func(_ unit.Metric, cnf *Config) {
++		cnf.Transparent = true
++	}
++}
++
+ // Title sets the title of the window.
+ func Title(t string) Option {
+ 	return func(_ unit.Metric, cnf *Config) {
+diff -ruN a/internal/egl/egl.go b/internal/egl/egl.go
+--- a/internal/egl/egl.go
++++ b/internal/egl/egl.go
+@@ -73,6 +73,13 @@
+ }
+ 
+ func NewContext(disp NativeDisplayType) (*Context, error) {
++	return NewContextAlpha(disp, false)
++}
++
++// NewContextAlpha is NewContext that, when alpha is true, always asks
++// for a framebuffer configuration with an 8-bit alpha channel, as a
++// transparent window needs.
++func NewContextAlpha(disp NativeDisplayType, alpha bool) (*Context, error) {
+ 	if err := loadEGL(); err != nil {
+ 		return nil, err
+ 	}
+@@ -86,7 +93,7 @@
+ 	if eglDisp == nilEGLDisplay {
+ 		return nil, fmt.Errorf("eglGetDisplay failed: 0x%x", eglGetError())
+ 	}
+-	eglCtx, err := createContext(eglDisp)
++	eglCtx, err := createContext(eglDisp, alpha)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -157,7 +164,7 @@
+ 	return slices.Contains(exts, ext)
+ }
+ 
+-func createContext(disp _EGLDisplay) (*eglContext, error) {
++func createContext(disp _EGLDisplay, alpha bool) (*eglContext, error) {
+ 	major, minor, ret := eglInitialize(disp)
+ 	if !ret {
+ 		return nil, fmt.Errorf("eglInitialize failed: 0x%x", eglGetError())
+@@ -173,7 +180,10 @@
+ 		_EGL_RED_SIZE, 8,
+ 		_EGL_CONFIG_CAVEAT, _EGL_NONE,
+ 	}
+-	if srgb {
++	if alpha {
++		// A transparent window needs alpha in its framebuffer.
++		attribs = append(attribs, _EGL_ALPHA_SIZE, 8)
++	} else if srgb {
+ 		if runtime.GOOS == "linux" || runtime.GOOS == "android" {
+ 			// Some Mesa drivers crash if an sRGB framebuffer is requested without alpha.
+ 			// https://bugs.freedesktop.org/show_bug.cgi?id=107782.
