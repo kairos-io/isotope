@@ -793,3 +793,102 @@ func TestUpdatesPageNamesTheAppUpdates(t *testing.T) {
 	}
 	_ = p
 }
+
+// wantedDetail is the open detail's ID and whether it reads as installed.
+func wantedDetail(u *UI, p *appsPage) (string, bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if d := p.s().detail; d != nil {
+		return d.ID, d.FromInstalled
+	}
+	return "", false
+}
+
+func TestAppsDetailsRequestedBeforeTheFirstCheck(t *testing.T) {
+	f := newFakeApps(t)
+	u, _, _ := testUI(t, true)
+	u.hooks.Apps = f
+	p := u.view(PageApps).(*appsPage)
+	p.SetTab("details:org.mozilla.firefox")
+	if id, _ := wantedDetail(u, p); id != "" {
+		t.Fatalf("opened before the check: %s", id)
+	}
+	u.show(PageApps)
+	eventually(t, "the detail", func() bool { id, _ := wantedDetail(u, p); return id == "org.mozilla.firefox" })
+	// The installed list had loaded: Open and Remove, not Install.
+	if _, inst := wantedDetail(u, p); !inst {
+		t.Error("an installed app opened as not installed")
+	}
+	// Used once: closing it and showing the page again does not reopen it.
+	eventually(t, "the page's reads", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		s := p.s()
+		return s.checked && s.instLoaded && s.catLoaded && !s.refreshing && s.upLoaded
+	})
+	u.mu.Lock()
+	p.s().detail = nil
+	u.mu.Unlock()
+	p.Shown()
+	time.Sleep(200 * time.Millisecond)
+	if id, _ := wantedDetail(u, p); id != "" {
+		t.Errorf("reopened %s", id)
+	}
+}
+
+func TestAppsDetailsRequestedAfterTheCheck(t *testing.T) {
+	f := newFakeApps(t)
+	u, p, _ := appsUI(t, f)
+	p.SetTab("details:org.gimp.GIMP")
+	eventually(t, "the detail", func() bool { id, _ := wantedDetail(u, p); return id == "org.gimp.GIMP" })
+	if _, inst := wantedDetail(u, p); !inst {
+		t.Error("GIMP is installed in the fake")
+	}
+	p.SetTab("details:org.videolan.VLC")
+	eventually(t, "the second detail", func() bool { id, inst := wantedDetail(u, p); return id == "org.videolan.VLC" && !inst })
+}
+
+func TestAppsDetailsRequestWithNoFlatpakIsDropped(t *testing.T) {
+	f := newFakeApps(t)
+	f.available = false
+	u, _, _ := testUI(t, true)
+	u.hooks.Apps = f
+	p := u.view(PageApps).(*appsPage)
+	p.SetTab("details:org.gimp.GIMP")
+	u.show(PageApps)
+	eventually(t, "the check", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.s().checked
+	})
+	eventually(t, "the request dropped", func() bool {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		return p.wantDetail == ""
+	})
+	// Flatpak turns up later: no stale request opens a detail.
+	f.mu.Lock()
+	f.available = true
+	f.mu.Unlock()
+	p.Shown()
+	time.Sleep(100 * time.Millisecond)
+	if id, _ := wantedDetail(u, p); id != "" {
+		t.Errorf("stale request opened %s", id)
+	}
+}
+
+func TestShowPageArgForDetails(t *testing.T) {
+	p, tab, ok := ParseTarget([]string{"apps", "details", "org.gimp.GIMP"})
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	if got := showPageArg(p, tab); got != "apps details org.gimp.GIMP" {
+		t.Errorf("bus string %q", got)
+	}
+	if got := showPageArg(PageApps, tabUpdates); got != "apps updates" {
+		t.Errorf("%q", got)
+	}
+	if got := showPageArg(PageBackup, ""); got != "backup" {
+		t.Errorf("%q", got)
+	}
+}

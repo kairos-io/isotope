@@ -52,13 +52,19 @@ func (i instance) ShowPage(page string) *dbus.Error {
 	return nil
 }
 
-// handOff asks a running window to show page (and tab). ok is true when
-// one did.
-func handOff(conn *dbus.Conn, page Page, tab string) bool {
+// showPageArg is the ShowPage string for a page and tab: the tab
+// "details:ID" is sent as "details ID", which ParseTarget reads back.
+func showPageArg(page Page, tab string) string {
 	if id, ok := strings.CutPrefix(tab, detailsTab); ok {
 		tab = "details " + id
 	}
-	return conn.Object(instanceName, instancePath).Call(instanceIface+".ShowPage", dbus.FlagNoAutoStart, strings.TrimSpace(string(page)+" "+tab)).Err == nil
+	return strings.TrimSpace(string(page) + " " + tab)
+}
+
+// handOff asks a running window to show page (and tab). ok is true when
+// one did.
+func handOff(conn *dbus.Conn, page Page, tab string) bool {
+	return conn.Object(instanceName, instancePath).Call(instanceIface+".ShowPage", dbus.FlagNoAutoStart, showPageArg(page, tab)).Err == nil
 }
 
 func main() {

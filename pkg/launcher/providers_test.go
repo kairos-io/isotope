@@ -65,10 +65,44 @@ func TestActionsLive(t *testing.T) {
 	if got := rs[0].Run.Argv; len(got) != 2 || got[1] != "Install Sengu" {
 		t.Errorf("argv %q", got)
 	}
+	power := 0
 	for _, r := range rs {
 		if r.Title == "Lock" {
 			t.Error("Lock on live")
 		}
+		if strings.HasPrefix(r.ID, "action:Power/") {
+			power++
+		}
+	}
+	if power != 4 {
+		t.Errorf("Power results on live = %d, want 4", power)
+	}
+}
+
+func TestActionTitlesForEveryEntry(t *testing.T) {
+	list := "Install Sengu\nInstall apps\nCapture\nEmoji\nNight light\nScreen reader\nClipboard\nUpdate\nExtensions\nBackup\nRecovery key\nWelcome\nHelp\nPower\n"
+	want := map[string]string{
+		"action:Install Sengu": "Install Sengu", "action:Install apps": "Install apps",
+		"action:Capture/whole": "Take a screenshot", "action:Capture/area": "Screenshot of an area or window",
+		"action:Emoji": "Emoji", "action:Night light": "Night light", "action:Screen reader": "Screen reader",
+		"action:Clipboard": "Clipboard history", "action:Update": "Check for updates",
+		"action:Extensions": "Extensions", "action:Backup": "Backup", "action:Recovery key": "Recovery key",
+		"action:Welcome": "Welcome", "action:Help": "Keyboard shortcuts",
+		"action:Power/lock": "Lock", "action:Power/logout": "Log out", "action:Power/suspend": "Suspend",
+		"action:Power/restart": "Restart", "action:Power/poweroff": "Power off",
+	}
+	got := resByID(Actions([]byte(list), false))
+	for id, title := range want {
+		r, ok := got[id]
+		if !ok || r.Title != title {
+			t.Errorf("%s: %q (present %v), want %q", id, r.Title, ok, title)
+		}
+		if id == "action:Update" && strings.Join(r.Run.Argv, "|") != "sengu-menu|Update" {
+			t.Errorf("update argv %v", r.Run.Argv)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("%d results, want %d", len(got), len(want))
 	}
 }
 
@@ -145,5 +179,21 @@ func TestUpdateItem(t *testing.T) {
 	r, ok = UpdateItem(map[string]dbus.Variant{"state": dbus.MakeVariant("update-available"), "latest": dbus.MakeVariant("v1.2")})
 	if !ok || r.Title != "Sengu 1.2 is available" {
 		t.Errorf("%v %+v", ok, r)
+	}
+}
+
+func TestFlathubSkipsInvalidIDs(t *testing.T) {
+	xml := `<components origin="flathub"><component type="desktop-application"><id>bad-id</id><name>Bad</name><summary>x</summary><bundle type="flatpak">app/bad-id/x86_64/stable</bundle></component>` +
+		`<component type="desktop-application"><id>org.good.App</id><name>Bad Good</name><summary>x</summary><bundle type="flatpak">app/org.good.App/x86_64/stable</bundle></component></components>`
+	cat, err := flatpak.ParseCatalog(strings.NewReader(xml), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cat.Search("bad")) != 2 {
+		t.Fatalf("fixture: %d apps", len(cat.Search("bad")))
+	}
+	rs := Flathub(cat, "bad", nil)
+	if len(rs) != 1 || rs[0].ID != "flathub:org.good.App" {
+		t.Errorf("got %+v", rs)
 	}
 }

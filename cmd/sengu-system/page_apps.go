@@ -157,14 +157,12 @@ func (p *appsPage) SetTab(tab string) {
 		// has checked Flathub (Shown), or now when it has.
 		p.u.mu.Lock()
 		p.wantDetail = id
-		checked := p.s().checked
 		p.u.mu.Unlock()
-		if checked {
-			p.applyWantedDetail()
-		}
+		p.applyWantedDetail()
 		return
 	}
 	p.u.mu.Lock()
+	p.wantDetail = ""
 	s := p.s()
 	for _, t := range appTabs {
 		if t == tab {
@@ -174,18 +172,27 @@ func (p *appsPage) SetTab(tab string) {
 	p.u.mu.Unlock()
 }
 
-// applyWantedDetail opens the details a `apps details ID` asked for.
+// applyWantedDetail opens the details `apps details ID` asked for, once
+// the first check is done and, where there are apps, the installed list has
+// loaded (so an installed app opens with Open and Remove). It is called at
+// the end of each of those steps; a request is used once. With no Flatpak
+// (the check found it unavailable) the request is dropped.
 func (p *appsPage) applyWantedDetail() {
 	p.u.mu.Lock()
+	s := p.s()
 	id := p.wantDetail
+	if id == "" || !s.checked || (s.available && !s.instLoaded) {
+		p.u.mu.Unlock()
+		return
+	}
 	p.wantDetail = ""
-	if id != "" {
-		p.s().tab = tabBrowse
+	if !s.available {
+		p.u.mu.Unlock()
+		return
 	}
+	s.tab = tabBrowse
 	p.u.mu.Unlock()
-	if id != "" {
-		p.openDetail(id)
-	}
+	p.openDetail(id)
 }
 
 func (p *appsPage) Footer() (leading, trailing []guikit.Action) { return nil, nil }
@@ -232,6 +239,7 @@ func (p *appsPage) Shown() {
 		s.checked, s.available, s.flathub, s.picks = true, avail, ready, picks
 		u.mu.Unlock()
 		if !avail {
+			p.applyWantedDetail() // drops the request
 			return
 		}
 		p.loadAuto()
@@ -349,14 +357,15 @@ func (p *appsPage) loadInstalled() {
 		list, err := a.Installed()
 		running, _ := a.Running()
 		u.mu.Lock()
-		defer u.mu.Unlock()
 		s := p.s()
 		s.instLoaded = true
 		if err != nil {
 			s.instErr = i18n.Tf("Could not list your apps: %s", err.Error())
-			return
+		} else {
+			s.installed, s.instErr, s.running = list, "", running
 		}
-		s.installed, s.instErr, s.running = list, "", running
+		u.mu.Unlock()
+		p.applyWantedDetail()
 	})
 }
 

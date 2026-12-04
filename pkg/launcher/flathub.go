@@ -5,11 +5,12 @@ import "github.com/kairos-io/sengu/pkg/flatpak"
 const flathubCap = 3
 
 // Flathub is up to three catalog matches for q that are not installed. It
-// reuses the catalog's own Search.
+// reuses the catalog's own Search. An ID Sengu System would refuse is not
+// offered.
 func Flathub(cat *flatpak.Catalog, q string, installed map[string]bool) []Result {
 	var out []Result
 	for _, a := range cat.Search(q) {
-		if installed[a.ID] {
+		if installed[a.ID] || !flatpak.ValidAppID(a.ID) {
 			continue
 		}
 		out = append(out, Result{
