@@ -195,7 +195,10 @@ class Frame(unittest.TestCase):
 
     def test_home_without_js(self):
         self.assertRegex(self.home, r'href="#make-it-yours"[^>]*data-tour')
-        self.assertNotIn("data-src-webm", self.home)        # no clips in the tree yet
+        # A clip loads only through app.js: without it no video has a src,
+        # nothing downloads and each slot keeps its drawn scene.
+        self.assertNotRegex(self.home, r'<video[^>]*\ssrc=')
+        self.assertNotIn("<source", self.home)
 
     def test_first_load_budget(self):
         eager = [m for m in re.findall(r'<img [^>]*>', self.home) if 'loading="lazy"' not in m]
