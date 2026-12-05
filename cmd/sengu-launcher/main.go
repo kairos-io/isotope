@@ -347,12 +347,18 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 				h.drawMu.Lock()
 				u.Layout(gtx)
 				h.drawMu.Unlock()
+				// Before Frame: the Wayland driver applies the region at
+				// once, so the panel is the window geometry in the same
+				// commit as the buffer. Set after the first frame, the
+				// compositor would place the whole transparent surface
+				// when the window maps (sway centred it, then kept its
+				// corner for the panel's: 32 px left and too high).
+				setInputRegion(w, u.Panel())
 			}
 			e.Frame(gtx.Ops)
 			if closing {
 				continue
 			}
-			setInputRegion(w, u.Panel())
 			if u.Closed() {
 				shut()
 			}
