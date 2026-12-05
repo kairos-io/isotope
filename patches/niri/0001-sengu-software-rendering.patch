@@ -1,0 +1,71 @@
+Sengu: let niri render with llvmpipe when the session has no working GPU driver.
+
+Upstream: niri 26.04 (https://github.com/YaLTeR/niri), src/backend/tty.rs.
+Applied in the Dockerfile `niri` stage with `patch -p1` from the source root.
+
+What: device_added's try_initialize_gpu rejects every software EGL device
+("software EGL renderers are skipped"). With the patch it accepts one when
+SENGU_SOFTWARE_RENDERING=1, which /usr/libexec/sengu-gpu-env exports (with
+GBM_ALWAYS_SOFTWARE=1 and LIBGL_ALWAYS_SOFTWARE=1) only after
+sengu-gpu-probe found no working GPU driver; sengu-niri-session sources it
+before niri-session. A software device names no render node, so the card's
+own render node is used, which is the primary render node niri computed,
+and the primary renderer starts on llvmpipe. With a working driver the
+variable is not set and niri behaves as upstream.
+
+Why: upstream rejects software renderers because importing another
+renderer's dmabufs crashes them, a multi-GPU problem. With no working
+driver llvmpipe is the only renderer, and without it niri shows a black
+screen: every VM without 3D, and a machine whose GPU driver fails.
+
+Re-check on every niri bump.
+
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -784,16 +784,30 @@
+             // Software EGL devices (e.g., llvmpipe/softpipe) are rejected for now. They have some
+             // problems (segfault on importing dmabufs from other renderers) and need to be
+             // excluded from some places like DRM leasing.
++            //
++            // Sengu: unless the session found no working GPU driver (sengu-gpu-env exports
++            // SENGU_SOFTWARE_RENDERING=1 only then, with GBM_ALWAYS_SOFTWARE=1): llvmpipe is
++            // then the only renderer, so there is no other renderer's dmabuf to import, and
++            // without it the screen stays black.
++            let software = egl_device.is_software();
+             ensure!(
+-                !egl_device.is_software(),
++                !software || sengu_software_rendering(),
+                 "software EGL renderers are skipped"
+             );
+ 
+-            let render_node = egl_device
+-                .try_get_render_node()
+-                .ok()
+-                .flatten()
+-                .unwrap_or(node);
++            let render_node = if software {
++                // A software device names no render node: take this card's, so it is the
++                // primary render node and the primary renderer starts on it.
++                node.node_with_type(NodeType::Render)
++                    .and_then(Result::ok)
++                    .unwrap_or(node)
++            } else {
++                egl_device
++                    .try_get_render_node()
++                    .ok()
++                    .flatten()
++                    .unwrap_or(node)
++            };
+             self.gpu_manager
+                 .as_mut()
+                 .add_node(render_node, gbm.clone())
+@@ -3576,3 +3590,9 @@
+         "#);
+     }
+ }
++
++/// Sengu: whether the session runs on software rendering because no GPU driver works
++/// (`SENGU_SOFTWARE_RENDERING=1`, set by /usr/libexec/sengu-gpu-env).
++fn sengu_software_rendering() -> bool {
++    std::env::var_os("SENGU_SOFTWARE_RENDERING").is_some_and(|v| v == "1")
++}

@@ -5534,10 +5534,13 @@ FROM niri-build AS niri
 # renovate: datasource=github-tags depName=YaLTeR/niri extractVersion=^v(?<version>\d+(\.\d+)*)$
 ARG NIRI_VERSION=26.04
 ENV CARGO_TARGET_DIR=/cargo-target
+# patches/niri: software rendering when no GPU driver works (see the patch).
+COPY patches/niri/ /patches/niri/
 RUN --mount=type=cache,id=cosmic-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=niri-target,target=/cargo-target,sharing=locked \
     curl --retry-all-errors -fsSL --retry 5 https://github.com/YaLTeR/niri/archive/refs/tags/v${NIRI_VERSION}.tar.gz | tar -xz && \
     cd niri-${NIRI_VERSION} && \
+    for p in /patches/niri/*.patch; do patch -p1 < "$p" || { echo "$p does not apply to niri ${NIRI_VERSION}" >&2; exit 1; }; done && \
     cargo build --release --locked && \
     install -s -Dm755 /cargo-target/release/niri /niri/usr/bin/niri && \
     install -Dm755 resources/niri-session /niri/usr/bin/niri-session && \
