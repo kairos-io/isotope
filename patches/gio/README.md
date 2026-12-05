@@ -21,5 +21,14 @@ the launcher builds there through `cmd/sengu-launcher/surface_stock.go`.
   or shadow around the clear area); the configured size and the size
   limits then refer to that geometry.
 
+- `0002-sengu-unmap-and-map-again.patch`: `(*app.Window).SetVisible` and
+  `CanSetVisible` on Wayland. Hiding attaches a NULL buffer (the xdg-shell
+  unmap); showing sends the toplevel's app ID, title, size limits and window
+  geometry again and makes the initial commit, so the compositor maps the
+  same surface after one configure. The launcher keeps one window for the
+  session and maps it on each Show: a new window (connection, EGL context,
+  first frame) took long enough that the first keys after Super+Esc went to
+  the window that had the focus.
+
 Re-check on every Gio bump; Renovate PRs for gioui.org must rebuild the
 launcher stage.

@@ -109,6 +109,10 @@ type gioHost struct {
 	ctlBusy atomic.Bool
 	drawMu  sync.Mutex
 	current atomic.Pointer[gioWindow]
+	// win is the window kept between Shows where the driver can unmap it
+	// (persistent); nil before the first Show and after it is destroyed.
+	winMu sync.Mutex
+	win   *gioWindow
 	// themeGen counts colour scheme changes; an open window takes the new
 	// palette when it sees a new count (freshPalette).
 	themeGen atomic.Uint64
@@ -236,14 +240,37 @@ func (h *gioHost) prepare() guikit.Palette {
 	return h.palette()
 }
 
-// open makes a new window with a fresh launcher in it.
+// open shows a fresh launcher. The first Show makes the window; where
+// the driver can unmap it (the Wayland build), later Shows map that same
+// window again, which takes one round trip instead of a new connection,
+// GPU context and first frame, so the keys typed right after Super+Esc
+// reach the launcher instead of the window that had the focus.
 func (h *gioHost) open(d *daemon) window {
 	u := newUI(h.th, h.prepare(), h.idx, h.hooks)
 	u.animate = h.animate()
-	gw := &gioWindow{w: new(app.Window), hide: make(chan struct{}, 1)}
+	h.winMu.Lock()
+	defer h.winMu.Unlock()
+	if h.win != nil {
+		if s := h.win.show(u); s != nil {
+			return s
+		}
+	}
+	gw := &gioWindow{w: new(app.Window), cmds: make(chan winCmd, 8)}
+	h.win = gw
 	h.current.Store(gw)
-	go gw.run(h, d, u)
-	return gw
+	s := gw.show(u)
+	go gw.run(h, d)
+	return s
+}
+
+// forget drops gw as the kept window once it is destroyed.
+func (h *gioHost) forget(gw *gioWindow) {
+	h.winMu.Lock()
+	if h.win == gw {
+		h.win = nil
+	}
+	h.winMu.Unlock()
+	h.current.CompareAndSwap(gw, nil)
 }
 
 // palette is the running theme's: COSMIC's on COSMIC, else Sengu's day
@@ -274,24 +301,73 @@ func (h *gioHost) animate() bool {
 	return !ok || on
 }
 
-// gioWindow is one open window and its event loop.
+// gioWindow is the launcher's window and its event loop. In the Wayland
+// build it outlives a Show: hiding unmaps it and the next Show maps it
+// again. In the stock build hiding closes it, as each Show then makes a
+// new one.
 type gioWindow struct {
 	w    *app.Window
-	hide chan struct{}
+	cmds chan winCmd
+	// mu guards gen and dead.
+	mu   sync.Mutex
+	gen  uint64
+	dead bool
 }
 
-// close asks the event loop to close the window.
-func (gw *gioWindow) close() {
+// winCmd is a Show (ui set) or a Hide of the Show s, for the loop.
+type winCmd struct {
+	ui *UI
+	s  *shown
+}
+
+// shown is one Show of the window: the daemon's window for that Show. A
+// Hide or a close report names the Show it is about, so one that comes
+// late never hides or ends a newer Show.
+type shown struct {
+	gw  *gioWindow
+	gen uint64
+}
+
+// close asks the event loop to hide this Show, if it is still the one on
+// screen.
+func (s *shown) close() { s.gw.post(winCmd{s: s}) }
+
+// show hands the loop a new Show with u in it; nil when the window is
+// being destroyed and a new one must be made.
+func (gw *gioWindow) show(u *UI) *shown {
+	gw.mu.Lock()
+	if gw.dead {
+		gw.mu.Unlock()
+		return nil
+	}
+	gw.gen++
+	s := &shown{gw: gw, gen: gw.gen}
+	gw.mu.Unlock()
+	gw.post(winCmd{ui: u, s: s})
+	return s
+}
+
+// markDead makes later Shows ask for a new window.
+func (gw *gioWindow) markDead() {
+	gw.mu.Lock()
+	gw.dead = true
+	gw.mu.Unlock()
+}
+
+// post queues c and wakes the loop. It never blocks the daemon: the loop
+// drains the queue after every event.
+func (gw *gioWindow) post(c winCmd) {
 	select {
-	case gw.hide <- struct{}{}:
+	case gw.cmds <- c:
 	default:
+		go func() { gw.cmds <- c }()
 	}
 	gw.w.Invalidate()
 }
 
 // run is the window's event loop. Only this goroutine touches the window:
-// setInputRegion uses the Wayland connection directly.
-func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
+// setInputRegion and setVisible use the Wayland connection directly.
+func (gw *gioWindow) run(h *gioHost, d *daemon) {
 	w := gw.w
 	// The transparent surface is chosen when the EGL context is made, so
 	// its options come in the first Option call.
@@ -303,44 +379,106 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 		app.Decorated(false))
 	w.Option(opts...)
 	var ops op.Ops
-	focused, closing := false, false
-	seen := h.themeGen.Load()
-	shutWith := func(report func(window)) {
-		if !closing {
-			closing = true
-			// Tell the daemon now, not at DestroyEvent: a Super+Esc in
-			// between must open a new window, not close this one again.
-			report(gw)
-			w.Perform(system.ActionClose)
+	var (
+		u   *UI
+		cur *shown // the Show on screen; nil while hidden or closing
+		// focused: the current Show had the keyboard focus. mapped: the
+		// window is on screen (false once hidden, until a Show maps it).
+		focused, mapped, closing bool
+		seen                     uint64
+	)
+	// hideWith ends the current Show: report tells the daemon now, not
+	// when the window is gone, so a Super+Esc in between opens a new
+	// Show instead of closing this one again. Then the window unmaps, or
+	// closes where the driver cannot unmap.
+	hideWith := func(report func(window)) {
+		if cur == nil {
+			return
 		}
+		report(cur)
+		cur = nil
+		if canHide(w) {
+			setVisible(w, false)
+			mapped = false
+			return
+		}
+		gw.markDead()
+		closing = true
+		w.Perform(system.ActionClose)
 	}
-	shut := func() { shutWith(d.closed) }
+	hide := func() { hideWith(d.closed) }
+	take := func(c winCmd) {
+		if c.ui == nil {
+			if c.s == cur {
+				hide()
+			}
+			return
+		}
+		if closing {
+			// Queued before the window chose to close: the daemon's
+			// next Show makes a new window (show sees it dead).
+			d.closed(c.s)
+			return
+		}
+		u, cur = c.ui, c.s
+		focused = false
+		seen = h.themeGen.Load()
+		if !mapped {
+			mapped = true
+			setVisible(w, true)
+		}
+		w.Invalidate()
+	}
 	for {
 		e := w.Event()
-		select {
-		case <-gw.hide:
-			shut()
-		default:
+	drain:
+		for {
+			select {
+			case c := <-gw.cmds:
+				take(c)
+			default:
+				break drain
+			}
 		}
 		switch e := e.(type) {
 		case app.DestroyEvent:
-			h.current.CompareAndSwap(gw, nil)
+			gw.markDead()
+			h.forget(gw)
 			if e.Err != nil {
 				fmt.Fprintf(os.Stderr, "sengu-launcher: %v\n", e.Err)
 			}
-			d.closed(gw)
+			if cur != nil {
+				d.closed(cur)
+			}
+			// Shows queued before it died: the daemon makes a new window.
+			for len(gw.cmds) > 0 {
+				if c := <-gw.cmds; c.ui != nil {
+					d.closed(c.s)
+				}
+			}
 			return
+		case *app.ClosingEvent:
+			// The compositor asked to close the window (a close key): a
+			// window that can unmap only hides, so the next Super+Esc is
+			// as fast as ever.
+			if canHide(w) && !closing {
+				e.Abort()
+				hide()
+			}
 		case app.ConfigEvent:
 			// A click beside the panel, or another window, takes the
-			// focus: close. Only after the window had it.
+			// focus: hide. Only after this Show had it.
+			if cur == nil {
+				continue
+			}
 			if e.Config.Focused {
 				focused = true
 			} else if focused {
-				shutWith(d.lostFocus)
+				hideWith(d.lostFocus)
 			}
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
-			if !closing {
+			if cur != nil && u != nil {
 				if p, ok := h.freshPalette(&seen); ok {
 					u.pal = p
 				}
@@ -356,11 +494,8 @@ func (gw *gioWindow) run(h *gioHost, d *daemon, u *UI) {
 				setInputRegion(w, u.Panel())
 			}
 			e.Frame(gtx.Ops)
-			if closing {
-				continue
-			}
-			if u.Closed() {
-				shut()
+			if cur != nil && u.Closed() {
+				hide()
 			}
 		}
 	}

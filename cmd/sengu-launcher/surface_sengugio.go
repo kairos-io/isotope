@@ -27,3 +27,10 @@ func surfaceOptions() []app.Option {
 func setInputRegion(w *app.Window, r image.Rectangle) {
 	w.SetInputRegion(r)
 }
+
+// canHide reports whether w can be unmapped and mapped again instead of
+// closed: the patched Wayland driver can, once it exists.
+func canHide(w *app.Window) bool { return w.CanSetVisible() }
+
+// setVisible unmaps (false) or maps again (true) the window.
+func setVisible(w *app.Window, visible bool) { w.SetVisible(visible) }

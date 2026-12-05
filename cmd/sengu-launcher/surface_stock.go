@@ -24,3 +24,10 @@ func surfaceOptions() []app.Option {
 // setInputRegion does nothing: stock Gio has no input region, and an
 // opaque window that is all panel takes input everywhere.
 func setInputRegion(w *app.Window, r image.Rectangle) {}
+
+// canHide reports whether w can be unmapped instead of closed: never with
+// stock Gio, so each Show makes a new window.
+func canHide(w *app.Window) bool { return false }
+
+// setVisible does nothing: stock Gio cannot unmap a window.
+func setVisible(w *app.Window, visible bool) {}

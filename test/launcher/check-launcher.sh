@@ -48,7 +48,7 @@ if [ "${1:-}" = --repo ]; then
     check "launcher-build: both builds are smoke-tested with --nonsense" \
         "[ \"\$($stage | grep -c 'sengu-launcher --nonsense')\" -eq 2 ]"
     check "the Gio patch and its README exist" \
-        "test -s patches/gio/0001-sengu-transparent-window.patch && test -s patches/gio/README.md"
+        "test -s patches/gio/0001-sengu-transparent-window.patch && test -s patches/gio/0002-sengu-unmap-and-map-again.patch && test -s patches/gio/README.md"
 
     check "sway starts the launcher daemon" \
         "grep -qx 'exec sengu-launcher --daemon' rootfs/sway/etc/sway/config"

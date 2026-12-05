@@ -1,0 +1,144 @@
+Sengu: unmap a Wayland window and map it again, for sengu-launcher.
+
+Upstream: gioui.org v0.10.3, package app. Applied after
+0001-sengu-transparent-window.patch, in the launcher's Docker stage only (see
+patches/gio/README.md).
+
+What:
+- app: `func (w *Window) SetVisible(visible bool)` and
+  `func (w *Window) CanSetVisible() bool`, through an unexported
+  `visibler` driver interface that only the Wayland driver implements.
+- app/os_wayland.go: `setVisible(false)` attaches a NULL buffer, commits
+  and flushes (the xdg-shell unmap), drops a pending frame callback and
+  marks the window hidden and not configured, so it draws no frame.
+  `setVisible(true)` sends the xdg_toplevel state again (unmapping makes
+  xdg_toplevel forget it: app ID, title, min and max size; and the window
+  geometry of 0001) and commits without a buffer: the initial commit of a
+  new window. The compositor's configure then draws the first frame as for
+  a new window. A configure that arrives while hidden (sent before the
+  compositor saw the unmap) is not acked and draws nothing.
+
+Why: the launcher shows on Super+Esc. Upstream Gio can only destroy a window
+and make a new one, which means a new Wayland connection, EGL context and
+first frame before the compositor maps it and moves the keyboard focus:
+long enough that the first keys typed after Super+Esc went to the window
+that had the focus (sway) or were lost (COSMIC). Mapping the same surface
+again takes one round trip and one frame.
+
+Re-check on every Gio bump: the hunks touch the window struct,
+gio_onXdgSurfaceConfigure and add a method beside display().
+
+diff -ruN a/app/os_wayland.go b/app/os_wayland.go
+--- a/app/os_wayland.go
++++ b/app/os_wayland.go
+@@ -211,6 +211,9 @@
+ 	}
+ 
+ 	configured        bool
++	// hidden says the window is unmapped by setVisible(false): no frame
++	// is drawn until setVisible(true) maps it again.
++	hidden bool
+ 	lastFrameCallback *C.struct_wl_callback
+ 
+ 	animating bool
+@@ -575,6 +578,11 @@
+ //export gio_onXdgSurfaceConfigure
+ func gio_onXdgSurfaceConfigure(data unsafe.Pointer, wmSurf *C.struct_xdg_surface, serial C.uint32_t) {
+ 	w := callbackLoad(data).(*window)
++	if w.hidden {
++		// A configure sent before the compositor saw the unmap: drawing
++		// now would map the window again. setVisible(true) asks anew.
++		return
++	}
+ 	w.serial = serial
+ 	C.xdg_surface_ack_configure(wmSurf, serial)
+ 	w.configured = true
+@@ -2136,6 +2144,43 @@
+ 	})
+ }
+ 
++// setVisible unmaps the window (false) or maps it again (true), keeping
++// the surface, its roles, its EGL context and the Wayland connection.
++// Unmapping attaches a NULL buffer; xdg_toplevel then forgets its state,
++// so mapping again sends the app ID, title, size limits and window
++// geometry before the initial commit without a buffer, and the frame
++// follows the compositor's configure, as for a new window.
++func (w *window) setVisible(visible bool) {
++	if visible == !w.hidden {
++		return
++	}
++	if !visible {
++		w.hidden = true
++		w.configured = false
++		if w.lastFrameCallback != nil {
++			C.wl_callback_destroy(w.lastFrameCallback)
++			w.lastFrameCallback = nil
++		}
++		C.wl_surface_attach(w.surf, nil, 0, 0)
++		C.wl_surface_commit(w.surf)
++		C.wl_display_flush(w.disp.disp)
++		return
++	}
++	w.hidden = false
++	id := C.CString(ID)
++	C.xdg_toplevel_set_app_id(w.topLvl, id)
++	C.free(unsafe.Pointer(id))
++	if w.config.Title != "" {
++		title := C.CString(w.config.Title)
++		C.xdg_toplevel_set_title(w.topLvl, title)
++		C.free(unsafe.Pointer(title))
++	}
++	w.setWindowConstraints()
++	w.updateWindowGeometry()
++	C.wl_surface_commit(w.surf)
++	C.wl_display_flush(w.disp.disp)
++}
++
+ func (w *window) display() *C.struct_wl_display {
+ 	return w.disp.disp
+ }
+diff -ruN a/app/window.go b/app/window.go
+--- a/app/window.go
++++ b/app/window.go
+@@ -940,6 +940,41 @@
+ 	w.Invalidate()
+ }
+ 
++// visibler is implemented by drivers that can unmap a window and map it
++// again without destroying it.
++type visibler interface {
++	setVisible(visible bool)
++}
++
++// SetVisible unmaps the window (false) or maps it again (true). The window,
++// its surface, GPU context and connection stay, so mapping again takes one
++// round trip and one frame, much less than a new window. While unmapped it
++// gets no FrameEvent; Invalidate still wakes Event. Mapping again draws a
++// frame after the compositor's configure, like a new window, and the
++// compositor treats the window as newly opened (placement, focus).
++//
++// Call it from the goroutine that calls Event. Only the Wayland driver
++// supports it; on other platforms it does nothing, and the caller should
++// destroy and create windows instead.
++func (w *Window) SetVisible(visible bool) {
++	if w.driver == nil {
++		return
++	}
++	w.Run(func() {
++		if d, ok := w.driver.(visibler); ok {
++			d.setVisible(visible)
++		}
++	})
++	w.Invalidate()
++}
++
++// CanSetVisible reports whether SetVisible works for this window's driver.
++// It is false until the window's driver exists, after the first event.
++func (w *Window) CanSetVisible() bool {
++	_, ok := w.driver.(visibler)
++	return ok
++}
++
+ // Transparent makes the window clear to transparent instead of opaque
+ // white, asks for a framebuffer with an alpha channel and marks no part
+ // of the window as opaque, so what the program does not draw shows what
