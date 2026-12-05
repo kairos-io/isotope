@@ -86,17 +86,22 @@
 .clip--16x10 { aspect-ratio: 16 / 10; }
 .clip--4x3 { aspect-ratio: 4 / 3; }
 .clip-video {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover;
   opacity: 0; transition: opacity 0.6s ease;
 }
 .clip.is-playing .clip-video { opacity: 1; }
+/* Once the video plays, the scene under it goes: hidden after the fade, so
+   its own motion (the dock's hop) never shows through or runs behind. */
+.clip.is-playing .scene { visibility: hidden; transition: visibility 0s 0.6s; }
 .tour { width: min(960px, 92vw); padding: 0; border: 0; border-radius: 14px; background: #000; color: #fff; }
 .tour::backdrop { background: rgb(0 0 0 / 0.75); }
 .tour video { display: block; width: 100%; max-height: 80vh; }
 .tour-close { position: absolute; top: 10px; right: 10px; }
 
+/* z-index 0 makes the scene one layer: the z-index of its windows, bar,
+   dock and menu then orders them inside it, never above the video. */
 .scene {
-  position: absolute; inset: 0; overflow: hidden; font-size: 1.4cqw;
+  position: absolute; z-index: 0; inset: 0; overflow: hidden; font-size: 1.4cqw;
   background:
     radial-gradient(48% 70% at 82% 18%, rgb(217 163 91 / 0.20), rgb(217 163 91 / 0) 70%),
     radial-gradient(120% 90% at 75% 20%, #3b2a14 0%, #1e1710 38%, #100e0b 72%);
