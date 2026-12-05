@@ -26,8 +26,30 @@ that had the focus (sway) or were lost (COSMIC). Mapping the same surface
 again takes one round trip and one frame.
 
 Re-check on every Gio bump: the hunks touch the window struct,
-gio_onXdgSurfaceConfigure and add a method beside display().
+gio_onXdgSurfaceConfigure, wlContext, and add a method beside display().
 
+diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
+--- a/app/egl_wayland.go
++++ b/app/egl_wayland.go
+@@ -76,6 +76,18 @@
+ 	return nil
+ }
+ 
++// Present swaps only while the window is mapped and configured. A frame
++// already queued when setVisible(false) unmapped the window, or rendered
++// after setVisible(true) but before the compositor's configure, would
++// attach a buffer to an unconfigured xdg_surface: a protocol error that
++// ends the connection.
++func (c *wlContext) Present() error {
++	if c.win.hidden || !c.win.configured {
++		return nil
++	}
++	return c.Context.Present()
++}
++
+ func (c *wlContext) Lock() error {
+ 	return c.Context.MakeCurrent()
+ }
 diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 --- a/app/os_wayland.go
 +++ b/app/os_wayland.go
