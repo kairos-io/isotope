@@ -93,8 +93,8 @@ repo_mode() {
         grep -qF \"line='$fpline'\" /tmp/fp-desktop-default.$$ && grep -q 'for svc in sudo polkit-1; do' /tmp/fp-desktop-default.$$"
     check "the server's PAM services stay as Hadron's (no fingerprint line)" sh -c "! grep -q pam_fprintd /tmp/fp-server-default.$$"
     rm -f /tmp/fp-desktop-default.$$ /tmp/fp-server-default.$$
-    check "the live stage's lock bypass still finds the lock services" sh -c "
-        grep -q 'for svc in cosmic-greeter swaylock i3lock; do' rootfs/common/usr/libexec/sengu-live-boot"
+    check "the live stage's lock bypass still finds the lock and login services" sh -c "
+        grep -q 'for svc in cosmic-greeter swaylock i3lock ly cosmic-greeter-login; do' rootfs/common/usr/libexec/sengu-live-boot"
 
     # The prints, the agent, the page, the wiring.
     check "/var/lib/fprint is kept across reboots" sh -c "awk '/for p in/,/; do/' $state | grep -q /var/lib/fprint"
