@@ -193,9 +193,11 @@ setup_noctalia_lock() {
 # prepares to sleep. `live` has no password, so the lock screens accept it:
 # `auth sufficient pam_succeed_if.so user = live` is the first auth line of each
 # locker's PAM service (any character then opens the lock; an empty submit is
-# ignored by the locker). It matches the user `live` only, and is written to the
-# files of the live /etc (tmpfs overlay), never to the image. A service the
-# image lacks gets nothing.
+# ignored by the locker). The login screens get it too (ly, and greetd's
+# cosmic-greeter-login): automatic login opens the first session only, and after
+# a log out they refused `live`'s empty password ("authentication error"). It
+# matches the user `live` only, and is written to the files of the live /etc
+# (tmpfs overlay), never to the image. A service the image lacks gets nothing.
 pam_live_bypass() {
 	f="$root/etc/pam.d/$1"
 	[ -f "$f" ] || return 0
@@ -211,7 +213,7 @@ pam_live_bypass() {
 }
 
 setup_pam() {
-	for svc in cosmic-greeter swaylock i3lock; do
+	for svc in cosmic-greeter swaylock i3lock ly cosmic-greeter-login; do
 		pam_live_bypass "$svc"
 	done
 }

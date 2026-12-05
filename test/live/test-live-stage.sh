@@ -130,9 +130,12 @@ check "niri: no Noctalia override off the live path" test -z "$(find "$r4/home" 
 
 # PAM: the lock screens accept `live` (COSMIC locks before suspend through
 # logind, with no setting to turn that off). The real service files are used.
-pam_root() { # pam_root CMDLINE -> a root with the repo's three lock services
+pam_root() { # pam_root CMDLINE -> a root with the repo's lock and login services
     pr=$(new_root); : >"$pr/run/cos/live_mode"; mkdir -p "$pr/etc/pam.d"
-    cp rootfs/cosmic/etc/pam.d/cosmic-greeter rootfs/sway/etc/pam.d/swaylock rootfs/i3/etc/pam.d/i3lock "$pr/etc/pam.d/"
+    cp rootfs/cosmic/etc/pam.d/cosmic-greeter rootfs/sway/etc/pam.d/swaylock rootfs/i3/etc/pam.d/i3lock \
+        rootfs/cosmic/etc/pam.d/cosmic-greeter-login "$pr/etc/pam.d/"
+    # ly's service comes from Hadron's ly; its auth stack as shipped.
+    printf '#%%PAM-1.0\n\nauth       include      login\n-auth      optional     pam_gnome_keyring.so\naccount    include      login\n' >"$pr/etc/pam.d/ly"
     printf '#%%PAM-1.0\nauth       required     pam_unix.so\n' >"$pr/etc/pam.d/login"
     cp "$pr/etc/pam.d/login" "$pr/login.orig"
     run "$pr" "$1"
@@ -140,7 +143,7 @@ pam_root() { # pam_root CMDLINE -> a root with the repo's three lock services
 }
 pr=$(pam_root "$live_cmd")
 rule='auth       sufficient   pam_succeed_if.so user = live'
-for svc in cosmic-greeter swaylock i3lock; do
+for svc in cosmic-greeter swaylock i3lock ly cosmic-greeter-login; do
     f="$pr/etc/pam.d/$svc"
     check "pam: $svc has the rule" grep -qxF "$rule" "$f"
     check "pam: $svc keeps the banner first" test "$(sed -n 1p "$f")" = '#%PAM-1.0'
