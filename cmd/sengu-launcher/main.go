@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"image"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,6 +91,10 @@ func main() {
 	go d.run()
 	if !daemonMode {
 		d.post(msg{kind: msgShow})
+	} else if persistentWindow {
+		// Made now and kept unmapped, so even the session's first
+		// Super+Esc only maps a window that is ready.
+		d.host.(*gioHost).prewarm(d)
 	}
 	app.Main()
 }
@@ -263,6 +268,24 @@ func (h *gioHost) open(d *daemon) window {
 	return s
 }
 
+// prewarm makes the window without showing it: its connection, GPU
+// context and fonts are ready before the first Show, which then only maps
+// it. Only where the driver can unmap a window (persistentWindow).
+func (h *gioHost) prewarm(d *daemon) {
+	h.winMu.Lock()
+	defer h.winMu.Unlock()
+	if h.win != nil {
+		return
+	}
+	gw := &gioWindow{w: new(app.Window), cmds: make(chan winCmd, 8)}
+	// Drawn once while hidden, never shown: the first Show then finds
+	// its shaders, glyphs and icons ready.
+	gw.warm = newUI(h.th, h.palette(), h.idx, h.hooks)
+	h.win = gw
+	h.current.Store(gw)
+	go gw.run(h, d)
+}
+
 // forget drops gw as the kept window once it is destroyed.
 func (h *gioHost) forget(gw *gioWindow) {
 	h.winMu.Lock()
@@ -312,6 +335,9 @@ type gioWindow struct {
 	mu   sync.Mutex
 	gen  uint64
 	dead bool
+	// warm is the UI prewarm draws in the first frame while hidden;
+	// only run touches it after it starts.
+	warm *UI
 }
 
 // winCmd is a Show (ui set) or a Hide of the Show s, for the loop.
@@ -385,7 +411,11 @@ func (gw *gioWindow) run(h *gioHost, d *daemon) {
 		// focused: the current Show had the keyboard focus. mapped: the
 		// window is on screen (false once hidden, until a Show maps it).
 		focused, mapped, closing bool
-		seen                     uint64
+		// started: the first event came, so the driver exists.
+		started bool
+		// fitted is the panel size fitWindow last gave the window.
+		fitted image.Point
+		seen   uint64
 	)
 	// hideWith ends the current Show: report tells the daemon now, not
 	// when the window is gone, so a Super+Esc in between opens a new
@@ -440,6 +470,14 @@ func (gw *gioWindow) run(h *gioHost, d *daemon) {
 				break drain
 			}
 		}
+		if !started {
+			started = true
+			if cur == nil {
+				// Made by prewarm, with no Show yet: unmap before the
+				// first frame, so it never appears.
+				setVisible(w, false)
+			}
+		}
 		switch e := e.(type) {
 		case app.DestroyEvent:
 			gw.markDead()
@@ -492,6 +530,14 @@ func (gw *gioWindow) run(h *gioHost, d *daemon) {
 				// when the window maps (sway centred it, then kept its
 				// corner for the panel's: 32 px left and too high).
 				setInputRegion(w, u.Panel())
+				fitWindow(w, gtx.Metric, u.Panel().Size(), &fitted)
+			} else if gw.warm != nil {
+				// The hidden window's one frame (prewarm): drawn, not
+				// shown.
+				h.drawMu.Lock()
+				gw.warm.Layout(gtx)
+				h.drawMu.Unlock()
+				gw.warm = nil
 			}
 			e.Frame(gtx.Ops)
 			if cur != nil && u.Closed() {

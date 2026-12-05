@@ -28,7 +28,10 @@ the launcher builds there through `cmd/sengu-launcher/surface_stock.go`.
   same surface after one configure. The launcher keeps one window for the
   session and maps it on each Show: a new window (connection, EGL context,
   first frame) took long enough that the first keys after Super+Esc went to
-  the window that had the focus.
+  the window that had the focus. The launcher also makes that window when
+  the daemon starts and hides it before its first map; the patch then acks
+  that first configure only on the first Show, and draws one frame while
+  hidden, so the first Show is as fast as the later ones.
 
 Re-check on every Gio bump; Renovate PRs for gioui.org must rebuild the
 launcher stage.

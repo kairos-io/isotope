@@ -438,7 +438,11 @@ func (u *UI) Layout(gtx layout.Context) layout.Dimensions {
 	cg.Constraints = layout.Exact(image.Pt(guikit.Dp(gtx, panelW), 0))
 	cg.Constraints.Max.Y = guikit.Dp(gtx, panelMaxH)
 	if !u.transparent {
-		cg.Constraints = layout.Exact(win)
+		// The opaque window (i3) is as wide as the panel and as tall as
+		// its content, up to the tallest panel: the window follows the
+		// content's height (fitWindow), so measure against that limit,
+		// not the window's height now.
+		cg.Constraints = layout.Constraints{Min: image.Pt(win.X, 0), Max: image.Pt(win.X, guikit.Dp(gtx, windowH))}
 	}
 	dims := u.content(cg)
 	call := m.Stop()
@@ -447,7 +451,7 @@ func (u *UI) Layout(gtx layout.Context) layout.Dimensions {
 		x := (win.X - dims.Size.X) / 2
 		u.panel = image.Rectangle{Min: image.Pt(x, guikit.Dp(gtx, shadowM)), Max: image.Pt(x+dims.Size.X, guikit.Dp(gtx, shadowM)+dims.Size.Y)}
 	} else {
-		u.panel = image.Rectangle{Max: win}
+		u.panel = image.Rectangle{Max: dims.Size}
 	}
 
 	// The opening motion.
@@ -483,7 +487,9 @@ func (u *UI) panelColor() color.NRGBA {
 func (u *UI) drawPanel(gtx layout.Context) {
 	r := u.panel
 	if !u.transparent {
-		guikit.FillRect(gtx, r, u.pal.Group)
+		// The whole window, also the part below the panel until the
+		// window takes the panel's height.
+		guikit.FillRect(gtx, image.Rectangle{Max: gtx.Constraints.Max}, u.pal.Group)
 		guikit.StrokeRRect(gtx, r, 0, float32(max(1, guikit.Dp(gtx, 1))), u.pal.Divider)
 		return
 	}
@@ -509,25 +515,13 @@ func (u *UI) content(gtx layout.Context) layout.Dimensions {
 	if u.secondary != nil || strings.TrimSpace(u.query) != "" {
 		body = u.typedBody
 	}
-	fixed := !u.transparent
 	children := []layout.FlexChild{
 		layout.Rigid(u.field),
 		layout.Rigid(u.divider),
+		layout.Rigid(body),
+		layout.Rigid(u.footer),
 	}
-	if fixed {
-		children = append(children, flexMid(func(gtx layout.Context) layout.Dimensions {
-			d := body(gtx)
-			d.Size.Y = gtx.Constraints.Max.Y
-			return d
-		}))
-	} else {
-		children = append(children, layout.Rigid(body))
-	}
-	children = append(children, layout.Rigid(u.footer))
 	gtx.Constraints.Min.Y = 0
-	if fixed {
-		gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
-	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 

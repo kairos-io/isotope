@@ -660,7 +660,7 @@ func TestFirstKeyNotLost(t *testing.T) {
 }
 
 // Every state fits the window: the empty states and the longest result
-// list, floating and square.
+// list, floating and square; a square panel is only as tall as its content.
 func TestPanelFitsWindow(t *testing.T) {
 	ctl := newFakeControls()
 	for _, tr := range []bool{true, false} {
@@ -677,8 +677,11 @@ func TestPanelFitsWindow(t *testing.T) {
 				if tr && (p.Dx() != panelW || p.Dy() > panelMaxH || p.Min.Y != shadowM) {
 					t.Errorf("transparent, query %q: panel %v does not fit %dx%d", q, p, panelW, panelMaxH)
 				}
-				if !tr && p != (image.Rectangle{Max: image.Pt(windowW, windowH)}) {
-					t.Errorf("square, query %q: panel %v, want the window", q, p)
+				// Square (i3): the window's width, from its top-left
+				// corner, as tall as the content and never taller than
+				// the window, which then takes that height (fitWindow).
+				if !tr && (p.Min != (image.Point{}) || p.Dx() != windowW || p.Dy() <= 0 || p.Dy() > windowH) {
+					t.Errorf("square, query %q: panel %v, want the window's width from 0,0, at most %d tall", q, p, windowH)
 				}
 			}
 		}

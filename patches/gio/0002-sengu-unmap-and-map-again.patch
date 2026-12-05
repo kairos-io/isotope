@@ -17,6 +17,20 @@ What:
   new window. The compositor's configure then draws the first frame as for
   a new window. A configure that arrives while hidden (sent before the
   compositor saw the unmap) is not acked and draws nothing.
+- A window hidden before it was ever mapped (the launcher makes its window
+  at session start and hides it at once) is different: the compositor sent
+  its first configure for the initial commit and sends no other, since no
+  unmap happened (wlroots resets its configure state only on the unmap of a
+  mapped surface). So the configure received before or while hidden is
+  kept, and setVisible(true) acks it and draws. `presented` (set by
+  Present) tells the two cases apart. That configure also draws one frame
+  while hidden, which Present does not swap, so the GPU programs and glyph
+  caches are ready and the first map draws as fast as a later one.
+- app/egl_wayland.go: wlContext.Present skips eglSwapBuffers while the
+  window is hidden or not configured. Gio renders a frame that was already
+  queued (FrameEvent pending) even after the unmap, and the swap would
+  attach a buffer to the unconfigured xdg_surface: sway ends the client
+  with "xdg_surface has never been configured".
 
 Why: the launcher shows on Super+Esc. Upstream Gio can only destroy a window
 and make a new one, which means a new Wayland connection, EGL context and
@@ -31,7 +45,7 @@ gio_onXdgSurfaceConfigure, wlContext, and add a method beside display().
 diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
 --- a/app/egl_wayland.go
 +++ b/app/egl_wayland.go
-@@ -76,6 +76,18 @@
+@@ -76,6 +76,19 @@
  	return nil
  }
  
@@ -44,6 +58,7 @@ diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
 +	if c.win.hidden || !c.win.configured {
 +		return nil
 +	}
++	c.win.presented = true
 +	return c.Context.Present()
 +}
 +
@@ -53,29 +68,53 @@ diff -ruN a/app/egl_wayland.go b/app/egl_wayland.go
 diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 --- a/app/os_wayland.go
 +++ b/app/os_wayland.go
-@@ -211,6 +211,9 @@
+@@ -211,6 +211,21 @@
  	}
  
  	configured        bool
 +	// hidden says the window is unmapped by setVisible(false): no frame
 +	// is drawn until setVisible(true) maps it again.
 +	hidden bool
++	// presented says a buffer was attached since the window was last
++	// configured after a map: the compositor has mapped the surface.
++	presented bool
++	// resetOnShow says the last setVisible(false) unmapped a mapped
++	// surface, so the compositor forgot its configure state and the next
++	// map waits for a new configure. Otherwise (hidden before it was
++	// ever mapped) no new configure comes: the one received, or the one
++	// that arrives while hidden (pendingSerial), is used.
++	resetOnShow   bool
++	keepConfig    bool
++	pendingSerial C.uint32_t
++	hasPending    bool
  	lastFrameCallback *C.struct_wl_callback
  
  	animating bool
-@@ -575,6 +578,11 @@
+@@ -575,6 +590,23 @@
  //export gio_onXdgSurfaceConfigure
  func gio_onXdgSurfaceConfigure(data unsafe.Pointer, wmSurf *C.struct_xdg_surface, serial C.uint32_t) {
  	w := callbackLoad(data).(*window)
 +	if w.hidden {
-+		// A configure sent before the compositor saw the unmap: drawing
-+		// now would map the window again. setVisible(true) asks anew.
++		// Unmapped from a mapped state: a configure sent before the
++		// compositor saw the unmap, which it has forgotten; drawing now
++		// would map the window again, and setVisible(true) asks anew.
++		// Hidden before the first map: the compositor sends no other, so
++		// keep it for setVisible(true).
++		if !w.resetOnShow {
++			w.pendingSerial, w.hasPending = serial, true
++			// Draw one frame now, which Present does not swap (the
++			// window is hidden): the GPU programs and glyph caches are
++			// then ready, and the first map draws as fast as a later one.
++			w.configured = true
++			w.draw(true)
++			w.configured = false
++		}
 +		return
 +	}
  	w.serial = serial
  	C.xdg_surface_ack_configure(wmSurf, serial)
  	w.configured = true
-@@ -2136,6 +2144,43 @@
+@@ -2136,6 +2168,59 @@
  	})
  }
  
@@ -91,6 +130,10 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 +	}
 +	if !visible {
 +		w.hidden = true
++		w.resetOnShow = w.presented
++		w.keepConfig = !w.presented && w.configured
++		w.presented = false
++		w.hasPending = false
 +		w.configured = false
 +		if w.lastFrameCallback != nil {
 +			C.wl_callback_destroy(w.lastFrameCallback)
@@ -113,6 +156,18 @@ diff -ruN a/app/os_wayland.go b/app/os_wayland.go
 +	w.setWindowConstraints()
 +	w.updateWindowGeometry()
 +	C.wl_surface_commit(w.surf)
++	if !w.resetOnShow && (w.hasPending || w.keepConfig) {
++		// Never mapped: no new configure comes after this commit (the
++		// compositor already sent its first). Ack the one kept and draw.
++		if w.hasPending {
++			w.serial = w.pendingSerial
++			C.xdg_surface_ack_configure(w.wmSurf, w.pendingSerial)
++			w.hasPending = false
++		}
++		w.keepConfig = false
++		w.configured = true
++		w.draw(true)
++	}
 +	C.wl_display_flush(w.disp.disp)
 +}
 +
